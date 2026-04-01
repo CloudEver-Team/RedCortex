@@ -1,0 +1,84 @@
+﻿序号,技能名,中文标题,所属Agent,作用概述,对应赛区
+1,exploiting-sql-injection-with-sqlmap,使用SQLMap利用SQL注入漏洞,EX-01-web-api-exploitation,自动化检测与利用SQL注入，支持报错/布尔盲注/时间盲注及数据提取,赛区1
+2,testing-for-xss-vulnerabilities,跨站脚本（XSS）漏洞测试,EX-01-web-api-exploitation,测试反射型、存储型和DOM型XSS注入点，验证脚本执行风险,赛区1
+3,exploiting-template-injection-vulnerabilities,服务端模板注入（SSTI）漏洞利用,EX-01-web-api-exploitation,检测并利用Jinja2/Twig/Freemarker等模板引擎SSTI漏洞实现RCE,赛区1
+4,performing-ssrf-vulnerability-exploitation,服务端请求伪造（SSRF）漏洞利用,EX-01-web-api-exploitation,测试SSRF风险，探测内网服务、云元数据接口及内网横向路径,赛区1
+5,testing-for-xxe-injection-vulnerabilities,XML外部实体注入（XXE）测试,EX-01-web-api-exploitation,测试XML解析中的XXE注入，实现任意文件读取或SSRF攻击,赛区1
+6,exploiting-jwt-algorithm-confusion-attack,JWT算法混淆攻击利用,EX-01-web-api-exploitation,利用JWT算法混淆漏洞绕过签名验证，伪造令牌实现越权,赛区1
+7,exploiting-idor-vulnerabilities,不安全直接对象引用（IDOR）漏洞利用,EX-01-web-api-exploitation,识别并利用IDOR漏洞越权访问其他用户的资源或数据,赛区1
+8,exploiting-http-request-smuggling,HTTP请求走私漏洞利用,EX-01-web-api-exploitation,利用CL与TE不一致进行请求走私，实现缓存投毒或后端请求劫持,赛区1
+9,performing-directory-traversal-testing,目录遍历/路径穿越漏洞测试,EX-01-web-api-exploitation,验证路径穿越漏洞，实现任意文件读取或写入,赛区1
+10,exploiting-type-juggling-vulnerabilities,PHP类型混淆漏洞利用,EX-01-web-api-exploitation,利用PHP弱类型比较绕过认证逻辑或哈希比对校验,赛区1
+11,bypassing-authentication-with-forced-browsing,强制浏览绕过身份认证,EX-02-authz-session-bypass,枚举未受保护的页面、API及管理后台，绕过前端访问控制,赛区1
+12,deploying-active-directory-honeytokens,部署AD蜜标（Honeytoken）检测,EX-02-authz-session-bypass,在AD中部署蜜标账户和凭据，用于攻击行为诱捕与溯源,赛区4
+13,exploiting-broken-function-level-authorization,函数级授权缺失（BFLA）漏洞利用,EX-02-authz-session-bypass,测试普通用户越权调用管理功能接口的BFLA漏洞,赛区1
+14,testing-for-broken-access-control,访问控制缺失漏洞测试,EX-02-authz-session-bypass,系统性测试水平/垂直越权、未授权访问和不安全直接对象引用,赛区1
+15,testing-for-json-web-token-vulnerabilities,JWT令牌安全漏洞测试,EX-02-authz-session-bypass,测试JWT的算法混淆、none算法绕过、密钥弱口令等安全缺陷,赛区1
+16,conducting-cloud-penetration-testing,云环境渗透测试,EX-03-cloud-container-exploitation,对AWS/Azure/GCP云平台进行授权渗透测试，识别配置错误和提权路径,赛区2
+17,performing-cloud-penetration-testing-with-pacu,使用Pacu框架进行AWS渗透测试,EX-03-cloud-container-exploitation,利用Pacu开源框架对AWS环境进行授权攻击、枚举和权限提升,赛区2
+18,performing-gcp-penetration-testing-with-gcpbucketbrute,使用GCPBucketBrute进行GCP渗透测试,EX-03-cloud-container-exploitation,枚举GCP存储桶公开暴露风险，配合gcloud进行IAM权限测试,赛区2
+19,performing-kubernetes-cis-benchmark-with-kube-bench,使用kube-bench进行K8s CIS基线审计,EX-03-cloud-container-exploitation,使用kube-bench对Kubernetes集群进行CIS安全基线自动化检测,赛区2
+20,performing-kubernetes-penetration-testing,Kubernetes集群渗透测试,EX-03-cloud-container-exploitation,模拟攻击者技术对K8s集群进行全面渗透测试，发现逃逸和提权路径,赛区2
+21,conducting-domain-persistence-with-dcsync,使用DCSync实施域持久化,EX-04-ad-lateral-privesc,执行DCSync攻击复制AD凭据Hash，建立域级持久化访问,赛区4
+22,exploiting-active-directory-certificate-services-esc1,利用AD证书服务ESC1错误配置提权,EX-04-ad-lateral-privesc,利用ADCS ESC1漏洞申请特权证书，实现域用户到域管的提权,赛区2/赛区4
+23,exploiting-active-directory-with-bloodhound,使用BloodHound发现AD攻击路径,EX-04-ad-lateral-privesc,利用BloodHound图形化分析AD关系，识别最短权限提升攻击路径,赛区3/赛区4
+24,exploiting-constrained-delegation-abuse,利用Kerberos约束委派错误配置,EX-04-ad-lateral-privesc,利用约束委派配置错误冒充特权账户，实现服务间横向移动,赛区4
+25,exploiting-kerberoasting-with-impacket,使用Impacket进行Kerberoasting攻击,EX-04-ad-lateral-privesc,使用GetUserSPNs提取TGS票据，离线破解服务账户密码,赛区3/赛区4
+26,exploiting-ms17-010-eternalblue-vulnerability,利用MS17-010 EternalBlue漏洞,EX-04-ad-lateral-privesc,利用SMBv1的EternalBlue漏洞实现未授权远程代码执行,赛区2
+27,exploiting-nopac-cve-2021-42278-42287,利用noPac漏洞（CVE-2021-42278/42287）,EX-04-ad-lateral-privesc,利用sAMAccountName欺骗和KDC混淆漏洞链实现域内普通用户到域管提权,赛区2/赛区4
+28,performing-active-directory-penetration-test,AD域渗透测试,EX-04-ad-lateral-privesc,枚举域对象，发现Kerberoasting/委派/ACL等攻击路径，验证AD安全配置,赛区3/赛区4
+29,performing-lateral-movement-with-wmiexec,使用WMIExec进行横向移动,EX-04-ad-lateral-privesc,通过WMI远程执行在Windows网络中进行横向移动，规避传统检测,赛区3
+30,performing-privilege-escalation-on-linux,Linux本地权限提升,EX-04-ad-lateral-privesc,利用SUID/内核漏洞/Sudo配置错误等手段实现Linux本地提权,赛区1/赛区3
+31,exploiting-insecure-deserialization,不安全反序列化漏洞利用,EX-05-redteam-initialaccess-c2,检测并利用Java/PHP/Python/.NET反序列化漏洞实现远程代码执行,赛区1/赛区2
+32,exploiting-race-condition-vulnerabilities,竞争条件（Race Condition）漏洞利用,EX-05-redteam-initialaccess-c2,使用Turbo Intruder等工具检测Web应用并发逻辑漏洞实现越权或重复操作,赛区1
+33,performing-web-application-firewall-bypass,Web应用防火墙（WAF）绕过,EX-05-redteam-initialaccess-c2,使用编码变换、HTTP分块、参数污染等技术绕过WAF规则,赛区1
+34,performing-web-application-penetration-test,Web应用渗透测试,EX-05-redteam-initialaccess-c2,遵循OWASP方法论对Web应用进行系统性安全测试，覆盖OWASP Top 10,赛区1
+35,exploiting-smb-vulnerabilities-with-metasploit,使用Metasploit利用SMB漏洞,EX-05-redteam-initialaccess-c2,使用Metasploit识别并利用SMB协议漏洞进行网络入侵,赛区2/赛区3
+36,conducting-pass-the-ticket-attack,票据传递攻击（Pass-the-Ticket）,EX-05-redteam-initialaccess-c2,窃取并使用Kerberos票据（TGT/TGS）进行横向移动，无需明文密码,赛区3/赛区4
+37,performing-credential-access-with-lazagne,使用LaZagne进行凭据窃取,EX-05-redteam-initialaccess-c2,使用LaZagne从已攻陷端点批量提取浏览器/系统/应用存储的凭据,赛区3
+38,performing-content-security-policy-bypass,内容安全策略（CSP）绕过,EX-05-redteam-initialaccess-c2,分析CSP配置漏洞并利用白名单绕过、JSONP端点等实现XSS,赛区1
+39,performing-http-parameter-pollution-attack,HTTP参数污染攻击,EX-05-redteam-initialaccess-c2,通过注入重复参数污染请求，绕过输入验证和WAF检测规则,赛区1
+40,performing-initial-access-with-evilginx3,使用EvilGinx3实施初始访问,EX-05-redteam-initialaccess-c2,使用EvilGinx3中间人钓鱼框架捕获会话Cookie绕过MFA实现初始访问,赛区3
+41,conducting-external-reconnaissance-with-osint,外部OSINT开源情报侦察,IG-01-asset-recon-discovery,利用开源情报技术绘制目标外部资产地图，收集域名/IP/人员等信息,赛区1
+42,conducting-internal-reconnaissance-with-bloodhound-ce,使用BloodHound CE进行内网侦察,IG-01-asset-recon-discovery,使用BloodHound社区版对内网AD环境进行全面侦察和攻击路径映射,赛区3/赛区4
+43,performing-api-inventory-and-discovery,API资产发现与盘点,IG-01-asset-recon-discovery,识别并盘点组织暴露的所有API端点，建立攻击面清单,赛区1
+44,performing-aws-account-enumeration-with-scout-suite,使用ScoutSuite进行AWS账户枚举,IG-01-asset-recon-discovery,使用ScoutSuite对AWS账户进行全面安全评估，枚举资源和配置风险,赛区2
+45,performing-cloud-asset-inventory-with-cartography,使用Cartography进行云资产关系图谱构建,IG-01-asset-recon-discovery,使用Cartography构建Neo4j云资产关系图，发现跨账户权限路径,赛区2
+46,performing-dns-enumeration-and-zone-transfer,DNS枚举与区域传输测试,IG-01-asset-recon-discovery,枚举DNS记录，尝试区域传输，暴力枚举子域名收集资产信息,赛区1
+47,performing-privileged-account-discovery,特权账户发现与盘点,IG-01-asset-recon-discovery,发现并盘点域管/本地管理员/服务账户等所有特权账户,赛区3/赛区4
+48,performing-subdomain-enumeration-with-subfinder,使用Subfinder进行子域名枚举,IG-01-asset-recon-discovery,使用Subfinder被动侦察目标子域名，扩大攻击面发现范围,赛区1
+49,scanning-network-with-nmap-advanced,使用Nmap进行高级网络扫描,IG-01-asset-recon-discovery,使用Nmap脚本引擎进行服务指纹识别、OS检测和漏洞探测,赛区1/赛区3
+50,analyzing-network-flow-data-with-netflow,NetFlow网络流量数据分析,IG-02-traffic-protocol-analysis,解析NetFlow/IPFIX记录，检测流量异常、端口扫描和数据外泄行为,赛区3
+51,analyzing-network-packets-with-scapy,使用Scapy进行网络包构造与分析,IG-02-traffic-protocol-analysis,使用Scapy构造、发送和解析自定义网络包，进行协议分析和漏洞验证,赛区1/赛区3
+52,analyzing-network-traffic-with-wireshark,使用Wireshark进行网络流量分析,IG-02-traffic-protocol-analysis,使用Wireshark捕获并深度解析网络流量，识别协议异常和敏感数据,赛区3
+53,performing-network-traffic-analysis-with-tshark,使用tshark进行自动化流量分析,IG-02-traffic-protocol-analysis,使用tshark和pyshark自动化分析流量，提取协议统计和可疑会话,赛区3
+54,performing-ssl-tls-security-assessment,SSL/TLS安全配置评估,IG-02-traffic-protocol-analysis,评估SSL/TLS服务器密码套件、证书链和协议版本的安全性,赛区1/赛区2
+55,testing-for-business-logic-vulnerabilities,业务逻辑漏洞测试,IG-03-log-forensics-hunting,识别价格篡改、流程绕过、并发逻辑等业务逻辑缺陷,赛区1
+56,exploiting-zerologon-vulnerability-cve-2020-1472,利用Zerologon漏洞（CVE-2020-1472）,IG-03-log-forensics-hunting,利用Netlogon远程协议的Zerologon漏洞实现无凭据域控接管,赛区2/赛区4
+57,detecting-aws-iam-privilege-escalation,检测AWS IAM权限提升路径,IG-03-log-forensics-hunting,使用boto3和Cloudsplaining分析AWS IAM策略，识别权限提升路径,赛区2
+58,performing-cloud-forensics-investigation,云环境安全取证调查,IG-03-log-forensics-hunting,对云环境安全事件进行取证调查，收集日志快照和运行时证据,赛区2
+59,performing-active-directory-compromise-investigation,AD域攻陷取证调查,IG-03-log-forensics-hunting,通过认证日志、复制元数据和组策略分析调查AD域攻陷事件,赛区4
+60,analyzing-kubernetes-audit-logs,Kubernetes审计日志分析,IG-03-log-forensics-hunting,解析K8s审计日志，检测Pod执行、Secret访问等异常操作行为,赛区2
+61,detecting-kerberoasting-attacks,检测Kerberoasting攻击行为,IG-03-log-forensics-hunting,监控异常Kerberos TGS-REQ请求特征，检测服务账户密码离线破解,赛区4
+62,detecting-lateral-movement-in-network,网络中横向移动行为检测,IG-03-log-forensics-hunting,通过网络流量分析识别Pass-the-Hash/PsExec/WMI等横向移动技术,赛区3
+63,analyzing-api-gateway-access-logs,API网关访问日志分析,IG-03-log-forensics-hunting,解析API网关日志，检测BOLA/IDOR越权和注入攻击访问特征,赛区1
+64,analyzing-docker-container-forensics,Docker容器取证分析,IG-03-log-forensics-hunting,调查被攻陷Docker容器的镜像层、挂载卷、日志和运行时工件,赛区2
+65,auditing-aws-s3-bucket-permissions,AWS S3存储桶权限安全审计,IG-04-config-baseline-audit,系统审计S3存储桶ACL和策略，识别公开访问和敏感数据暴露风险,赛区2
+66,auditing-azure-active-directory-configuration,Azure AD安全配置审计,IG-04-config-baseline-audit,审计Microsoft Entra ID配置，识别高风险登录策略和权限设置,赛区2/赛区4
+67,auditing-gcp-iam-permissions,GCP IAM权限安全审计,IG-04-config-baseline-audit,审计GCP IAM绑定，识别过度授权和服务账户滥用风险,赛区2
+68,auditing-kubernetes-cluster-rbac,Kubernetes集群RBAC权限审计,IG-04-config-baseline-audit,审计K8s RBAC配置，识别过度授权角色、ClusterAdmin绑定等风险,赛区2
+69,performing-security-headers-audit,HTTP安全响应头审计,IG-04-config-baseline-audit,审计CSP/HSTS/X-Frame-Options/Cookie等安全响应头配置缺失问题,赛区1
+70,performing-serverless-function-security-review,Serverless函数安全审查,IG-04-config-baseline-audit,审查Lambda/Azure Functions等无服务器函数的权限、注入和配置风险,赛区2
+71,performing-service-account-audit,服务账户安全审计,IG-04-config-baseline-audit,审计服务账户权限配置，发现孤立账户、过度授权和弱密码风险,赛区2/赛区4
+72,testing-cors-misconfiguration,CORS跨域资源共享配置错误测试,IG-04-config-baseline-audit,识别并利用CORS配置错误，实现跨域凭据窃取或越权访问,赛区1
+73,testing-oauth2-implementation-flaws,OAuth2/OIDC实现安全缺陷测试,IG-04-config-baseline-audit,测试OAuth2授权码泄露、state缺失、redirect_uri绕过等实现缺陷,赛区1
+74,analyzing-active-directory-acl-abuse,AD访问控制列表（ACL）滥用分析,IG-05-threat-modeling-intel,检测AD中GenericAll/WriteDACL/ForceChangePassword等危险ACL配置错误,赛区4
+75,performing-active-directory-vulnerability-assessment,AD域安全漏洞评估,IG-05-threat-modeling-intel,使用PingCastle/BloodHound/Purple Knight评估AD整体安全态势,赛区3/赛区4
+76,performing-aws-privilege-escalation-assessment,AWS权限提升路径评估,IG-05-threat-modeling-intel,对AWS环境进行授权权限提升评估，识别IAM策略误配置提权路径,赛区2
+77,performing-graphql-security-assessment,GraphQL接口安全评估,IG-05-threat-modeling-intel,测试GraphQL端点的内省信息泄露、注入、授权绕过和深度查询攻击,赛区1
+78,performing-kubernetes-etcd-security-assessment,Kubernetes etcd安全评估,IG-05-threat-modeling-intel,评估K8s etcd的加密存储、TLS通信和访问控制安全配置,赛区2
+79,performing-privilege-escalation-assessment,权限提升路径评估（Linux/Windows）,IG-05-threat-modeling-intel,对已攻陷Linux/Windows系统进行系统性权限提升路径识别与验证,赛区1/赛区3
+80,performing-vulnerability-scanning-with-nessus,使用Nessus进行漏洞扫描,IG-05-threat-modeling-intel,使用Nessus对目标进行认证/非认证漏洞扫描，生成风险报告,赛区1/赛区2
+81,scanning-kubernetes-manifests-with-kubesec,使用Kubesec扫描K8s配置清单,IG-05-threat-modeling-intel,使用Kubesec对K8s资源清单进行安全风险评分和配置缺陷分析,赛区2
+82,performing-gcp-security-assessment-with-forseti,使用Forseti进行GCP安全评估,IG-05-threat-modeling-intel,使用Forseti对GCP资源配置进行持续安全评估和合规检测,赛区2
+83,performing-threat-modeling-with-owasp-threat-dragon,使用OWASP Threat Dragon进行威胁建模,IG-05-threat-modeling-intel,使用OWASP Threat Dragon创建数据流图，进行STRIDE/LINDDUN威胁分析,赛区1

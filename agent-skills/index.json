@@ -1,0 +1,1669 @@
+{
+  "version": "1.0.0",
+  "generated_at": "2026-04-01T02:45:00.000000+00:00",
+  "repository": "https://github.com/mukul975/Anthropic-Cybersecurity-Skills",
+  "selection_scope": "core_and_stage_only",
+  "total_skills": 83,
+  "total_subdomains": 16,
+  "subdomain_stats": [
+    {
+      "subdomain": "api-security",
+      "count": 4
+    },
+    {
+      "subdomain": "cloud-security",
+      "count": 13
+    },
+    {
+      "subdomain": "container-security",
+      "count": 5
+    },
+    {
+      "subdomain": "deception-technology",
+      "count": 1
+    },
+    {
+      "subdomain": "devsecops",
+      "count": 1
+    },
+    {
+      "subdomain": "digital-forensics",
+      "count": 2
+    },
+    {
+      "subdomain": "identity-access-management",
+      "count": 2
+    },
+    {
+      "subdomain": "identity-security",
+      "count": 1
+    },
+    {
+      "subdomain": "incident-response",
+      "count": 1
+    },
+    {
+      "subdomain": "network-security",
+      "count": 9
+    },
+    {
+      "subdomain": "penetration-testing",
+      "count": 6
+    },
+    {
+      "subdomain": "red-teaming",
+      "count": 14
+    },
+    {
+      "subdomain": "security-operations",
+      "count": 2
+    },
+    {
+      "subdomain": "threat-hunting",
+      "count": 1
+    },
+    {
+      "subdomain": "vulnerability-management",
+      "count": 1
+    },
+    {
+      "subdomain": "web-application-security",
+      "count": 20
+    }
+  ],
+  "top_tags": [
+    {
+      "tag": "owasp",
+      "count": 16
+    },
+    {
+      "tag": "penetration-testing",
+      "count": 15
+    },
+    {
+      "tag": "web-security",
+      "count": 15
+    },
+    {
+      "tag": "privilege-escalation",
+      "count": 15
+    },
+    {
+      "tag": "active-directory",
+      "count": 14
+    },
+    {
+      "tag": "red-team",
+      "count": 12
+    },
+    {
+      "tag": "cloud-security",
+      "count": 10
+    },
+    {
+      "tag": "access-control",
+      "count": 7
+    },
+    {
+      "tag": "post-exploitation",
+      "count": 7
+    },
+    {
+      "tag": "exploitation",
+      "count": 6
+    },
+    {
+      "tag": "network-security",
+      "count": 6
+    },
+    {
+      "tag": "kubernetes",
+      "count": 6
+    },
+    {
+      "tag": "aws",
+      "count": 6
+    },
+    {
+      "tag": "kerberos",
+      "count": 6
+    },
+    {
+      "tag": "lateral-movement",
+      "count": 6
+    },
+    {
+      "tag": "api-security",
+      "count": 5
+    },
+    {
+      "tag": "burpsuite",
+      "count": 5
+    },
+    {
+      "tag": "reconnaissance",
+      "count": 5
+    },
+    {
+      "tag": "iam",
+      "count": 5
+    },
+    {
+      "tag": "mitre-attack",
+      "count": 5
+    }
+  ],
+  "skills": [
+    {
+      "name": "exploiting-jwt-algorithm-confusion-attack",
+      "description": ">",
+      "domain": "cybersecurity",
+      "subdomain": "api-security",
+      "tags": [
+        "api-security",
+        "jwt",
+        "algorithm-confusion",
+        "token-forgery",
+        "cryptographic-attack"
+      ],
+      "version": "1.0.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/exploiting-jwt-algorithm-confusion-attack"
+    },
+    {
+      "name": "exploiting-sql-injection-with-sqlmap",
+      "description": "Detecting and exploiting SQL injection vulnerabilities using sqlmap to extract database contents during authorized penetration tests.",
+      "domain": "cybersecurity",
+      "subdomain": "web-application-security",
+      "tags": [
+        "penetration-testing",
+        "sql-injection",
+        "sqlmap",
+        "owasp",
+        "database-security",
+        "web-security"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/exploiting-sql-injection-with-sqlmap"
+    },
+    {
+      "name": "performing-api-inventory-and-discovery",
+      "description": ">",
+      "domain": "cybersecurity",
+      "subdomain": "api-security",
+      "tags": [
+        "api-security",
+        "owasp",
+        "api-discovery",
+        "shadow-api",
+        "inventory",
+        "attack-surface"
+      ],
+      "version": "1.0.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-api-inventory-and-discovery"
+    },
+    {
+      "name": "performing-directory-traversal-testing",
+      "description": "Testing web applications for path traversal vulnerabilities that allow reading or writing arbitrary files on the server by manipulating file path parameters.",
+      "domain": "cybersecurity",
+      "subdomain": "web-application-security",
+      "tags": [
+        "penetration-testing",
+        "directory-traversal",
+        "path-traversal",
+        "lfi",
+        "owasp",
+        "web-security"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-directory-traversal-testing"
+    },
+    {
+      "name": "performing-ssrf-vulnerability-exploitation",
+      "description": ">-",
+      "domain": "cybersecurity",
+      "subdomain": "security-operations",
+      "tags": [
+        "performing",
+        "ssrf",
+        "vulnerability",
+        "exploitation"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-ssrf-vulnerability-exploitation"
+    },
+    {
+      "name": "testing-cors-misconfiguration",
+      "description": "Identifying and exploiting Cross-Origin Resource Sharing misconfigurations that allow unauthorized cross-domain data access and credential theft during security assessments.",
+      "domain": "cybersecurity",
+      "subdomain": "web-application-security",
+      "tags": [
+        "penetration-testing",
+        "cors",
+        "web-security",
+        "owasp",
+        "same-origin-policy",
+        "burpsuite"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/testing-cors-misconfiguration"
+    },
+    {
+      "name": "testing-for-broken-access-control",
+      "description": "Systematically testing web applications for broken access control vulnerabilities including privilege escalation, missing function-level checks, and insecure direct object references.",
+      "domain": "cybersecurity",
+      "subdomain": "web-application-security",
+      "tags": [
+        "penetration-testing",
+        "access-control",
+        "authorization",
+        "owasp",
+        "privilege-escalation",
+        "web-security"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/testing-for-broken-access-control"
+    },
+    {
+      "name": "testing-for-business-logic-vulnerabilities",
+      "description": "Identifying flaws in application business logic that allow price manipulation, workflow bypass, and privilege escalation beyond what technical vulnerability scanners can detect.",
+      "domain": "cybersecurity",
+      "subdomain": "web-application-security",
+      "tags": [
+        "penetration-testing",
+        "business-logic",
+        "owasp",
+        "web-security",
+        "burpsuite",
+        "manual-testing"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/testing-for-business-logic-vulnerabilities"
+    },
+    {
+      "name": "testing-for-xss-vulnerabilities",
+      "description": ">",
+      "domain": "cybersecurity",
+      "subdomain": "penetration-testing",
+      "tags": [
+        "XSS",
+        "cross-site-scripting",
+        "client-side-security",
+        "OWASP-A03",
+        "JavaScript-injection"
+      ],
+      "version": "1.0.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/testing-for-xss-vulnerabilities"
+    },
+    {
+      "name": "testing-for-xxe-injection-vulnerabilities",
+      "description": "Discovering and exploiting XML External Entity injection vulnerabilities to read server files, perform SSRF, and exfiltrate data during authorized penetration tests.",
+      "domain": "cybersecurity",
+      "subdomain": "web-application-security",
+      "tags": [
+        "penetration-testing",
+        "xxe",
+        "xml-injection",
+        "owasp",
+        "web-security",
+        "burpsuite"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/testing-for-xxe-injection-vulnerabilities"
+    },
+    {
+      "name": "testing-oauth2-implementation-flaws",
+      "description": ">",
+      "domain": "cybersecurity",
+      "subdomain": "api-security",
+      "tags": [
+        "api-security",
+        "oauth2",
+        "oidc",
+        "authentication",
+        "redirect-uri",
+        "token-security"
+      ],
+      "version": "1.0.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/testing-oauth2-implementation-flaws"
+    },
+    {
+      "name": "bypassing-authentication-with-forced-browsing",
+      "description": "Discovering and accessing unprotected pages, APIs, and administrative interfaces by enumerating URLs and bypassing authentication controls during authorized security assessments.",
+      "domain": "cybersecurity",
+      "subdomain": "web-application-security",
+      "tags": [
+        "penetration-testing",
+        "authentication-bypass",
+        "forced-browsing",
+        "ffuf",
+        "directory-enumeration",
+        "owasp"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/bypassing-authentication-with-forced-browsing"
+    },
+    {
+      "name": "exploiting-broken-function-level-authorization",
+      "description": ">",
+      "domain": "cybersecurity",
+      "subdomain": "api-security",
+      "tags": [
+        "api-security",
+        "owasp",
+        "authorization",
+        "bfla",
+        "privilege-escalation",
+        "access-control"
+      ],
+      "version": "1.0.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/exploiting-broken-function-level-authorization"
+    },
+    {
+      "name": "exploiting-http-request-smuggling",
+      "description": "Detecting and exploiting HTTP request smuggling vulnerabilities caused by Content-Length and Transfer-Encoding parsing discrepancies between front-end and back-end servers.",
+      "domain": "cybersecurity",
+      "subdomain": "web-application-security",
+      "tags": [
+        "penetration-testing",
+        "request-smuggling",
+        "http-desync",
+        "web-security",
+        "burpsuite",
+        "owasp"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/exploiting-http-request-smuggling"
+    },
+    {
+      "name": "exploiting-idor-vulnerabilities",
+      "description": "Identifying and exploiting Insecure Direct Object Reference vulnerabilities to access unauthorized resources by manipulating object identifiers in API requests and URLs.",
+      "domain": "cybersecurity",
+      "subdomain": "web-application-security",
+      "tags": [
+        "penetration-testing",
+        "idor",
+        "access-control",
+        "owasp",
+        "burpsuite",
+        "web-security"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/exploiting-idor-vulnerabilities"
+    },
+    {
+      "name": "exploiting-insecure-deserialization",
+      "description": "Identifying and exploiting insecure deserialization vulnerabilities in Java, PHP, Python, and .NET applications to achieve remote code execution during authorized penetration tests.",
+      "domain": "cybersecurity",
+      "subdomain": "web-application-security",
+      "tags": [
+        "penetration-testing",
+        "deserialization",
+        "rce",
+        "owasp",
+        "web-security",
+        "ysoserial"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/exploiting-insecure-deserialization"
+    },
+    {
+      "name": "exploiting-race-condition-vulnerabilities",
+      "description": "Detect and exploit race condition vulnerabilities in web applications using Turbo Intruder's single-packet attack technique to bypass rate limits, duplicate transactions, and exploit time-of-check-to-time-of-use flaws.",
+      "domain": "cybersecurity",
+      "subdomain": "web-application-security",
+      "tags": [
+        "race-condition",
+        "turbo-intruder",
+        "toctou",
+        "concurrency",
+        "single-packet-attack",
+        "limit-overrun",
+        "burp-suite"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/exploiting-race-condition-vulnerabilities"
+    },
+    {
+      "name": "exploiting-template-injection-vulnerabilities",
+      "description": "Detecting and exploiting Server-Side Template Injection (SSTI) vulnerabilities across Jinja2, Twig, Freemarker, and other template engines to achieve remote code execution.",
+      "domain": "cybersecurity",
+      "subdomain": "web-application-security",
+      "tags": [
+        "penetration-testing",
+        "ssti",
+        "template-injection",
+        "rce",
+        "web-security",
+        "owasp"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/exploiting-template-injection-vulnerabilities"
+    },
+    {
+      "name": "exploiting-type-juggling-vulnerabilities",
+      "description": "Exploit PHP type juggling vulnerabilities caused by loose comparison operators to bypass authentication, circumvent hash verification, and manipulate application logic through type coercion attacks.",
+      "domain": "cybersecurity",
+      "subdomain": "web-application-security",
+      "tags": [
+        "type-juggling",
+        "php-security",
+        "loose-comparison",
+        "authentication-bypass",
+        "magic-hash",
+        "type-coercion",
+        "web-security"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/exploiting-type-juggling-vulnerabilities"
+    },
+    {
+      "name": "performing-content-security-policy-bypass",
+      "description": "Analyze and bypass Content Security Policy implementations to achieve cross-site scripting by exploiting misconfigurations, JSONP endpoints, unsafe directives, and policy injection techniques.",
+      "domain": "cybersecurity",
+      "subdomain": "web-application-security",
+      "tags": [
+        "csp-bypass",
+        "content-security-policy",
+        "xss",
+        "script-injection",
+        "nonce-bypass",
+        "jsonp",
+        "policy-misconfiguration"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-content-security-policy-bypass"
+    },
+    {
+      "name": "performing-graphql-security-assessment",
+      "description": "Assessing GraphQL API endpoints for introspection leaks, injection attacks, authorization flaws, and denial-of-service vulnerabilities during authorized security tests.",
+      "domain": "cybersecurity",
+      "subdomain": "web-application-security",
+      "tags": [
+        "penetration-testing",
+        "graphql",
+        "api-security",
+        "owasp",
+        "web-security",
+        "introspection"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-graphql-security-assessment"
+    },
+    {
+      "name": "performing-http-parameter-pollution-attack",
+      "description": "Execute HTTP Parameter Pollution attacks to bypass input validation, WAF rules, and security controls by injecting duplicate parameters that are processed differently by front-end and back-end systems.",
+      "domain": "cybersecurity",
+      "subdomain": "web-application-security",
+      "tags": [
+        "http-parameter-pollution",
+        "hpp",
+        "waf-bypass",
+        "input-validation",
+        "web-security",
+        "parameter-injection",
+        "server-parsing"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-http-parameter-pollution-attack"
+    },
+    {
+      "name": "performing-security-headers-audit",
+      "description": "Auditing HTTP security headers including CSP, HSTS, X-Frame-Options, and cookie attributes to identify missing or misconfigured browser-level protections.",
+      "domain": "cybersecurity",
+      "subdomain": "web-application-security",
+      "tags": [
+        "penetration-testing",
+        "security-headers",
+        "csp",
+        "hsts",
+        "owasp",
+        "web-security",
+        "hardening"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-security-headers-audit"
+    },
+    {
+      "name": "performing-web-application-firewall-bypass",
+      "description": "Bypass Web Application Firewall protections using encoding techniques, HTTP method manipulation, parameter pollution, and payload obfuscation to deliver SQL injection, XSS, and other attack payloads past WAF detection rules.",
+      "domain": "cybersecurity",
+      "subdomain": "web-application-security",
+      "tags": [
+        "waf-bypass",
+        "waf-evasion",
+        "sql-injection",
+        "xss",
+        "payload-obfuscation",
+        "encoding-bypass",
+        "web-security"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-web-application-firewall-bypass"
+    },
+    {
+      "name": "performing-web-application-penetration-test",
+      "description": ">",
+      "domain": "cybersecurity",
+      "subdomain": "penetration-testing",
+      "tags": [
+        "web-application-pentest",
+        "OWASP",
+        "Burp-Suite",
+        "WSTG",
+        "application-security"
+      ],
+      "version": "1.0.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-web-application-penetration-test"
+    },
+    {
+      "name": "testing-for-json-web-token-vulnerabilities",
+      "description": "Test JWT implementations for critical vulnerabilities including algorithm confusion, none algorithm bypass, kid parameter injection, and weak secret exploitation to achieve authentication bypass and privilege escalation.",
+      "domain": "cybersecurity",
+      "subdomain": "web-application-security",
+      "tags": [
+        "jwt",
+        "json-web-token",
+        "algorithm-confusion",
+        "authentication-bypass",
+        "token-forgery",
+        "kid-injection",
+        "jku-attack"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/testing-for-json-web-token-vulnerabilities"
+    },
+    {
+      "name": "exploiting-smb-vulnerabilities-with-metasploit",
+      "description": ">",
+      "domain": "cybersecurity",
+      "subdomain": "network-security",
+      "tags": [
+        "network-security",
+        "smb",
+        "metasploit",
+        "exploitation",
+        "eternalblue"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/exploiting-smb-vulnerabilities-with-metasploit"
+    },
+    {
+      "name": "performing-dns-enumeration-and-zone-transfer",
+      "description": ">",
+      "domain": "cybersecurity",
+      "subdomain": "network-security",
+      "tags": [
+        "network-security",
+        "dns",
+        "enumeration",
+        "zone-transfer",
+        "reconnaissance"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-dns-enumeration-and-zone-transfer"
+    },
+    {
+      "name": "performing-privilege-escalation-assessment",
+      "description": ">",
+      "domain": "cybersecurity",
+      "subdomain": "penetration-testing",
+      "tags": [
+        "privilege-escalation",
+        "post-exploitation",
+        "Linux-privesc",
+        "Windows-privesc",
+        "local-exploitation"
+      ],
+      "version": "1.0.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-privilege-escalation-assessment"
+    },
+    {
+      "name": "performing-ssl-tls-security-assessment",
+      "description": "Assess SSL/TLS server configurations using the sslyze Python library to evaluate cipher suites, certificate chains, protocol versions, HSTS headers, and known vulnerabilities like Heartbleed and ROBOT.",
+      "domain": "cybersecurity",
+      "subdomain": "network-security",
+      "tags": [
+        "network-security",
+        "ssl",
+        "tls",
+        "sslyze",
+        "certificate",
+        "cipher-suites",
+        "vulnerability-assessment"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-ssl-tls-security-assessment"
+    },
+    {
+      "name": "performing-vulnerability-scanning-with-nessus",
+      "description": ">",
+      "domain": "cybersecurity",
+      "subdomain": "penetration-testing",
+      "tags": [
+        "vulnerability-scanning",
+        "Nessus",
+        "CVE",
+        "patch-management",
+        "Tenable"
+      ],
+      "version": "1.0.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-vulnerability-scanning-with-nessus"
+    },
+    {
+      "name": "performing-subdomain-enumeration-with-subfinder",
+      "description": "Enumerate subdomains of target domains using ProjectDiscovery's Subfinder passive reconnaissance tool to map the attack surface during security assessments.",
+      "domain": "cybersecurity",
+      "subdomain": "web-application-security",
+      "tags": [
+        "subdomain-enumeration",
+        "reconnaissance",
+        "bug-bounty",
+        "attack-surface",
+        "subfinder",
+        "passive-recon",
+        "osint"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-subdomain-enumeration-with-subfinder"
+    },
+    {
+      "name": "analyzing-api-gateway-access-logs",
+      "description": ">",
+      "domain": "cybersecurity",
+      "subdomain": "security-operations",
+      "tags": [
+        "analyzing",
+        "api",
+        "gateway",
+        "access"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/analyzing-api-gateway-access-logs"
+    },
+    {
+      "name": "analyzing-docker-container-forensics",
+      "description": "Investigate compromised Docker containers by analyzing images, layers, volumes, logs, and runtime artifacts to identify malicious activity and evidence.",
+      "domain": "cybersecurity",
+      "subdomain": "digital-forensics",
+      "tags": [
+        "forensics",
+        "docker",
+        "container-forensics",
+        "container-security",
+        "image-analysis",
+        "runtime-investigation"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/analyzing-docker-container-forensics"
+    },
+    {
+      "name": "analyzing-kubernetes-audit-logs",
+      "description": ">",
+      "domain": "cybersecurity",
+      "subdomain": "container-security",
+      "tags": [
+        "analyzing",
+        "kubernetes",
+        "audit",
+        "logs"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/analyzing-kubernetes-audit-logs"
+    },
+    {
+      "name": "auditing-aws-s3-bucket-permissions",
+      "description": ">",
+      "domain": "cybersecurity",
+      "subdomain": "cloud-security",
+      "tags": [
+        "cloud-security",
+        "aws",
+        "s3",
+        "bucket-permissions",
+        "data-protection",
+        "access-control"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/auditing-aws-s3-bucket-permissions"
+    },
+    {
+      "name": "auditing-gcp-iam-permissions",
+      "description": ">",
+      "domain": "cybersecurity",
+      "subdomain": "cloud-security",
+      "tags": [
+        "cloud-security",
+        "gcp",
+        "iam",
+        "permissions-audit",
+        "service-accounts",
+        "policy-analyzer"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/auditing-gcp-iam-permissions"
+    },
+    {
+      "name": "auditing-kubernetes-cluster-rbac",
+      "description": ">",
+      "domain": "cybersecurity",
+      "subdomain": "cloud-security",
+      "tags": [
+        "cloud-security",
+        "kubernetes",
+        "rbac",
+        "access-control",
+        "eks",
+        "gke",
+        "aks"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/auditing-kubernetes-cluster-rbac"
+    },
+    {
+      "name": "conducting-cloud-penetration-testing",
+      "description": ">",
+      "domain": "cybersecurity",
+      "subdomain": "cloud-security",
+      "tags": [
+        "cloud-pentesting",
+        "offensive-security",
+        "aws-exploitation",
+        "shared-responsibility",
+        "mitre-attack-cloud"
+      ],
+      "version": "1.0.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/conducting-cloud-penetration-testing"
+    },
+    {
+      "name": "conducting-external-reconnaissance-with-osint",
+      "description": ">",
+      "domain": "cybersecurity",
+      "subdomain": "penetration-testing",
+      "tags": [
+        "OSINT",
+        "reconnaissance",
+        "attack-surface",
+        "footprinting",
+        "passive-recon"
+      ],
+      "version": "1.0.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/conducting-external-reconnaissance-with-osint"
+    },
+    {
+      "name": "detecting-aws-iam-privilege-escalation",
+      "description": "Detect AWS IAM privilege escalation paths using boto3 and Cloudsplaining policy analysis to identify overly permissive policies, dangerous permission combinations, and least-privilege violations",
+      "domain": "cybersecurity",
+      "subdomain": "cloud-security",
+      "tags": [
+        "aws",
+        "iam",
+        "privilege-escalation",
+        "cloudsplaining",
+        "boto3",
+        "policy-analysis",
+        "least-privilege"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/detecting-aws-iam-privilege-escalation"
+    },
+    {
+      "name": "performing-aws-account-enumeration-with-scout-suite",
+      "description": "Perform comprehensive security posture assessment of AWS accounts using ScoutSuite to enumerate resources, identify misconfigurations, and generate actionable security reports.",
+      "domain": "cybersecurity",
+      "subdomain": "cloud-security",
+      "tags": [
+        "aws",
+        "scoutsuite",
+        "cloud-security",
+        "enumeration",
+        "misconfiguration",
+        "security-audit",
+        "cspm",
+        "nccgroup"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-aws-account-enumeration-with-scout-suite"
+    },
+    {
+      "name": "performing-aws-privilege-escalation-assessment",
+      "description": ">",
+      "domain": "cybersecurity",
+      "subdomain": "cloud-security",
+      "tags": [
+        "cloud-security",
+        "aws",
+        "privilege-escalation",
+        "iam",
+        "pacu",
+        "offensive-security"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-aws-privilege-escalation-assessment"
+    },
+    {
+      "name": "performing-cloud-asset-inventory-with-cartography",
+      "description": "Perform comprehensive cloud asset inventory and relationship mapping using Cartography to build a Neo4j security graph of infrastructure assets, IAM permissions, and attack paths across AWS, GCP, and Azure.",
+      "domain": "cybersecurity",
+      "subdomain": "cloud-security",
+      "tags": [
+        "cartography",
+        "neo4j",
+        "cloud-security",
+        "asset-inventory",
+        "attack-path",
+        "graph-database",
+        "cncf",
+        "lyft"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-cloud-asset-inventory-with-cartography"
+    },
+    {
+      "name": "performing-cloud-forensics-investigation",
+      "description": "Conduct forensic investigations in cloud environments by collecting and analyzing logs, snapshots, and metadata from AWS, Azure, and GCP services.",
+      "domain": "cybersecurity",
+      "subdomain": "digital-forensics",
+      "tags": [
+        "forensics",
+        "cloud-forensics",
+        "aws",
+        "azure",
+        "gcp",
+        "incident-response",
+        "log-analysis"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-cloud-forensics-investigation"
+    },
+    {
+      "name": "performing-cloud-penetration-testing-with-pacu",
+      "description": ">",
+      "domain": "cybersecurity",
+      "subdomain": "cloud-security",
+      "tags": [
+        "cloud-security",
+        "aws",
+        "pacu",
+        "penetration-testing",
+        "offensive-security",
+        "iam-exploitation"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-cloud-penetration-testing-with-pacu"
+    },
+    {
+      "name": "performing-gcp-penetration-testing-with-gcpbucketbrute",
+      "description": "Perform GCP security testing using GCPBucketBrute for storage bucket enumeration, gcloud IAM privilege escalation path analysis, and service account permission auditing",
+      "domain": "cybersecurity",
+      "subdomain": "cloud-security",
+      "tags": [
+        "gcp",
+        "cloud-pentesting",
+        "bucket-enumeration",
+        "iam-audit",
+        "privilege-escalation",
+        "gcpbucketbrute"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-gcp-penetration-testing-with-gcpbucketbrute"
+    },
+    {
+      "name": "performing-gcp-security-assessment-with-forseti",
+      "description": ">",
+      "domain": "cybersecurity",
+      "subdomain": "cloud-security",
+      "tags": [
+        "cloud-security",
+        "gcp",
+        "forseti",
+        "security-command-center",
+        "iam-audit",
+        "cis-benchmark"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-gcp-security-assessment-with-forseti"
+    },
+    {
+      "name": "performing-kubernetes-cis-benchmark-with-kube-bench",
+      "description": "Audit Kubernetes cluster security posture against CIS benchmarks using kube-bench with automated checks for control plane, worker nodes, and RBAC.",
+      "domain": "cybersecurity",
+      "subdomain": "container-security",
+      "tags": [
+        "kube-bench",
+        "cis-benchmark",
+        "kubernetes",
+        "compliance",
+        "hardening",
+        "aquasecurity"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-kubernetes-cis-benchmark-with-kube-bench"
+    },
+    {
+      "name": "performing-kubernetes-etcd-security-assessment",
+      "description": "Assess the security posture of Kubernetes etcd clusters by evaluating encryption at rest, TLS configuration, access controls, backup encryption, and network isolation.",
+      "domain": "cybersecurity",
+      "subdomain": "container-security",
+      "tags": [
+        "kubernetes",
+        "etcd",
+        "encryption",
+        "tls",
+        "security-assessment",
+        "backup",
+        "secrets",
+        "control-plane"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-kubernetes-etcd-security-assessment"
+    },
+    {
+      "name": "performing-kubernetes-penetration-testing",
+      "description": "Kubernetes penetration testing systematically evaluates cluster security by simulating attacker techniques against the API server, kubelet, etcd, pods, RBAC, network policies, and secrets. Using tools",
+      "domain": "cybersecurity",
+      "subdomain": "container-security",
+      "tags": [
+        "containers",
+        "kubernetes",
+        "security",
+        "penetration-testing",
+        "offensive-security"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-kubernetes-penetration-testing"
+    },
+    {
+      "name": "performing-serverless-function-security-review",
+      "description": ">",
+      "domain": "cybersecurity",
+      "subdomain": "cloud-security",
+      "tags": [
+        "cloud-security",
+        "serverless",
+        "lambda",
+        "azure-functions",
+        "cloud-functions",
+        "security-review"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-serverless-function-security-review"
+    },
+    {
+      "name": "performing-threat-modeling-with-owasp-threat-dragon",
+      "description": "Use OWASP Threat Dragon to create data flow diagrams, identify threats using STRIDE and LINDDUN methodologies, and generate threat model reports for secure design review.",
+      "domain": "cybersecurity",
+      "subdomain": "devsecops",
+      "tags": [
+        "threat-modeling",
+        "owasp",
+        "threat-dragon",
+        "stride",
+        "linddun",
+        "secure-design",
+        "dfd",
+        "data-flow"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-threat-modeling-with-owasp-threat-dragon"
+    },
+    {
+      "name": "scanning-kubernetes-manifests-with-kubesec",
+      "description": "Perform security risk analysis on Kubernetes resource manifests using Kubesec to identify misconfigurations, privilege escalation risks, and deviations from security best practices.",
+      "domain": "cybersecurity",
+      "subdomain": "container-security",
+      "tags": [
+        "kubesec",
+        "kubernetes",
+        "manifest-scanning",
+        "security-scanning",
+        "devsecops",
+        "misconfiguration",
+        "static-analysis",
+        "ci-cd"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/scanning-kubernetes-manifests-with-kubesec"
+    },
+    {
+      "name": "exploiting-constrained-delegation-abuse",
+      "description": "Exploit Kerberos Constrained Delegation misconfigurations in Active Directory to impersonate privileged users via S4U2self and S4U2proxy extensions for lateral movement and privilege escalation.",
+      "domain": "cybersecurity",
+      "subdomain": "red-teaming",
+      "tags": [
+        "red-team",
+        "active-directory",
+        "kerberos",
+        "constrained-delegation",
+        "s4u2proxy",
+        "privilege-escalation",
+        "lateral-movement"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/exploiting-constrained-delegation-abuse"
+    },
+    {
+      "name": "exploiting-nopac-cve-2021-42278-42287",
+      "description": "Exploit the noPac vulnerability chain (CVE-2021-42278 sAMAccountName spoofing and CVE-2021-42287 KDC PAC confusion) to escalate from standard domain user to Domain Admin in Active Directory environments.",
+      "domain": "cybersecurity",
+      "subdomain": "red-teaming",
+      "tags": [
+        "red-team",
+        "active-directory",
+        "nopac",
+        "cve-2021-42278",
+        "cve-2021-42287",
+        "privilege-escalation",
+        "domain-escalation"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/exploiting-nopac-cve-2021-42278-42287"
+    },
+    {
+      "name": "exploiting-zerologon-vulnerability-cve-2020-1472",
+      "description": "Exploit the Zerologon vulnerability (CVE-2020-1472) in the Netlogon Remote Protocol to achieve domain controller compromise by resetting the machine account password to empty.",
+      "domain": "cybersecurity",
+      "subdomain": "red-teaming",
+      "tags": [
+        "zerologon",
+        "cve-2020-1472",
+        "netlogon",
+        "domain-controller",
+        "privilege-escalation",
+        "active-directory",
+        "ms-nrpc"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/exploiting-zerologon-vulnerability-cve-2020-1472"
+    },
+    {
+      "name": "conducting-domain-persistence-with-dcsync",
+      "description": "Perform DCSync attacks to replicate Active Directory credentials and establish domain persistence by extracting KRBTGT, Domain Admin, and service account hashes for Golden Ticket creation.",
+      "domain": "cybersecurity",
+      "subdomain": "red-teaming",
+      "tags": [
+        "red-team",
+        "active-directory",
+        "dcsync",
+        "persistence",
+        "credential-dumping",
+        "golden-ticket",
+        "mimikatz"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/conducting-domain-persistence-with-dcsync"
+    },
+    {
+      "name": "conducting-internal-reconnaissance-with-bloodhound-ce",
+      "description": "Conduct internal Active Directory reconnaissance using BloodHound Community Edition to map attack paths, identify privilege escalation chains, and discover misconfigurations in domain environments.",
+      "domain": "cybersecurity",
+      "subdomain": "red-teaming",
+      "tags": [
+        "red-team",
+        "reconnaissance",
+        "bloodhound",
+        "active-directory",
+        "attack-paths",
+        "privilege-escalation",
+        "graph-analysis"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/conducting-internal-reconnaissance-with-bloodhound-ce"
+    },
+    {
+      "name": "auditing-azure-active-directory-configuration",
+      "description": ">",
+      "domain": "cybersecurity",
+      "subdomain": "cloud-security",
+      "tags": [
+        "cloud-security",
+        "azure",
+        "entra-id",
+        "active-directory",
+        "iam-audit",
+        "conditional-access"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/auditing-azure-active-directory-configuration"
+    },
+    {
+      "name": "analyzing-network-flow-data-with-netflow",
+      "description": ">-",
+      "domain": "cybersecurity",
+      "subdomain": "network-security",
+      "tags": [
+        "analyzing",
+        "network",
+        "flow",
+        "data"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/analyzing-network-flow-data-with-netflow"
+    },
+    {
+      "name": "analyzing-network-packets-with-scapy",
+      "description": "Craft, send, sniff, and dissect network packets using Scapy for protocol analysis, network reconnaissance, and traffic anomaly detection in authorized security testing",
+      "domain": "cybersecurity",
+      "subdomain": "network-security",
+      "tags": [],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/analyzing-network-packets-with-scapy"
+    },
+    {
+      "name": "analyzing-network-traffic-with-wireshark",
+      "description": ">",
+      "domain": "cybersecurity",
+      "subdomain": "network-security",
+      "tags": [
+        "network-security",
+        "wireshark",
+        "packet-analysis",
+        "traffic-analysis",
+        "pcap"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/analyzing-network-traffic-with-wireshark"
+    },
+    {
+      "name": "conducting-pass-the-ticket-attack",
+      "description": "Pass-the-Ticket (PtT) is a lateral movement technique that uses stolen Kerberos tickets (TGT or TGS) to authenticate to services without knowing the user's password. By extracting Kerberos tickets fro",
+      "domain": "cybersecurity",
+      "subdomain": "red-teaming",
+      "tags": [
+        "red-team",
+        "adversary-simulation",
+        "mitre-attack",
+        "exploitation",
+        "post-exploitation",
+        "kerberos",
+        "pass-the-ticket",
+        "lateral-movement"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/conducting-pass-the-ticket-attack"
+    },
+    {
+      "name": "detecting-lateral-movement-in-network",
+      "description": ">",
+      "domain": "cybersecurity",
+      "subdomain": "network-security",
+      "tags": [
+        "network-security",
+        "lateral-movement",
+        "threat-detection",
+        "siem",
+        "pass-the-hash"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/detecting-lateral-movement-in-network"
+    },
+    {
+      "name": "exploiting-ms17-010-eternalblue-vulnerability",
+      "description": "MS17-010 (EternalBlue) is a critical vulnerability in Microsoft's SMBv1 implementation that allows remote code execution. Originally discovered by the NSA and leaked by the Shadow Brokers in 2017, it",
+      "domain": "cybersecurity",
+      "subdomain": "red-teaming",
+      "tags": [
+        "red-team",
+        "adversary-simulation",
+        "mitre-attack",
+        "exploitation",
+        "post-exploitation",
+        "eternalblue",
+        "smb",
+        "remote-code-execution"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/exploiting-ms17-010-eternalblue-vulnerability"
+    },
+    {
+      "name": "performing-credential-access-with-lazagne",
+      "description": "Extract stored credentials from compromised endpoints using the LaZagne post-exploitation tool to recover passwords from browsers, databases, system vaults, and applications during authorized red team operations.",
+      "domain": "cybersecurity",
+      "subdomain": "red-teaming",
+      "tags": [
+        "red-team",
+        "credential-access",
+        "lazagne",
+        "post-exploitation",
+        "password-recovery",
+        "credential-dumping",
+        "lateral-movement"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-credential-access-with-lazagne"
+    },
+    {
+      "name": "performing-initial-access-with-evilginx3",
+      "description": "Perform authorized initial access using EvilGinx3 adversary-in-the-middle phishing framework to capture session tokens and bypass multi-factor authentication during red team engagements.",
+      "domain": "cybersecurity",
+      "subdomain": "red-teaming",
+      "tags": [
+        "red-team",
+        "initial-access",
+        "phishing",
+        "evilginx",
+        "mfa-bypass",
+        "adversary-in-the-middle",
+        "credential-theft"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-initial-access-with-evilginx3"
+    },
+    {
+      "name": "performing-lateral-movement-with-wmiexec",
+      "description": "Perform lateral movement across Windows networks using WMI-based remote execution techniques including Impacket wmiexec.py, CrackMapExec, and native WMI commands for stealthy post-exploitation during red team engagements.",
+      "domain": "cybersecurity",
+      "subdomain": "red-teaming",
+      "tags": [
+        "red-team",
+        "lateral-movement",
+        "wmiexec",
+        "wmi",
+        "post-exploitation",
+        "impacket",
+        "windows"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-lateral-movement-with-wmiexec"
+    },
+    {
+      "name": "performing-network-traffic-analysis-with-tshark",
+      "description": "Automate network traffic analysis using tshark and pyshark for protocol statistics, suspicious flow detection, DNS anomaly identification, and IOC extraction from PCAP files",
+      "domain": "cybersecurity",
+      "subdomain": "network-security",
+      "tags": [
+        "tshark",
+        "pyshark",
+        "pcap",
+        "packet-analysis",
+        "network-forensics",
+        "wireshark",
+        "traffic-analysis"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-network-traffic-analysis-with-tshark"
+    },
+    {
+      "name": "performing-privilege-escalation-on-linux",
+      "description": "Linux privilege escalation involves elevating from a low-privilege user account to root access on a compromised system. Red teams exploit misconfigurations, vulnerable services, kernel exploits, and w",
+      "domain": "cybersecurity",
+      "subdomain": "red-teaming",
+      "tags": [
+        "red-team",
+        "adversary-simulation",
+        "mitre-attack",
+        "exploitation",
+        "post-exploitation",
+        "privilege-escalation",
+        "linux"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-privilege-escalation-on-linux"
+    },
+    {
+      "name": "scanning-network-with-nmap-advanced",
+      "description": ">",
+      "domain": "cybersecurity",
+      "subdomain": "network-security",
+      "tags": [
+        "network-security",
+        "nmap",
+        "port-scanning",
+        "service-enumeration",
+        "reconnaissance"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/scanning-network-with-nmap-advanced"
+    },
+    {
+      "name": "exploiting-active-directory-certificate-services-esc1",
+      "description": "Exploit misconfigured Active Directory Certificate Services (AD CS) ESC1 vulnerability to request certificates as high-privileged users and escalate domain privileges during authorized red team assessments.",
+      "domain": "cybersecurity",
+      "subdomain": "red-teaming",
+      "tags": [
+        "red-team",
+        "active-directory",
+        "ad-cs",
+        "esc1",
+        "certificate-abuse",
+        "privilege-escalation",
+        "domain-escalation"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/exploiting-active-directory-certificate-services-esc1"
+    },
+    {
+      "name": "exploiting-active-directory-with-bloodhound",
+      "description": "BloodHound is a graph-based Active Directory reconnaissance tool that uses graph theory to reveal hidden and unintended relationships within AD environments. Red teams use BloodHound to identify attac",
+      "domain": "cybersecurity",
+      "subdomain": "red-teaming",
+      "tags": [
+        "red-team",
+        "adversary-simulation",
+        "mitre-attack",
+        "exploitation",
+        "post-exploitation",
+        "active-directory",
+        "bloodhound"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/exploiting-active-directory-with-bloodhound"
+    },
+    {
+      "name": "exploiting-kerberoasting-with-impacket",
+      "description": "Perform Kerberoasting attacks using Impacket's GetUserSPNs to extract and crack Kerberos TGS tickets for Active Directory service accounts.",
+      "domain": "cybersecurity",
+      "subdomain": "red-teaming",
+      "tags": [
+        "kerberoasting",
+        "impacket",
+        "active-directory",
+        "credential-access",
+        "kerberos",
+        "t1558-003",
+        "service-accounts"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/exploiting-kerberoasting-with-impacket"
+    },
+    {
+      "name": "analyzing-active-directory-acl-abuse",
+      "description": "Detect dangerous ACL misconfigurations in Active Directory using ldap3 to identify GenericAll, WriteDACL, and WriteOwner abuse paths",
+      "domain": "cybersecurity",
+      "subdomain": "identity-security",
+      "tags": [
+        "active-directory",
+        "acl-abuse",
+        "ldap",
+        "privilege-escalation"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/analyzing-active-directory-acl-abuse"
+    },
+    {
+      "name": "deploying-active-directory-honeytokens",
+      "description": ">",
+      "domain": "cybersecurity",
+      "subdomain": "deception-technology",
+      "tags": [
+        "active-directory",
+        "honeytokens",
+        "kerberoasting",
+        "deception",
+        "detection",
+        "bloodhound",
+        "gpo"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/deploying-active-directory-honeytokens"
+    },
+    {
+      "name": "detecting-kerberoasting-attacks",
+      "description": "Detect Kerberoasting attacks by monitoring for anomalous Kerberos TGS requests targeting service accounts with SPNs for offline password cracking.",
+      "domain": "cybersecurity",
+      "subdomain": "threat-hunting",
+      "tags": [
+        "threat-hunting",
+        "mitre-attack",
+        "kerberoasting",
+        "credential-access",
+        "kerberos",
+        "t1558",
+        "proactive-detection"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/detecting-kerberoasting-attacks"
+    },
+    {
+      "name": "performing-active-directory-compromise-investigation",
+      "description": "Investigate Active Directory compromise by analyzing authentication logs, replication metadata, Group Policy changes, and Kerberos ticket anomalies to identify attacker persistence and lateral movement paths.",
+      "domain": "cybersecurity",
+      "subdomain": "incident-response",
+      "tags": [
+        "active-directory",
+        "compromise-investigation",
+        "identity-forensics",
+        "kerberos",
+        "lateral-movement",
+        "dfir",
+        "ntds-dit",
+        "golden-ticket"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-active-directory-compromise-investigation"
+    },
+    {
+      "name": "performing-active-directory-penetration-test",
+      "description": "Conduct a focused Active Directory penetration test to enumerate domain objects, discover attack paths with BloodHound, exploit Kerberos weaknesses, escalate privileges via ADCS/DCSync, and demonstrate domain compromise.",
+      "domain": "cybersecurity",
+      "subdomain": "penetration-testing",
+      "tags": [
+        "active-directory",
+        "BloodHound",
+        "Kerberoasting",
+        "Impacket",
+        "DCSync",
+        "ADCS",
+        "domain-compromise",
+        "privilege-escalation"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-active-directory-penetration-test"
+    },
+    {
+      "name": "performing-active-directory-vulnerability-assessment",
+      "description": "Assess Active Directory security posture using PingCastle, BloodHound, and Purple Knight to identify misconfigurations, privilege escalation paths, and attack vectors.",
+      "domain": "cybersecurity",
+      "subdomain": "vulnerability-management",
+      "tags": [
+        "active-directory",
+        "pingcastle",
+        "bloodhound",
+        "purple-knight",
+        "ad-security",
+        "privilege-escalation",
+        "ldap",
+        "kerberos"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-active-directory-vulnerability-assessment"
+    },
+    {
+      "name": "performing-privileged-account-discovery",
+      "description": "Discover and inventory all privileged accounts across enterprise infrastructure including domain admins, local admins, service accounts, database admins, cloud IAM roles, and application admin account",
+      "domain": "cybersecurity",
+      "subdomain": "identity-access-management",
+      "tags": [
+        "iam",
+        "identity",
+        "access-control",
+        "privileged-access",
+        "discovery",
+        "inventory"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-privileged-account-discovery"
+    },
+    {
+      "name": "performing-service-account-audit",
+      "description": "Audit service accounts across enterprise infrastructure to identify orphaned, over-privileged, and non-compliant accounts. This skill covers discovery of service accounts in Active Directory, cloud pl",
+      "domain": "cybersecurity",
+      "subdomain": "identity-access-management",
+      "tags": [
+        "iam",
+        "identity",
+        "access-control",
+        "service-accounts",
+        "audit",
+        "governance"
+      ],
+      "version": "1.0",
+      "author": "mukul975",
+      "license": "Apache-2.0",
+      "path": "skills/performing-service-account-audit"
+    }
+  ]
+}
