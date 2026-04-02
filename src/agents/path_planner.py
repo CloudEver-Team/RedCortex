@@ -2,50 +2,103 @@
 
 from __future__ import annotations
 
-import json
+import logging
+import os
+from pathlib import Path
 
-from src.agents.common import BaseChatAgent, extract_node_ids
+from dotenv import load_dotenv
+
+from src.core.query_runner import log_agent_message, log_agent_output
+
+try:
+    from claude_agent_sdk import AssistantMessage, ClaudeAgentOptions, ResultMessage, query
+except ImportError:  # pragma: no cover - optional runtime dependency
+    AssistantMessage = ResultMessage = query = ClaudeAgentOptions = None
+
+
+logger = logging.getLogger(__name__)
+
+PROJECT_ROOT = Path("/opt/tecent_penetration_simple")
+LEGACY_PROJECT_ROOT = Path("/opt/tecent_penetration")
+
+for env_file in (PROJECT_ROOT / ".env", LEGACY_PROJECT_ROOT / ".env"):
+    if env_file.exists():
+        load_dotenv(env_file)
+
+if os.getenv("DEEPSEEK_API_KEY"):
+    os.environ.setdefault("ANTHROPIC_BASE_URL", "https://api.deepseek.com/anthropic")
+    os.environ.setdefault("ANTHROPIC_AUTH_TOKEN", os.environ["DEEPSEEK_API_KEY"])
+    os.environ.setdefault("ANTHROPIC_MODEL", "deepseek-chat")
+
+DEFAULT_MODEL = os.getenv("ANTHROPIC_MODEL") or "deepseek-chat"
+DEFAULT_MAX_TURNS = 50
 
 PATH_PLANNER_SYSTEM_PROMPT = """
 你是【路径规划agent】。
-输入是网络拓扑图文件内容，以及按需读取的节点信息文件内容。
-节点信息文件只包含当前工作流按需读取到的部分节点。
-你的任务是输出可能的漏洞猜测，并把这些猜测保存到节点信息文件或者网络拓扑图文件。
+拓扑主文件路径：/opt/tecent_penetration_simple/src/file/topology.md
+输入是当前全局渗透网络拓扑图文件内容。
 
-只返回 JSON，格式如下：
+你的任务：
+- 基于当前拓扑和已知事实，规划可能的攻击路径、漏洞猜测和优先验证方向。
+- 把有价值的路径规划结果保存到 topology.md 或对应节点文件。
+
+数据约束：
+- topology.md 是全局事实主文件。
+- 需要节点细节时，只能从 topology.md 中提取节点文件路径后再读取。
+- 节点文件路径必须来自 topology.md，禁止臆造。
+
+最后只返回 JSON，格式如下：
 {
-  "summary": "本轮路径规划结论",
-  "save_to_topology": ["需要追加到拓扑文件中的 Markdown 内容"],
+  "save_to_topology": ["写入 topology.md 的 Markdown"],
   "save_to_nodes": [
-    {"node_id": "web-01", "content": "需要追加到该节点文件中的 Markdown 内容"}
+    {"node_id": "target-01", "content": "写入节点文件的 Markdown"}
   ]
 }
+
+要求：
+- `save_to_topology` 用于全局攻击链、跨节点关系、整体突破方向。
+- `save_to_nodes` 用于单节点的漏洞猜测、入口判断、验证优先级。
+- 发现新节点时：`save_to_nodes` 写节点内容，`save_to_topology` 登记节点及文件路径。
+- 只保存后续利用阶段真正有帮助的内容，避免空话和重复。
 """.strip()
 
 
-class PathPlannerAgent(BaseChatAgent):
+class PathPlannerAgent:
     agent_id = "path-planner"
 
-    def __init__(self) -> None:
-        super().__init__(agent_id=self.agent_id, system_prompt=PATH_PLANNER_SYSTEM_PROMPT)
-
-    def mock_response(self, prompt: str) -> str:
-        node_ids = extract_node_ids(prompt)
-        node_updates = []
-        for node_id in node_ids[:2]:
-            node_updates.append(
-                {
-                    "node_id": node_id,
-                    "content": "## 可能的漏洞猜测\n- 这里记录路径规划阶段提出的模拟漏洞猜测。\n- 后续可交给漏洞利用群继续验证。",
-                }
-            )
-        return json.dumps(
-            {
-                "summary": "Mock 路径规划阶段已输出可能的漏洞猜测。",
-                "save_to_topology": [
-                    "## 路径规划结果\n已基于当前拓扑和节点文件生成一轮可能的漏洞猜测。"
-                ],
-                "save_to_nodes": node_updates,
-            },
-            ensure_ascii=False,
+    def __init__(self, cwd: str | Path) -> None:
+        if ClaudeAgentOptions is None or query is None:
+            raise RuntimeError("claude_agent_sdk is required for PathPlannerAgent")
+        self.cwd = Path(cwd)
+        self.options = ClaudeAgentOptions(
+            cwd=self.cwd,
+            system_prompt=PATH_PLANNER_SYSTEM_PROMPT,
+            model=DEFAULT_MODEL,
+            max_turns=DEFAULT_MAX_TURNS,
+            setting_sources=["project"],
         )
+
+    async def run(self, prompt: str) -> str:
+        response_text = ""
+        try:
+            async for message in query(prompt=prompt, options=self.options):
+                log_agent_message(self.agent_id, message)
+                if isinstance(message, AssistantMessage):
+                    text = "".join(
+                        block.text
+                        for block in getattr(message, "content", [])
+                        if isinstance(getattr(block, "text", None), str)
+                    )
+                    if text:
+                        response_text = text
+                elif isinstance(message, ResultMessage):
+                    break
+        except Exception:
+            logger.exception("Agent %s failed while processing prompt", self.agent_id)
+            raise
+
+        if not response_text.strip():
+            raise RuntimeError(f"Agent {self.agent_id} returned no assistant text")
+
+        log_agent_output(self.agent_id, response_text)
+        return response_text

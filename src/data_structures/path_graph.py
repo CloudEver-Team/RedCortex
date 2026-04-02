@@ -169,8 +169,6 @@ class PathGraph:
 
         def append_nodes(node_type: str) -> None:
             nodes = self.get_nodes_by_type(node_type)
-            if not nodes:
-                lines.append("- (empty)")
             for node in nodes:
                 lines.append(
                     "- node_id: "
@@ -184,8 +182,6 @@ class PathGraph:
         lines.append("## Findings")
         append_nodes("finding")
         lines.append("## Links")
-        if not self.edges:
-            lines.append("- (empty)")
         for edge in self.edges.values():
             lines.append(
                 "- source: "

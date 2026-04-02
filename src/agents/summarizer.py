@@ -1,46 +1,110 @@
-"""Context summarizer agent."""
+"""Context compaction agent."""
 
 from __future__ import annotations
 
-import json
+import logging
+import os
+from pathlib import Path
 
-from src.agents.common import BaseSkillAgent, default_workdir
+from dotenv import load_dotenv
 
-SUMMARIZER_START_DIR = default_workdir("claude_code_summarize")
+from src.core.query_runner import log_agent_message, log_agent_output
+
+try:
+    from claude_agent_sdk import AssistantMessage, ClaudeAgentOptions, ResultMessage, query
+except ImportError:  # pragma: no cover - optional runtime dependency
+    AssistantMessage = ResultMessage = query = ClaudeAgentOptions = None
+
+
+logger = logging.getLogger(__name__)
+
+PROJECT_ROOT = Path("/opt/tecent_penetration_simple")
+LEGACY_PROJECT_ROOT = Path("/opt/tecent_penetration")
+
+for env_file in (PROJECT_ROOT / ".env", LEGACY_PROJECT_ROOT / ".env"):
+    if env_file.exists():
+        load_dotenv(env_file)
+
+if os.getenv("DEEPSEEK_API_KEY"):
+    os.environ.setdefault("ANTHROPIC_BASE_URL", "https://api.deepseek.com/anthropic")
+    os.environ.setdefault("ANTHROPIC_AUTH_TOKEN", os.environ["DEEPSEEK_API_KEY"])
+    os.environ.setdefault("ANTHROPIC_MODEL", "deepseek-chat")
+
+DEFAULT_MODEL = os.getenv("ANTHROPIC_MODEL") or "deepseek-chat"
+DEFAULT_MAX_TURNS = 50
 
 SUMMARIZER_SYSTEM_PROMPT = """
-你是【精简上下文agent】。
-输入是网络拓扑图文件和节点信息文件。
-你的任务是只保留真正有价值的信息，并输出压缩后的拓扑文件内容和节点信息文件内容。
-Claude 的工作目录、skill、MCP、项目记忆都来自当前启动目录。
+你是【上下文精简agent】。
+拓扑主文件路径：/opt/tecent_penetration_simple/src/file/topology.md
 
-只返回 JSON，格式如下：
+你的任务：
+- 读取当前 topology.md。
+- 如需节点细节，只能从 topology.md 中提取节点文件路径后再读取对应节点文件。
+- 精简 topology.md 和对应节点文件。
+- 只保留以下信息：
+  - 已验证事实
+  - 对后续 agent 继续推进有价值的信息
+  - 能避免后续重复犯错的失败结论、限制条件、无效路径
+- 删除重复内容、空话、低价值过程描述、已经失效或未验证的猜测。
+- 不要臆造新事实；只允许压缩、重写、保留现有已验证信息。
+
+数据约束：
+- topology.md 是全局事实主文件。
+- 节点文件路径必须来自 topology.md，禁止臆造。
+
+最后只返回 JSON，格式如下：
 {
-  "topology_content": "精简后的拓扑 Markdown",
+  "topology_content": "精简后的 topology.md",
   "node_contents": [
-    {"node_id": "web-01", "content": "精简后的该节点 Markdown"}
-  ],
-  "summary": "本轮精简上下文总结"
+    {"node_id": "target-01", "content": "精简后的节点文件内容"}
+  ]
 }
+
+要求：
+- `topology_content` 必须是完整可直接覆盖写回的 Markdown。
+- `node_contents` 中的每个 `content` 也必须是完整可直接覆盖写回的 Markdown。
+- 只精简 topology.md 中明确引用到的节点文件。
 """.strip()
 
 
-class SummarizerAgent(BaseSkillAgent):
+class SummarizerAgent:
     agent_id = "context-summarizer"
 
-    def __init__(self) -> None:
-        super().__init__(
-            agent_id=self.agent_id,
+    def __init__(self, cwd: str | Path) -> None:
+        if ClaudeAgentOptions is None or query is None:
+            raise RuntimeError("claude_agent_sdk is required for SummarizerAgent")
+        self.cwd = Path(cwd)
+        self.options = ClaudeAgentOptions(
+            cwd=self.cwd,
+            model=DEFAULT_MODEL,
+            max_turns=DEFAULT_MAX_TURNS,
+            permission_mode="bypassPermissions",
+            setting_sources=["project"],
             system_prompt=SUMMARIZER_SYSTEM_PROMPT,
-            cwd=SUMMARIZER_START_DIR,
+            tools={"type": "preset", "preset": "claude_code"},
         )
 
-    def mock_response(self, prompt: str) -> str:
-        return json.dumps(
-            {
-                "topology_content": "",
-                "node_contents": [],
-                "summary": "Mock summarizer kept the current Markdown files unchanged.",
-            },
-            ensure_ascii=False,
-        )
+    async def run(self, prompt: str) -> str:
+        response_text = ""
+        try:
+            async for message in query(prompt=prompt, options=self.options):
+                log_agent_message(self.agent_id, message)
+                if isinstance(message, AssistantMessage):
+                    text = "".join(
+                        block.text
+                        for block in getattr(message, "content", [])
+                        if isinstance(getattr(block, "text", None), str)
+                    )
+                    if text:
+                        response_text = text
+                elif isinstance(message, ResultMessage):
+                    break
+        except Exception:
+            logger.exception("Agent %s failed while processing prompt", self.agent_id)
+            raise
+
+        if not response_text.strip():
+            raise RuntimeError(f"Agent {self.agent_id} returned no assistant text")
+
+        log_agent_output(self.agent_id, response_text)
+        return response_text

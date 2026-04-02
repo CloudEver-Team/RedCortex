@@ -7,12 +7,11 @@ import logging
 from typing import Any
 
 agent_output_logger = logging.getLogger("agent_output")
-DEFAULT_QUERY_TOOLS = {"type": "preset", "preset": "claude_code"}
 
 try:
-    from claude_agent_sdk import AssistantMessage, ResultMessage, SystemMessage, TextBlock, UserMessage
+    from claude_agent_sdk import AssistantMessage, ResultMessage, SystemMessage, UserMessage
 except ImportError:  # pragma: no cover - optional runtime dependency
-    AssistantMessage = ResultMessage = SystemMessage = TextBlock = UserMessage = None
+    AssistantMessage = ResultMessage = SystemMessage = UserMessage = None
 
 
 def pretty(obj: Any) -> str:
@@ -20,19 +19,6 @@ def pretty(obj: Any) -> str:
         return json.dumps(obj, ensure_ascii=False, indent=2, default=str)
     except Exception:
         return str(obj)
-
-
-def extract_text_blocks(message: Any) -> str:
-    if AssistantMessage is None or TextBlock is None:
-        return ""
-    if not isinstance(message, AssistantMessage):
-        return ""
-    return "".join(
-        block.text
-        for block in getattr(message, "content", [])
-        if isinstance(block, TextBlock)
-    )
-
 
 def log_agent_message(agent_id: str, message: Any) -> None:
     lines = [
@@ -44,7 +30,11 @@ def log_agent_message(agent_id: str, message: Any) -> None:
     if AssistantMessage is not None and isinstance(message, AssistantMessage):
         lines.append(f"model: {getattr(message, 'model', None)}")
         lines.append(f"usage: {pretty(getattr(message, 'usage', None))}")
-        text = extract_text_blocks(message)
+        text = "".join(
+            block.text
+            for block in getattr(message, "content", [])
+            if isinstance(getattr(block, "text", None), str)
+        )
         if text:
             lines.append("text:")
             lines.append(text)
