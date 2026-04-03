@@ -8,7 +8,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from src.core.query_runner import log_agent_message, log_agent_output
+from src.core.query_runner import log_agent_message
 
 try:
     from claude_agent_sdk import AssistantMessage, ClaudeAgentOptions, ResultMessage, query
@@ -44,8 +44,12 @@ PATH_PLANNER_SYSTEM_PROMPT = """
 
 数据约束：
 - topology.md 是全局事实主文件。
+- 输入里已经给了当前 topology.md 内容，默认直接基于输入分析，不要重复读取 topology.md。
 - 需要节点细节时，只能从 topology.md 中提取节点文件路径后再读取。
 - 节点文件路径必须来自 topology.md，禁止臆造。
+- 只有在确实需要从 topology.md 中提取节点文件路径时，才去读取 topology.md。
+- 节点按主机 IP 维度建模；同一 IP 只能复用已有 node_id，不要因为不同端口、服务、Web 应用给同一 IP 新建多个节点。
+- 如果某个攻击入口属于已有 IP 节点，必须把路径规划内容写回该 IP 对应节点文件，而不是创建新节点。
 
 最后只返回 JSON，格式如下：
 {
@@ -64,7 +68,7 @@ PATH_PLANNER_SYSTEM_PROMPT = """
 
 
 class PathPlannerAgent:
-    agent_id = "path-planner"
+    agent_name = "path-planner"
 
     def __init__(self, cwd: str | Path) -> None:
         if ClaudeAgentOptions is None or query is None:
@@ -76,13 +80,14 @@ class PathPlannerAgent:
             model=DEFAULT_MODEL,
             max_turns=DEFAULT_MAX_TURNS,
             setting_sources=["project"],
+            thinking={"type": "disabled"},
         )
 
     async def run(self, prompt: str) -> str:
         response_text = ""
         try:
             async for message in query(prompt=prompt, options=self.options):
-                log_agent_message(self.agent_id, message)
+                log_agent_message(self.agent_name, message)
                 if isinstance(message, AssistantMessage):
                     text = "".join(
                         block.text
@@ -94,11 +99,10 @@ class PathPlannerAgent:
                 elif isinstance(message, ResultMessage):
                     break
         except Exception:
-            logger.exception("Agent %s failed while processing prompt", self.agent_id)
+            logger.exception("Agent %s failed while processing prompt", self.agent_name)
             raise
 
         if not response_text.strip():
-            raise RuntimeError(f"Agent {self.agent_id} returned no assistant text")
+            raise RuntimeError(f"Agent {self.agent_name} returned no assistant text")
 
-        log_agent_output(self.agent_id, response_text)
         return response_text

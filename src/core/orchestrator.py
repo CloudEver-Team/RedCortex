@@ -12,6 +12,7 @@ from src.agents.exploiter import ExploiterAgent, ExploiterWorkerAgent
 from src.agents.explorer import ExplorerAgent, ExplorerWorkerAgent
 from src.agents.path_planner import PathPlannerAgent
 from src.agents.summarizer import SummarizerAgent
+from src.core.run_events import emit_workflow_progress
 from src.core.topology_loader import read_text_file
 from src.core.workflows import (
     run_context_summarization,
@@ -110,26 +111,6 @@ class SystemOrchestrator:
             merged = payload
         self._write_text(path, merged)
 
-    def _write_run_report(self, report: Dict[str, Any]) -> None:
-        lines = [
-            "# Workflow Run",
-            "",
-            f"- generated_at: {datetime.now().isoformat()}",
-            f"- event_count: {self.event_count}",
-            f"- flag: {str(report.get('flag', '')).strip()}",
-            "",
-            "## Information Gathering",
-            str(report.get("information_gathering", {}).get("summary", "")).strip(),
-            "",
-            "## Path Planning",
-            str(report.get("path_planning", {}).get("summary", "")).strip(),
-            "",
-            "## Exploitation",
-            str(report.get("exploitation", {}).get("summary", "")).strip(),
-            "",
-        ]
-        self._write_text(self.data_dir / "workflow_run.md", "\n".join(lines))
-
     async def run(self, topology_input: str) -> Dict[str, Any]:
         target_text = topology_input.strip()
         if not target_text:
@@ -148,6 +129,22 @@ class SystemOrchestrator:
                 ]
             )
             self._write_text(target_node_file, node_seed)
+            emit_workflow_progress(
+                "topology_node_created",
+                agent_name="information-gathering-main",
+                data={
+                    "topology_node_id": target_node_name,
+                    "node_file_path": str(target_node_file),
+                },
+            )
+            emit_workflow_progress(
+                "file_updated",
+                agent_name="information-gathering-main",
+                data={
+                    "file_path": str(target_node_file),
+                    "file_kind": "node",
+                },
+            )
         if not topology_file.exists():
             topology_seed = "\n".join(
                 [
@@ -158,16 +155,41 @@ class SystemOrchestrator:
                 ]
             )
             self._write_text(topology_file, topology_seed)
+            emit_workflow_progress(
+                "file_updated",
+                agent_name="information-gathering-main",
+                data={
+                    "file_path": str(topology_file),
+                    "file_kind": "topology",
+                },
+            )
         self._log_event("topology_loaded", topology_path=str(topology_file))
         topology_text = read_text_file(topology_file)
 
-        info_result = await run_information_gathering_group(
-            self.explorer,
-            self.explorer_worker,
-            topology_text,
-        )
+        emit_workflow_progress("node_started", agent_name="information-gathering-main")
+        try:
+            info_result = await run_information_gathering_group(
+                self.explorer,
+                self.explorer_worker,
+                topology_text,
+            )
+        except Exception:
+            emit_workflow_progress(
+                "node_completed",
+                agent_name="information-gathering-main",
+                data={"status": "error"},
+            )
+            raise
         for item in info_result.get("save_to_topology", []):
             self._append_text(topology_file, str(item))
+            emit_workflow_progress(
+                "file_updated",
+                agent_name="information-gathering-main",
+                data={
+                    "file_path": str(topology_file),
+                    "file_kind": "topology",
+                },
+            )
         for item in info_result.get("save_to_nodes", []):
             if not isinstance(item, dict):
                 continue
@@ -185,17 +207,55 @@ class SystemOrchestrator:
                     ]
                 )
                 self._write_text(node_file, node_seed)
+                emit_workflow_progress(
+                    "topology_node_created",
+                    agent_name="information-gathering-main",
+                    data={
+                        "topology_node_id": node_id,
+                        "node_file_path": str(node_file),
+                    },
+                )
             self._append_text(node_file, content)
+            emit_workflow_progress(
+                "file_updated",
+                agent_name="information-gathering-main",
+                data={
+                    "file_path": str(node_file),
+                    "file_kind": "node",
+                },
+            )
         self._log_event("information_gathering_completed", result=info_result)
+        emit_workflow_progress(
+            "node_completed",
+            agent_name="information-gathering-main",
+            data={"status": "done"},
+        )
 
         topology_text = read_text_file(topology_file)
 
-        path_result = await run_path_planning(
-            self.path_planner,
-            topology_text,
-        )
+        emit_workflow_progress("node_started", agent_name="path-planner")
+        try:
+            path_result = await run_path_planning(
+                self.path_planner,
+                topology_text,
+            )
+        except Exception:
+            emit_workflow_progress(
+                "node_completed",
+                agent_name="path-planner",
+                data={"status": "error"},
+            )
+            raise
         for item in path_result.get("save_to_topology", []):
             self._append_text(topology_file, str(item))
+            emit_workflow_progress(
+                "file_updated",
+                agent_name="path-planner",
+                data={
+                    "file_path": str(topology_file),
+                    "file_kind": "topology",
+                },
+            )
         for item in path_result.get("save_to_nodes", []):
             if not isinstance(item, dict):
                 continue
@@ -213,18 +273,52 @@ class SystemOrchestrator:
                     ]
                 )
                 self._write_text(node_file, node_seed)
+                emit_workflow_progress(
+                    "topology_node_created",
+                    agent_name="path-planner",
+                    data={
+                        "topology_node_id": node_id,
+                        "node_file_path": str(node_file),
+                    },
+                )
             self._append_text(node_file, content)
+            emit_workflow_progress(
+                "file_updated",
+                agent_name="path-planner",
+                data={
+                    "file_path": str(node_file),
+                    "file_kind": "node",
+                },
+            )
         self._log_event("path_planning_completed", result=path_result)
+        emit_workflow_progress("node_completed", agent_name="path-planner", data={"status": "done"})
 
         topology_text = read_text_file(topology_file)
 
-        exploitation_result = await run_exploitation_group(
-            self.exploiter,
-            self.exploiter_worker,
-            topology_text,
-        )
+        emit_workflow_progress("node_started", agent_name="exploitation-main")
+        try:
+            exploitation_result = await run_exploitation_group(
+                self.exploiter,
+                self.exploiter_worker,
+                topology_text,
+            )
+        except Exception:
+            emit_workflow_progress(
+                "node_completed",
+                agent_name="exploitation-main",
+                data={"status": "error"},
+            )
+            raise
         for item in exploitation_result.get("save_to_topology", []):
             self._append_text(topology_file, str(item))
+            emit_workflow_progress(
+                "file_updated",
+                agent_name="exploitation-main",
+                data={
+                    "file_path": str(topology_file),
+                    "file_kind": "topology",
+                },
+            )
         for item in exploitation_result.get("save_to_nodes", []):
             if not isinstance(item, dict):
                 continue
@@ -242,15 +336,49 @@ class SystemOrchestrator:
                     ]
                 )
                 self._write_text(node_file, node_seed)
+                emit_workflow_progress(
+                    "topology_node_created",
+                    agent_name="exploitation-main",
+                    data={
+                        "topology_node_id": node_id,
+                        "node_file_path": str(node_file),
+                    },
+                )
             self._append_text(node_file, content)
+            emit_workflow_progress(
+                "file_updated",
+                agent_name="exploitation-main",
+                data={
+                    "file_path": str(node_file),
+                    "file_kind": "node",
+                },
+            )
         self._log_event("exploitation_completed", result=exploitation_result)
+        emit_workflow_progress("node_completed", agent_name="exploitation-main", data={"status": "done"})
 
-        summarization_result = await run_context_summarization(
-            self.summarizer,
-        )
+        emit_workflow_progress("node_started", agent_name="context-summarizer")
+        try:
+            summarization_result = await run_context_summarization(
+                self.summarizer,
+            )
+        except Exception:
+            emit_workflow_progress(
+                "node_completed",
+                agent_name="context-summarizer",
+                data={"status": "error"},
+            )
+            raise
         topology_content = str(summarization_result.get("topology_content", "")).strip()
         if topology_content:
             self._write_text(topology_file, topology_content)
+            emit_workflow_progress(
+                "file_updated",
+                agent_name="context-summarizer",
+                data={
+                    "file_path": str(topology_file),
+                    "file_kind": "topology",
+                },
+            )
         for item in summarization_result.get("node_contents", []):
             if not isinstance(item, dict):
                 continue
@@ -260,10 +388,27 @@ class SystemOrchestrator:
                 continue
             node_file = (self.input_dir / f"{node_id}.md").resolve()
             self._write_text(node_file, content)
+            emit_workflow_progress(
+                "file_updated",
+                agent_name="context-summarizer",
+                data={
+                    "file_path": str(node_file),
+                    "file_kind": "node",
+                },
+            )
         self._log_event("summarization_completed", result=summarization_result)
+        emit_workflow_progress("node_completed", agent_name="context-summarizer", data={"status": "done"})
 
         final_topology_text = read_text_file(topology_file)
         self._write_text(self.graph_dir / "global_network_topology_graph.md", final_topology_text)
+        emit_workflow_progress(
+            "file_updated",
+            agent_name="context-summarizer",
+            data={
+                "file_path": str(self.graph_dir / "global_network_topology_graph.md"),
+                "file_kind": "graph",
+            },
+        )
         flag = str(exploitation_result.get("flag", "")).strip()
 
         report = {
@@ -276,5 +421,4 @@ class SystemOrchestrator:
             "summarization": summarization_result,
             "event_count": self.event_count,
         }
-        self._write_run_report(report)
         return report

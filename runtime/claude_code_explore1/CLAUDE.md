@@ -21,16 +21,72 @@
 - 避免大脚本；优先小步执行并保留可复现证据。
 
 ## 工具使用
-- 如需使用环境里的 Python 工具库，先自行探查接口，不要猜。
-- 优先执行：
-  - `import toolset`
-  - `help(toolset)`
-  - `dir(toolset)`
-- 如需查看子模块，再继续：
-  - `help(toolset.browser)`
-  - `help(toolset.proxy)`
-  - `help(toolset.terminal)`
-- 先用最小代码片段验证，再扩展到正式任务。
+1. 浏览器操作：
+`context = await toolset.browser.get_context()`：获取一个 Playwright-Python 的 `BrowserContext`
+```python
+import toolset
+
+context = await toolset.browser.get_context()
+if context.pages:
+    page = context.pages[0]
+else:
+    page = await context.new_page()
+
+await page.goto("http://example.com")
+print(await page.locator("html").aria_snapshot())
+await page.get_by_role("link", name="Learn more").click()
+print(await page.content())
+```
+
+```python
+page = await context.new_page()
+msgs = []
+async def handle_console(msg):
+    msgs.append(msg)
+page.on("console", handle_console)
+await page.goto("http://example.com")
+await page.evaluate("console.log(1);")
+await page.close()
+print(msgs)
+```
+
+2. HTTP 流量分析：
+```python
+import toolset
+
+traffics = toolset.proxy.list_traffic(
+    limit=3,
+    offset=0,
+    filter='req.host.like:"%example.com" and req.method.like:"GET"',
+)
+print(traffics)
+
+traffic = toolset.proxy.view_traffic(id=12, b64encode=False)
+print(traffic)
+```
+
+3. 终端操作：
+```python
+import time
+import toolset
+
+sessions = toolset.terminal.list_sessions()
+print(sessions)
+
+session_id = toolset.terminal.new_session()
+out_put = toolset.terminal.send_keys(session_id=0, keys="whoami", enter=True)
+print(out_put)
+
+toolset.terminal.send_keys(session_id=0, keys="ping 127.0.0.1", enter=True)
+time.sleep(3)
+toolset.terminal.send_keys(session_id=0, keys="C-c", enter=False)
+out_put = toolset.terminal.get_output(session_id=0, start="0", end="-")
+print(out_put)
+
+toolset.terminal.kill_session(session_id=0)
+toolset.terminal.send_keys(session_id=0, keys="C-[", enter=False)
+```
+- 终端里可以直接使用常见安全工具，如 `nmap`、`httpx`、`nuclei`、`ffuf`、`sqlmap`、`dirsearch`、`katana`、`masscan`。
 
 ## 输出格式（唯一允许）
 只返回 JSON：

@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>多智能体渗透工作流</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reactflow@11.11.4/dist/style.css" />
+  <style>
+    :root {
+      --bg: #f3f0e8;
+      --panel: #fffdf8;
+      --ink: #13231f;
+      --muted: #61706a;
+      --line: #d6d0c3;
+      --idle: #84938d;
+      --running: #0f8a5f;
+      --done: #165fbe;
+      --error: #be3d27;
+      --edge: #94a3b8;
+      --edge-active: #0f8a5f;
+      --shadow: 0 22px 40px rgba(19, 35, 31, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body,
+    #root {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    body {
+      color: var(--ink);
+      font-family: "Trebuchet MS", "Avenir Next", sans-serif;
+      background:
+        radial-gradient(circle at top left, #d4f1df, transparent 28%),
+        radial-gradient(circle at top right, #f7dfbb, transparent 24%),
+        linear-gradient(180deg, #f8f5ee 0%, #e7f0ea 100%);
+    }
+
+    .app-shell {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      height: 100%;
+      padding: 18px;
+      gap: 14px;
+    }
+
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 253, 248, 0.88);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+    }
+
+    .title-block h1 {
+      margin: 0;
+      font-size: 24px;
+      letter-spacing: -0.04em;
+    }
+
+    .title-block p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .run-controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .target-input {
+      width: min(360px, 64vw);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 13px 14px;
+      font: inherit;
+      font-size: 14px;
+      background: #fdfbf6;
+      color: var(--ink);
+      outline: none;
+    }
+
+    .target-input:focus {
+      border-color: var(--running);
+      box-shadow: 0 0 0 3px rgba(15, 138, 95, 0.14);
+    }
+
+    .run-button {
+      border: none;
+      border-radius: 16px;
+      padding: 13px 18px;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      background: #13231f;
+      color: #fdfbf6;
+      cursor: pointer;
+      transition: transform 180ms ease, opacity 180ms ease;
+    }
+
+    .run-button:hover {
+      transform: translateY(-1px);
+    }
+
+    .run-button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .run-meta {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .meta-pill {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 8px 12px;
+      background: #fdfbf6;
+      color: var(--ink);
+    }
+
+    .content-grid {
+      display: grid;
+      grid-template-columns: minmax(620px, 1.7fr) minmax(420px, 1fr);
+      gap: 14px;
+      min-height: 0;
+    }
+
+    .graph-panel,
+    .detail-panel {
+      background: rgba(255, 253, 248, 0.88);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    .graph-panel {
+      position: relative;
+    }
+
+    .detail-panel {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1.4fr) minmax(0, 1fr);
+    }
+
+    .panel-head {
+      padding: 16px 18px 12px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .panel-head h2 {
+      margin: 0;
+      font-size: 18px;
+      letter-spacing: -0.04em;
+    }
+
+    .panel-head p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .agent-log-list,
+    .file-section {
+      overflow: auto;
+      padding: 14px;
+    }
+
+    .agent-log-card {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 12px;
+      background: #fdfbf6;
+      margin-bottom: 10px;
+    }
+
+    .log-meta-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    pre {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: "SFMono-Regular", "Consolas", monospace;
+      font-size: 12px;
+      line-height: 1.6;
+      color: #182621;
+    }
+
+    .file-layout {
+      display: grid;
+      grid-template-columns: minmax(160px, 0.8fr) minmax(200px, 1.2fr);
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .file-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 0;
+    }
+
+    .file-item {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 10px 12px;
+      background: #f8f5ee;
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--ink);
+      text-align: left;
+      transition: border 180ms ease, background 180ms ease;
+    }
+
+    .file-item.is-active {
+      border-color: var(--running);
+      background: #e8f7ee;
+    }
+
+    .file-content {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 12px;
+      background: #fdfbf6;
+      overflow: auto;
+      min-height: 0;
+    }
+
+    .workflow-node {
+      min-width: 180px;
+      border-radius: 20px;
+      border: 2px solid var(--idle);
+      background: #fffdf8;
+      padding: 12px 14px;
+      box-shadow: 0 14px 26px rgba(19, 35, 31, 0.08);
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 200ms ease;
+    }
+
+    .workflow-node .name {
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 6px;
+    }
+
+    .workflow-node .status {
+      display: inline-flex;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 11px;
+      color: #fff;
+      background: var(--idle);
+    }
+
+    .workflow-node.running {
+      border-color: var(--running);
+      box-shadow: 0 0 0 4px rgba(15, 138, 95, 0.12), 0 20px 34px rgba(15, 138, 95, 0.22);
+      animation: pulseGlow 1.5s ease-in-out infinite;
+    }
+
+    .workflow-node.running .status {
+      background: var(--running);
+    }
+
+    .workflow-node.done {
+      border-color: var(--done);
+    }
+
+    .workflow-node.done .status {
+      background: var(--done);
+    }
+
+    .workflow-node.error {
+      border-color: var(--error);
+    }
+
+    .workflow-node.error .status {
+      background: var(--error);
+    }
+
+    .workflow-node.is-selected {
+      transform: translateY(-2px);
+    }
+
+    .react-flow__edge-path {
+      stroke-width: 2.5;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% {
+        box-shadow: 0 0 0 4px rgba(15, 138, 95, 0.1), 0 20px 34px rgba(15, 138, 95, 0.18);
+      }
+      50% {
+        box-shadow: 0 0 0 8px rgba(15, 138, 95, 0.2), 0 26px 40px rgba(15, 138, 95, 0.28);
+      }
+    }
+
+    @media (max-width: 1200px) {
+      .content-grid {
+        grid-template-columns: 1fr;
+      }
+      .graph-panel {
+        min-height: 520px;
+      }
+      .detail-panel {
+        min-height: 780px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module">
+    import React, { useEffect, useMemo, useRef, useState } from "https://esm.sh/react@18.3.1";
+    import { createRoot } from "https://esm.sh/react-dom@18.3.1/client";
+    import ReactFlow, { Background, Controls, Handle, Position } from "https://esm.sh/reactflow@11.11.4?deps=react@18.3.1,react-dom@18.3.1";
+
+    const h = React.createElement;
+    const graphNodes = [
+      ["information-gathering-main", "信息收集主agent", 40, 280],
+      ["IG-01-asset-recon-discovery", "IG-01 资产发现", 340, 40],
+      ["IG-02-traffic-protocol-analysis", "IG-02 流量协议", 340, 160],
+      ["IG-03-log-forensics-hunting", "IG-03 日志取证", 340, 280],
+      ["IG-04-config-baseline-audit", "IG-04 配置基线", 340, 400],
+      ["IG-05-threat-modeling-intel", "IG-05 威胁情报", 340, 520],
+      ["path-planner", "路径规划", 700, 280],
+      ["exploitation-main", "漏洞利用主agent", 980, 280],
+      ["EX-01-web-api-exploitation", "EX-01 Web/API", 1280, 40],
+      ["EX-02-authz-session-bypass", "EX-02 认证绕过", 1280, 160],
+      ["EX-03-cloud-container-exploitation", "EX-03 云容器", 1280, 280],
+      ["EX-04-ad-lateral-privesc", "EX-04 横向提权", 1280, 400],
+      ["EX-05-redteam-initialaccess-c2", "EX-05 初始访问", 1280, 520],
+      ["context-summarizer", "上下文精简", 1640, 280],
+    ];
+
+    const graphEdges = [
+      ["information-gathering-main", "IG-01-asset-recon-discovery"],
+      ["information-gathering-main", "IG-02-traffic-protocol-analysis"],
+      ["information-gathering-main", "IG-03-log-forensics-hunting"],
+      ["information-gathering-main", "IG-04-config-baseline-audit"],
+      ["information-gathering-main", "IG-05-threat-modeling-intel"],
+      ["IG-01-asset-recon-discovery", "path-planner"],
+      ["IG-02-traffic-protocol-analysis", "path-planner"],
+      ["IG-03-log-forensics-hunting", "path-planner"],
+      ["IG-04-config-baseline-audit", "path-planner"],
+      ["IG-05-threat-modeling-intel", "path-planner"],
+      ["path-planner", "exploitation-main"],
+      ["exploitation-main", "EX-01-web-api-exploitation"],
+      ["exploitation-main", "EX-02-authz-session-bypass"],
+      ["exploitation-main", "EX-03-cloud-container-exploitation"],
+      ["exploitation-main", "EX-04-ad-lateral-privesc"],
+      ["exploitation-main", "EX-05-redteam-initialaccess-c2"],
+      ["EX-01-web-api-exploitation", "context-summarizer"],
+      ["EX-02-authz-session-bypass", "context-summarizer"],
+      ["EX-03-cloud-container-exploitation", "context-summarizer"],
+      ["EX-04-ad-lateral-privesc", "context-summarizer"],
+      ["EX-05-redteam-initialaccess-c2", "context-summarizer"],
+    ];
+
+    function WorkflowNode({ data }) {
+      return h(
+        "div",
+        {
+          className: `workflow-node ${data.status} ${data.selected ? "is-selected" : ""}`,
+          onClick: data.onSelect,
+        },
+        h(Handle, {
+          type: "target",
+          position: Position.Left,
+          style: { background: "#94a3b8", width: 8, height: 8 },
+        }),
+        h("div", { className: "name" }, data.label),
+        h("div", { className: "status" }, data.status),
+        h("div", { style: { marginTop: "8px", color: "#61706a", lineHeight: 1.35 } }, data.id),
+        h(Handle, {
+          type: "source",
+          position: Position.Right,
+          style: { background: "#94a3b8", width: 8, height: 8 },
+        }),
+      );
+    }
+
+    function App() {
+      const [target, setTarget] = useState("http://10.50.1.182:40291/");
+      const [runId, setRunId] = useState("");
+      const [agentStatus, setAgentStatus] = useState(
+        Object.fromEntries(graphNodes.map(([agentName]) => [agentName, "idle"]))
+      );
+      const [agentOutputs, setAgentOutputs] = useState(
+        Object.fromEntries(graphNodes.map(([agentName]) => [agentName, []]))
+      );
+      const [selectedAgentName, setSelectedAgentName] = useState("information-gathering-main");
+      const [files, setFiles] = useState([]);
+      const [selectedFilePath, setSelectedFilePath] = useState("");
+      const [selectedFileContent, setSelectedFileContent] = useState("");
+      const [runResult, setRunResult] = useState({ running: false, success: false, flag: "", round_index: 0 });
+      const [submitting, setSubmitting] = useState(false);
+      const eventSourceRef = useRef(null);
+      const seenEventIdsRef = useRef(new Set());
+      const selectedFilePathRef = useRef("");
+      const nodeTypes = useMemo(() => ({ workflowNode: WorkflowNode }), []);
+
+      const nodes = useMemo(
+        () =>
+          graphNodes.map(([agentName, label, x, y]) => ({
+            id: agentName,
+            type: "workflowNode",
+            position: { x, y },
+            data: {
+              id: agentName,
+              label,
+              status: agentStatus[agentName] || "idle",
+              selected: selectedAgentName === agentName,
+              onSelect: () => setSelectedAgentName(agentName),
+            },
+            draggable: false,
+            selectable: false,
+          })),
+        [agentStatus, selectedAgentName]
+      );
+
+      const edges = useMemo(
+        () =>
+          graphEdges.map(([source, targetAgent], index) => {
+            const active = agentStatus[source] === "running" || agentStatus[targetAgent] === "running";
+            return {
+              id: `edge-${index + 1}`,
+              source,
+              target: targetAgent,
+              animated: active,
+              style: {
+                stroke: active ? "var(--edge-active)" : "var(--edge)",
+                strokeWidth: active ? 3 : 2,
+              },
+            };
+          }),
+        [agentStatus]
+      );
+
+      useEffect(() => {
+        return () => {
+          if (eventSourceRef.current) {
+            eventSourceRef.current.close();
+          }
+        };
+      }, []);
+
+      useEffect(() => {
+        selectedFilePathRef.current = selectedFilePath;
+      }, [selectedFilePath]);
+
+      useEffect(() => {
+        if (!runId) {
+          return;
+        }
+
+        fetch(`/api/runs/${runId}/snapshot`)
+          .then((response) => response.json())
+          .then((snapshot) => {
+            setAgentStatus(snapshot.agent_status || {});
+            setAgentOutputs(snapshot.agent_outputs || {});
+            setFiles(snapshot.files || []);
+            setRunResult(snapshot.result || {});
+          });
+
+        if (eventSourceRef.current) {
+          eventSourceRef.current.close();
+        }
+        seenEventIdsRef.current = new Set();
+
+        const source = new EventSource(`/api/runs/${runId}/events`);
+        eventSourceRef.current = source;
+        source.onmessage = (event) => {
+          const payload = JSON.parse(event.data);
+          if (payload.event_id && seenEventIdsRef.current.has(payload.event_id)) {
+            return;
+          }
+          if (payload.event_id) {
+            seenEventIdsRef.current.add(payload.event_id);
+          }
+
+          if (payload.event_type === "workflow_progress") {
+            if (payload.event_name === "node_started") {
+              setAgentStatus((current) => ({
+                ...current,
+                [payload.agent_name]: "running",
+              }));
+            } else if (payload.event_name === "node_completed") {
+              setAgentStatus((current) => ({
+                ...current,
+                [payload.agent_name]: payload.data?.status || "done",
+              }));
+            } else if (
+              payload.event_name === "file_updated"
+              || payload.event_name === "topology_node_created"
+            ) {
+              const filePath = payload.data?.file_path || payload.data?.node_file_path || "";
+              const fileKind = payload.data?.file_kind || "node";
+              if (filePath) {
+                setFiles((current) => {
+                  const next = current.filter((item) => item.file_path !== filePath);
+                  next.push({ file_path: filePath, file_kind: fileKind });
+                  return next;
+                });
+                if (filePath === selectedFilePathRef.current) {
+                  fetch(`/api/files?path=${encodeURIComponent(filePath)}`)
+                    .then((response) => response.json())
+                    .then((fileData) => setSelectedFileContent(fileData.content || ""));
+                }
+              }
+            } else if (payload.event_name === "run_finished") {
+              setRunResult((current) => ({
+                ...current,
+                running: false,
+                success: true,
+                flag: payload.data?.flag || current.flag || "",
+                round_index: payload.round_index,
+              }));
+              source.close();
+            } else if (payload.event_name === "run_failed") {
+              setRunResult((current) => ({
+                ...current,
+                running: false,
+                success: false,
+                error: payload.data?.error || "workflow failed",
+                round_index: payload.round_index,
+              }));
+              source.close();
+            }
+          }
+
+          if (payload.event_type === "agent_output" && payload.agent_name) {
+            setAgentOutputs((current) => {
+              const next = { ...current };
+              next[payload.agent_name] = [
+                ...(next[payload.agent_name] || []),
+                {
+                  round_index: payload.round_index,
+                  timestamp: payload.timestamp,
+                  message: payload.message || "",
+                },
+              ];
+              return next;
+            });
+          }
+        };
+        source.onerror = () => {
+          source.close();
+        };
+      }, [runId]);
+
+      const selectedLogs = agentOutputs[selectedAgentName] || [];
+
+      return h(
+        "div",
+        { className: "app-shell" },
+        h(
+          "header",
+          { className: "top-bar" },
+          h(
+            "div",
+            { className: "title-block" },
+            h("h1", null, "多智能体渗透工作流可视化"),
+            h("p", null, "左侧看哪个智能体正在跑，右侧点节点看该智能体输出。")
+          ),
+          h(
+            "div",
+            { className: "run-controls" },
+            h("input", {
+              className: "target-input",
+              value: target,
+              onChange: (event) => setTarget(event.target.value),
+              placeholder: "输入目标 IP 或 IP:Port",
+            }),
+            h(
+              "button",
+              {
+                className: "run-button",
+                disabled: submitting || runResult.running,
+                onClick: async () => {
+                  setSubmitting(true);
+                  setSelectedAgentName("information-gathering-main");
+                  setSelectedFilePath("");
+                  setSelectedFileContent("");
+                  setAgentStatus(Object.fromEntries(graphNodes.map(([agentName]) => [agentName, "idle"])));
+                  setAgentOutputs(Object.fromEntries(graphNodes.map(([agentName]) => [agentName, []])));
+                  setFiles([]);
+                  setRunResult({ running: false, success: false, flag: "", round_index: 0 });
+                  try {
+                    const response = await fetch("/api/runs", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ target }),
+                    });
+                    const data = await response.json();
+                    if (!response.ok) {
+                      throw new Error(data.detail || "启动失败");
+                    }
+                    setRunId(data.run_id);
+                    setRunResult({ running: true, success: false, flag: "", round_index: 1 });
+                  } catch (error) {
+                    alert(error.message || String(error));
+                  } finally {
+                    setSubmitting(false);
+                  }
+                },
+              },
+              runResult.running ? "运行中..." : "启动工作流"
+            )
+          ),
+          h(
+            "div",
+            { className: "run-meta" },
+            h("div", { className: "meta-pill" }, `run_id: ${runId || "-"}`),
+            h("div", { className: "meta-pill" }, `round: ${runResult.round_index || 0}`),
+            h("div", { className: "meta-pill" }, `status: ${
+              runResult.running ? "running" : (runId ? (runResult.success ? "success" : "stopped") : "idle")
+            }`),
+            h("div", { className: "meta-pill" }, `flag: ${runResult.flag || "-"}`)
+          )
+        ),
+        h(
+          "main",
+          { className: "content-grid" },
+          h(
+            "section",
+            { className: "graph-panel" },
+            h(ReactFlow, {
+              nodes,
+              edges,
+              nodeTypes,
+              nodesDraggable: false,
+              nodesConnectable: false,
+              elementsSelectable: false,
+              panOnScroll: true,
+              fitView: true,
+              minZoom: 0.3,
+              maxZoom: 1.4,
+            },
+              h(Background, { color: "#b7c5bf", gap: 28 }),
+              h(Controls, null)
+            )
+          ),
+          h(
+            "aside",
+            { className: "detail-panel" },
+            h(
+              "div",
+              { className: "panel-head" },
+              h("h2", null, selectedAgentName),
+              h("p", null, `当前节点输出 ${selectedLogs.length} 条`)
+            ),
+            h(
+              "div",
+              { className: "agent-log-list" },
+              selectedLogs.length
+                ? selectedLogs.map((item, index) =>
+                    h(
+                      "div",
+                      { className: "agent-log-card", key: `${item.timestamp}-${index}` },
+                      h(
+                        "div",
+                        { className: "log-meta-row" },
+                        h("span", null, `round ${item.round_index}`),
+                        h("span", null, item.timestamp)
+                      ),
+                      h("pre", null, item.message)
+                    )
+                  )
+                : h("p", { style: { color: "#61706a", margin: 0 } }, "这个 agent 暂时还没有输出。")
+            ),
+            h(
+              "div",
+              { className: "file-section" },
+              h(
+                "div",
+                { className: "panel-head", style: { padding: "0 0 12px", borderBottom: "none" } },
+                h("h2", null, "拓扑/节点文件"),
+                h("p", null, "点击文件查看当前内容")
+              ),
+              h(
+                "div",
+                { className: "file-layout" },
+                h(
+                  "div",
+                  { className: "file-list" },
+                  files.length
+                    ? files.map((file) =>
+                        h(
+                          "button",
+                          {
+                            key: file.file_path,
+                            type: "button",
+                            className: `file-item ${selectedFilePath === file.file_path ? "is-active" : ""}`,
+                            onClick: async () => {
+                              setSelectedFilePath(file.file_path);
+                              const response = await fetch(`/api/files?path=${encodeURIComponent(file.file_path)}`);
+                              const data = await response.json();
+                              setSelectedFileContent(data.content || "");
+                            },
+                          },
+                          `${file.file_kind || "file"}\n${file.file_path}`
+                        )
+                      )
+                    : h("p", { style: { color: "#61706a", margin: 0, fontSize: "13px" } }, "暂无文件更新")
+                ),
+                h(
+                  "div",
+                  { className: "file-content" },
+                  h("pre", null, selectedFileContent || "未选择文件")
+                )
+              )
+            )
+          )
+        )
+      );
+    }
+
+    createRoot(document.getElementById("root")).render(h(App));
+  </script>
+</body>
+</html>

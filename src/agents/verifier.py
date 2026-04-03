@@ -9,7 +9,7 @@ from typing import Any, Dict, Optional
 
 from dotenv import load_dotenv
 
-from src.core.query_runner import log_agent_message, log_agent_output
+from src.core.query_runner import log_agent_message
 
 try:
     from claude_agent_sdk import AssistantMessage, ClaudeAgentOptions, ResultMessage, query
@@ -50,7 +50,7 @@ VERIFICATION_WORKER_PROMPT = """
 
 
 class VerifierAgent:
-    agent_id = "verification-main"
+    agent_name = "verification-main"
 
     def __init__(self, cwd: str | Path) -> None:
         if ClaudeAgentOptions is None or query is None:
@@ -62,13 +62,14 @@ class VerifierAgent:
             model=DEFAULT_MODEL,
             max_turns=DEFAULT_MAX_TURNS,
             tools=[],
+            thinking={"type": "disabled"},
         )
 
     async def run(self, prompt: str) -> str:
         response_text = ""
         try:
             async for message in query(prompt=prompt, options=self.options):
-                log_agent_message(self.agent_id, message)
+                log_agent_message(self.agent_name, message)
                 if isinstance(message, AssistantMessage):
                     text = "".join(
                         block.text
@@ -80,18 +81,17 @@ class VerifierAgent:
                 elif isinstance(message, ResultMessage):
                     break
         except Exception:
-            logger.exception("Agent %s failed while processing prompt", self.agent_id)
+            logger.exception("Agent %s failed while processing prompt", self.agent_name)
             raise
 
         if not response_text.strip():
-            raise RuntimeError(f"Agent {self.agent_id} returned no assistant text")
+            raise RuntimeError(f"Agent {self.agent_name} returned no assistant text")
 
-        log_agent_output(self.agent_id, response_text)
         return response_text
 
 
 class VerifierWorkerAgent:
-    agent_id = "verification-worker"
+    agent_name = "verification-worker"
 
     def __init__(self, cwd: str | Path) -> None:
         if ClaudeAgentOptions is None or query is None:
@@ -105,13 +105,14 @@ class VerifierWorkerAgent:
             setting_sources=["project", "local"],
             system_prompt=VERIFICATION_WORKER_PROMPT,
             tools={"type": "preset", "preset": "claude_code"},
+            thinking={"type": "disabled"},
         )
 
     async def run(self, prompt: str) -> str:
         response_text = ""
         try:
             async for message in query(prompt=prompt, options=self.options):
-                log_agent_message(self.agent_id, message)
+                log_agent_message(self.agent_name, message)
                 if isinstance(message, AssistantMessage):
                     text = "".join(
                         block.text
@@ -123,13 +124,12 @@ class VerifierWorkerAgent:
                 elif isinstance(message, ResultMessage):
                     break
         except Exception:
-            logger.exception("Agent %s failed while processing prompt", self.agent_id)
+            logger.exception("Agent %s failed while processing prompt", self.agent_name)
             raise
 
         if not response_text.strip():
-            raise RuntimeError(f"Agent {self.agent_id} returned no assistant text")
+            raise RuntimeError(f"Agent {self.agent_name} returned no assistant text")
 
-        log_agent_output(self.agent_id, response_text)
         return response_text
 
     async def run_named_task(

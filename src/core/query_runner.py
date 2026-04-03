@@ -6,65 +6,101 @@ import json
 import logging
 from typing import Any
 
+from src.core.run_events import emit_agent_output
+
 agent_output_logger = logging.getLogger("agent_output")
 
-try:
-    from claude_agent_sdk import AssistantMessage, ResultMessage, SystemMessage, UserMessage
-except ImportError:  # pragma: no cover - optional runtime dependency
-    AssistantMessage = ResultMessage = SystemMessage = UserMessage = None
-
-
 def pretty(obj: Any) -> str:
+    if isinstance(obj, str):
+        return obj
     try:
         return json.dumps(obj, ensure_ascii=False, indent=2, default=str)
     except Exception:
-        return str(obj)
+        return repr(obj)
 
-def log_agent_message(agent_id: str, message: Any) -> None:
-    lines = [
-        "-" * 80,
-        f"[AGENT ID] {agent_id}",
-        f"[STREAM MESSAGE TYPE] {type(message).__name__}",
-    ]
 
-    if AssistantMessage is not None and isinstance(message, AssistantMessage):
-        lines.append(f"model: {getattr(message, 'model', None)}")
-        lines.append(f"usage: {pretty(getattr(message, 'usage', None))}")
-        text = "".join(
-            block.text
-            for block in getattr(message, "content", [])
-            if isinstance(getattr(block, "text", None), str)
-        )
-        if text:
-            lines.append("text:")
-            lines.append(text)
-        lines.append("raw content:")
-        lines.append(pretty(getattr(message, "content", None)))
-    elif ResultMessage is not None and isinstance(message, ResultMessage):
-        lines.append(f"subtype: {getattr(message, 'subtype', None)}")
-        lines.append(f"duration_api_ms: {getattr(message, 'duration_api_ms', None)}")
-        lines.append(f"duration_ms: {getattr(message, 'duration_ms', None)}")
-        lines.append(f"num_turns: {getattr(message, 'num_turns', None)}")
-        lines.append(f"total_cost_usd: {getattr(message, 'total_cost_usd', None)}")
-        lines.append(f"usage: {pretty(getattr(message, 'usage', None))}")
-        lines.append(f"result: {pretty(getattr(message, 'result', None))}")
-    elif SystemMessage is not None and isinstance(message, SystemMessage):
-        lines.append(pretty(message))
-    elif UserMessage is not None and isinstance(message, UserMessage):
-        lines.append(pretty(message))
+def _object_fields(obj: Any) -> list[tuple[str, Any]]:
+    if obj is None:
+        return []
+
+    if isinstance(obj, dict):
+        return list(obj.items())
+
+    model_dump = getattr(obj, "model_dump", None)
+    if callable(model_dump):
+        try:
+            dumped = model_dump()
+        except Exception:
+            dumped = None
+        if isinstance(dumped, dict):
+            return list(dumped.items())
+
+    try:
+        return list(vars(obj).items())
+    except TypeError:
+        pass
+
+    return []
+
+
+def _format_field_line(field_name: str, value: Any) -> str:
+    rendered = pretty(value)
+    if "\n" in rendered:
+        return f"[{field_name}] =\n{rendered}"
+    return f"[{field_name}] ={rendered}"
+
+
+def _format_block(block: Any, index: int) -> str:
+    lines = [f"block #{index}"]
+    block_fields = _object_fields(block)
+    if block_fields:
+        for field_name, value in block_fields:
+            lines.append(_format_field_line(field_name, value))
     else:
-        lines.append(pretty(message))
+        lines.append(_format_field_line("value", block))
+    return "\n".join(lines)
 
-    agent_output_logger.info("\n".join(lines))
 
-
-def log_agent_output(agent_id: str, response_text: str) -> None:
-    agent_output_logger.info(
-        json.dumps(
-            {
-                "agent_id": agent_id,
-                "output": response_text,
-            },
-            ensure_ascii=False,
-        )
+def _format_content_blocks(content: Any) -> str:
+    if not isinstance(content, list):
+        return pretty(content)
+    return "\n\n".join(
+        _format_block(block, index)
+        for index, block in enumerate(content, start=1)
     )
+
+
+def _format_message_fields(agent_name: str, message: Any) -> str:
+    lines: list[str] = [
+        "-" * 80,
+        _format_field_line("agent_name", agent_name),
+    ]
+    lines.append(_format_field_line("message_type", type(message).__name__))
+
+    message_fields = _object_fields(message)
+    if not message_fields:
+        lines.append(_format_field_line("message", message))
+        return "\n".join(lines)
+
+    for field_name, value in message_fields:
+        if field_name == "content" and isinstance(value, list):
+            lines.append(_format_field_line(field_name, _format_content_blocks(value)))
+        else:
+            lines.append(_format_field_line(field_name, value))
+
+    return "\n".join(lines)
+
+def log_agent_message(agent_name: str, message: Any) -> None:
+    try:
+        rendered = _format_message_fields(agent_name, message)
+    except Exception:
+        rendered = "\n".join(
+            [
+                "-" * 80,
+                _format_field_line("agent_name", agent_name),
+                _format_field_line("message_type", type(message).__name__),
+                _format_field_line("message", message),
+            ]
+        )
+    agent_output_logger.info(rendered)
+    emit_agent_output(agent_name, rendered)

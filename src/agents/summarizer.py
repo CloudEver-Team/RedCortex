@@ -8,7 +8,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from src.core.query_runner import log_agent_message, log_agent_output
+from src.core.query_runner import log_agent_message
 
 try:
     from claude_agent_sdk import AssistantMessage, ClaudeAgentOptions, ResultMessage, query
@@ -68,7 +68,7 @@ SUMMARIZER_SYSTEM_PROMPT = """
 
 
 class SummarizerAgent:
-    agent_id = "context-summarizer"
+    agent_name = "context-summarizer"
 
     def __init__(self, cwd: str | Path) -> None:
         if ClaudeAgentOptions is None or query is None:
@@ -82,13 +82,14 @@ class SummarizerAgent:
             setting_sources=["project"],
             system_prompt=SUMMARIZER_SYSTEM_PROMPT,
             tools={"type": "preset", "preset": "claude_code"},
+            thinking={"type": "disabled"},
         )
 
     async def run(self, prompt: str) -> str:
         response_text = ""
         try:
             async for message in query(prompt=prompt, options=self.options):
-                log_agent_message(self.agent_id, message)
+                log_agent_message(self.agent_name, message)
                 if isinstance(message, AssistantMessage):
                     text = "".join(
                         block.text
@@ -100,11 +101,10 @@ class SummarizerAgent:
                 elif isinstance(message, ResultMessage):
                     break
         except Exception:
-            logger.exception("Agent %s failed while processing prompt", self.agent_id)
+            logger.exception("Agent %s failed while processing prompt", self.agent_name)
             raise
 
         if not response_text.strip():
-            raise RuntimeError(f"Agent {self.agent_id} returned no assistant text")
+            raise RuntimeError(f"Agent {self.agent_name} returned no assistant text")
 
-        log_agent_output(self.agent_id, response_text)
         return response_text
