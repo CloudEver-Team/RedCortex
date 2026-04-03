@@ -22,6 +22,7 @@
 ├── src/
 │   ├── agents/                   # 各类 agent 封装与 system prompt
 │   ├── core/                     # 工作流调度、日志格式化、任务状态管理
+│   ├── data_structures/          # 预留的 NetworkGraph/PathGraph 图数据模型，当前主链路未接入
 │   ├── web/
 │   │   ├── server.py             # FastAPI Web 服务
 │   │   └── static/
@@ -201,6 +202,7 @@ python3 main.py 10.50.1.182 --input-dir ./src/file
 - 信息收集/漏洞利用多轮循环逻辑：`src/core/workflows.py`
 - Web 任务状态、SSE 事件、持久化：`src/core/run_events.py`
 - Web API：`src/web/server.py`
+- 当前实际运行链路以 `topology.md` 和节点 Markdown 为准，`src/data_structures/` 里的 `NetworkGraph/PathGraph` 暂时只是预留数据模型，没有接到主流程里。
 
 ## 常见问题
 
