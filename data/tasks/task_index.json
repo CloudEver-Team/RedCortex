@@ -1,0 +1,36 @@
+{
+  "task-20260403-192725-23b3388d": {
+    "task_name": "并发任务1",
+    "target": "10.0.0.1",
+    "status": "running",
+    "success": false,
+    "running": true,
+    "flag": "",
+    "round_index": 0,
+    "error": "",
+    "workspace_dir": "/opt/tecent_penetration_simple/data/tasks/task-20260403-192725-23b3388d",
+    "input_dir": "/opt/tecent_penetration_simple/data/tasks/task-20260403-192725-23b3388d/files",
+    "graph_dir": "/opt/tecent_penetration_simple/data/tasks/task-20260403-192725-23b3388d/graphs",
+    "runtime_dir": "/opt/tecent_penetration_simple/data/tasks/task-20260403-192725-23b3388d/runtime",
+    "created_at": "2026-04-03T19:27:25.783253",
+    "task_id": "task-20260403-192725-23b3388d",
+    "updated_at": "2026-04-03T19:27:25.784079"
+  },
+  "task-20260403-192725-8a416522": {
+    "task_name": "并发任务2",
+    "target": "10.0.0.2",
+    "status": "running",
+    "success": false,
+    "running": true,
+    "flag": "",
+    "round_index": 0,
+    "error": "",
+    "workspace_dir": "/opt/tecent_penetration_simple/data/tasks/task-20260403-192725-8a416522",
+    "input_dir": "/opt/tecent_penetration_simple/data/tasks/task-20260403-192725-8a416522/files",
+    "graph_dir": "/opt/tecent_penetration_simple/data/tasks/task-20260403-192725-8a416522/graphs",
+    "runtime_dir": "/opt/tecent_penetration_simple/data/tasks/task-20260403-192725-8a416522/runtime",
+    "created_at": "2026-04-03T19:27:25.785911",
+    "task_id": "task-20260403-192725-8a416522",
+    "updated_at": "2026-04-03T19:27:25.786221"
+  }
+}

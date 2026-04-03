@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>多智能体渗透任务管理</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reactflow@11.11.4/dist/style.css" />
+  <style>
+    :root {
+      --bg: #f3f0e8;
+      --panel: #fffdf8;
+      --ink: #13231f;
+      --muted: #61706a;
+      --line: #d6d0c3;
+      --idle: #84938d;
+      --running: #0f8a5f;
+      --done: #165fbe;
+      --error: #be3d27;
+      --edge: #94a3b8;
+      --edge-active: #0f8a5f;
+      --shadow: 0 22px 40px rgba(19, 35, 31, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body,
+    #root {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    body {
+      color: var(--ink);
+      font-family: "Trebuchet MS", "Avenir Next", sans-serif;
+      background:
+        radial-gradient(circle at top left, #d4f1df, transparent 28%),
+        radial-gradient(circle at top right, #f7dfbb, transparent 24%),
+        linear-gradient(180deg, #f8f5ee 0%, #e7f0ea 100%);
+    }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: 380px minmax(0, 1fr);
+      height: 100%;
+      padding: 18px;
+      gap: 14px;
+    }
+
+    .task-sidebar,
+    .top-bar,
+    .graph-panel,
+    .detail-panel {
+      background: rgba(255, 253, 248, 0.88);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+      overflow: hidden;
+    }
+
+    .task-sidebar {
+      display: grid;
+      grid-template-rows: auto auto minmax(0, 1fr);
+      min-height: 0;
+    }
+
+    .sidebar-head,
+    .panel-head {
+      padding: 16px 18px 14px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .sidebar-head h1,
+    .panel-head h2 {
+      margin: 0;
+      font-size: 20px;
+      letter-spacing: -0.04em;
+    }
+
+    .sidebar-head p,
+    .panel-head p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .task-form {
+      padding: 14px;
+      display: grid;
+      gap: 10px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .text-input {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 12px 14px;
+      font: inherit;
+      font-size: 14px;
+      background: #fdfbf6;
+      color: var(--ink);
+      outline: none;
+    }
+
+    .text-input:focus {
+      border-color: var(--running);
+      box-shadow: 0 0 0 3px rgba(15, 138, 95, 0.14);
+    }
+
+    .run-button {
+      border: none;
+      border-radius: 16px;
+      padding: 13px 18px;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      background: #13231f;
+      color: #fdfbf6;
+      cursor: pointer;
+      transition: transform 180ms ease, opacity 180ms ease;
+    }
+
+    .run-button:hover {
+      transform: translateY(-1px);
+    }
+
+    .run-button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .task-list {
+      padding: 14px;
+      overflow: auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .task-card {
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 14px;
+      background: #fdfbf6;
+      text-align: left;
+      cursor: pointer;
+      transition: border 180ms ease, background 180ms ease, transform 180ms ease;
+    }
+
+    .task-card:hover {
+      transform: translateY(-1px);
+    }
+
+    .task-card.is-active {
+      border-color: var(--running);
+      background: #e8f7ee;
+    }
+
+    .task-title-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: flex-start;
+      margin-bottom: 8px;
+    }
+
+    .task-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.35;
+    }
+
+    .task-status {
+      border-radius: 999px;
+      padding: 5px 10px;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      background: var(--idle);
+    }
+
+    .task-status.running {
+      background: var(--running);
+    }
+
+    .task-status.success {
+      background: var(--done);
+    }
+
+    .task-status.failed {
+      background: var(--error);
+    }
+
+    .task-target,
+    .task-meta {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+      word-break: break-word;
+    }
+
+    .task-meta {
+      margin-top: 8px;
+    }
+
+    .task-empty,
+    .empty-detail {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+      margin: 0;
+    }
+
+    .detail-shell {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: 14px;
+      min-height: 0;
+    }
+
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+    }
+
+    .title-block h2 {
+      margin: 0;
+      font-size: 24px;
+      letter-spacing: -0.04em;
+    }
+
+    .title-block p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+      word-break: break-word;
+    }
+
+    .run-meta {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .meta-pill {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 8px 12px;
+      background: #fdfbf6;
+      color: var(--ink);
+    }
+
+    .content-grid {
+      display: grid;
+      grid-template-columns: minmax(620px, 1.7fr) minmax(420px, 1fr);
+      gap: 14px;
+      min-height: 0;
+    }
+
+    .graph-panel {
+      position: relative;
+      min-height: 0;
+    }
+
+    .detail-panel {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1.4fr) minmax(0, 1fr);
+      min-height: 0;
+    }
+
+    .agent-log-list,
+    .file-section {
+      overflow: auto;
+      padding: 14px;
+    }
+
+    .agent-log-card {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 12px;
+      background: #fdfbf6;
+      margin-bottom: 10px;
+    }
+
+    .log-meta-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    pre {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: "SFMono-Regular", "Consolas", monospace;
+      font-size: 12px;
+      line-height: 1.6;
+      color: #182621;
+    }
+
+    .file-layout {
+      display: grid;
+      grid-template-columns: minmax(160px, 0.8fr) minmax(200px, 1.2fr);
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .file-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 0;
+    }
+
+    .file-item {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 10px 12px;
+      background: #f8f5ee;
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--ink);
+      text-align: left;
+      transition: border 180ms ease, background 180ms ease;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .file-item.is-active {
+      border-color: var(--running);
+      background: #e8f7ee;
+    }
+
+    .file-content {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 12px;
+      background: #fdfbf6;
+      overflow: auto;
+      min-height: 0;
+    }
+
+    .workflow-node {
+      min-width: 180px;
+      border-radius: 20px;
+      border: 2px solid var(--idle);
+      background: #fffdf8;
+      padding: 12px 14px;
+      box-shadow: 0 14px 26px rgba(19, 35, 31, 0.08);
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 200ms ease;
+    }
+
+    .workflow-node .name {
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 6px;
+    }
+
+    .workflow-node .status {
+      display: inline-flex;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 11px;
+      color: #fff;
+      background: var(--idle);
+    }
+
+    .workflow-node.running {
+      border-color: var(--running);
+      box-shadow: 0 0 0 4px rgba(15, 138, 95, 0.12), 0 20px 34px rgba(15, 138, 95, 0.22);
+      animation: pulseGlow 1.5s ease-in-out infinite;
+    }
+
+    .workflow-node.running .status {
+      background: var(--running);
+    }
+
+    .workflow-node.done {
+      border-color: var(--done);
+    }
+
+    .workflow-node.done .status {
+      background: var(--done);
+    }
+
+    .workflow-node.error {
+      border-color: var(--error);
+    }
+
+    .workflow-node.error .status {
+      background: var(--error);
+    }
+
+    .workflow-node.is-selected {
+      transform: translateY(-2px);
+    }
+
+    .empty-canvas {
+      height: 100%;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.6;
+      text-align: center;
+    }
+
+    .react-flow__edge-path {
+      stroke-width: 2.5;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% {
+        box-shadow: 0 0 0 4px rgba(15, 138, 95, 0.1), 0 20px 34px rgba(15, 138, 95, 0.18);
+      }
+      50% {
+        box-shadow: 0 0 0 8px rgba(15, 138, 95, 0.2), 0 26px 40px rgba(15, 138, 95, 0.28);
+      }
+    }
+
+    @media (max-width: 1280px) {
+      .app-shell {
+        grid-template-columns: 1fr;
+        height: auto;
+        min-height: 100%;
+      }
+
+      .task-sidebar {
+        min-height: 680px;
+      }
+
+      .detail-shell {
+        min-height: 980px;
+      }
+
+      .content-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .graph-panel {
+        min-height: 520px;
+      }
+
+      .detail-panel {
+        min-height: 780px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module">
+    import React, { useCallback, useEffect, useMemo, useRef, useState } from "https://esm.sh/react@18.3.1";
+    import { createRoot } from "https://esm.sh/react-dom@18.3.1/client";
+    import ReactFlow, { Background, Controls, Handle, Position } from "https://esm.sh/reactflow@11.11.4?deps=react@18.3.1,react-dom@18.3.1";
+
+    const h = React.createElement;
+    const defaultTarget = "http://10.50.1.182:40291/";
+    const defaultTaskName = "新建渗透任务";
+    const graphNodes = [
+      ["information-gathering-main", "信息收集主agent", 40, 280],
+      ["IG-01-asset-recon-discovery", "IG-01 资产发现", 340, 40],
+      ["IG-02-traffic-protocol-analysis", "IG-02 流量协议", 340, 160],
+      ["IG-03-log-forensics-hunting", "IG-03 日志取证", 340, 280],
+      ["IG-04-config-baseline-audit", "IG-04 配置基线", 340, 400],
+      ["IG-05-threat-modeling-intel", "IG-05 威胁情报", 340, 520],
+      ["path-planner", "路径规划", 700, 280],
+      ["exploitation-main", "漏洞利用主agent", 980, 280],
+      ["EX-01-web-api-exploitation", "EX-01 Web/API", 1280, 40],
+      ["EX-02-authz-session-bypass", "EX-02 认证绕过", 1280, 160],
+      ["EX-03-cloud-container-exploitation", "EX-03 云容器", 1280, 280],
+      ["EX-04-ad-lateral-privesc", "EX-04 横向提权", 1280, 400],
+      ["EX-05-redteam-initialaccess-c2", "EX-05 初始访问", 1280, 520],
+      ["context-summarizer", "上下文精简", 1640, 280],
+    ];
+
+    const graphEdges = [
+      ["information-gathering-main", "IG-01-asset-recon-discovery"],
+      ["information-gathering-main", "IG-02-traffic-protocol-analysis"],
+      ["information-gathering-main", "IG-03-log-forensics-hunting"],
+      ["information-gathering-main", "IG-04-config-baseline-audit"],
+      ["information-gathering-main", "IG-05-threat-modeling-intel"],
+      ["IG-01-asset-recon-discovery", "path-planner"],
+      ["IG-02-traffic-protocol-analysis", "path-planner"],
+      ["IG-03-log-forensics-hunting", "path-planner"],
+      ["IG-04-config-baseline-audit", "path-planner"],
+      ["IG-05-threat-modeling-intel", "path-planner"],
+      ["path-planner", "exploitation-main"],
+      ["exploitation-main", "EX-01-web-api-exploitation"],
+      ["exploitation-main", "EX-02-authz-session-bypass"],
+      ["exploitation-main", "EX-03-cloud-container-exploitation"],
+      ["exploitation-main", "EX-04-ad-lateral-privesc"],
+      ["exploitation-main", "EX-05-redteam-initialaccess-c2"],
+      ["EX-01-web-api-exploitation", "context-summarizer"],
+      ["EX-02-authz-session-bypass", "context-summarizer"],
+      ["EX-03-cloud-container-exploitation", "context-summarizer"],
+      ["EX-04-ad-lateral-privesc", "context-summarizer"],
+      ["EX-05-redteam-initialaccess-c2", "context-summarizer"],
+    ];
+
+    function buildIdleAgentStatus() {
+      return Object.fromEntries(graphNodes.map(([agentName]) => [agentName, "idle"]));
+    }
+
+    function buildEmptyAgentOutputs() {
+      return Object.fromEntries(graphNodes.map(([agentName]) => [agentName, []]));
+    }
+
+    function formatStatusText(task) {
+      if (!task) {
+        return "idle";
+      }
+      if (task.running || task.status === "running") {
+        return "running";
+      }
+      if (task.success || task.status === "success") {
+        return "success";
+      }
+      if (task.status === "failed" || task.error) {
+        return "failed";
+      }
+      return task.status || "stopped";
+    }
+
+    function formatShortTime(text) {
+      if (!text) {
+        return "-";
+      }
+      return text.replace("T", " ").slice(0, 19);
+    }
+
+    function WorkflowNode({ data }) {
+      return h(
+        "div",
+        {
+          className: `workflow-node ${data.status} ${data.selected ? "is-selected" : ""}`,
+          onClick: data.onSelect,
+        },
+        h(Handle, {
+          type: "target",
+          position: Position.Left,
+          style: { background: "#94a3b8", width: 8, height: 8 },
+        }),
+        h("div", { className: "name" }, data.label),
+        h("div", { className: "status" }, data.status),
+        h("div", { style: { marginTop: "8px", color: "#61706a", lineHeight: 1.35 } }, data.id),
+        h(Handle, {
+          type: "source",
+          position: Position.Right,
+          style: { background: "#94a3b8", width: 8, height: 8 },
+        }),
+      );
+    }
+
+    function App() {
+      const [taskName, setTaskName] = useState(defaultTaskName);
+      const [target, setTarget] = useState(defaultTarget);
+      const [tasks, setTasks] = useState([]);
+      const [activeTaskId, setActiveTaskId] = useState("");
+      const [agentStatus, setAgentStatus] = useState(buildIdleAgentStatus);
+      const [agentOutputs, setAgentOutputs] = useState(buildEmptyAgentOutputs);
+      const [selectedAgentName, setSelectedAgentName] = useState("information-gathering-main");
+      const [files, setFiles] = useState([]);
+      const [selectedFilePath, setSelectedFilePath] = useState("");
+      const [selectedFileContent, setSelectedFileContent] = useState("");
+      const [taskResult, setTaskResult] = useState({ running: false, success: false, flag: "", round_index: 0 });
+      const [submitting, setSubmitting] = useState(false);
+      const eventSourceRef = useRef(null);
+      const seenEventIdsRef = useRef(new Set());
+      const selectedFilePathRef = useRef("");
+      const activeTaskIdRef = useRef("");
+      const nodeTypes = useMemo(() => ({ workflowNode: WorkflowNode }), []);
+
+      const activeTask = useMemo(
+        () => tasks.find((task) => task.task_id === activeTaskId) || null,
+        [tasks, activeTaskId],
+      );
+
+      const nodes = useMemo(
+        () =>
+          graphNodes.map(([agentName, label, x, y]) => ({
+            id: agentName,
+            type: "workflowNode",
+            position: { x, y },
+            data: {
+              id: agentName,
+              label,
+              status: agentStatus[agentName] || "idle",
+              selected: selectedAgentName === agentName,
+              onSelect: () => setSelectedAgentName(agentName),
+            },
+            draggable: false,
+            selectable: false,
+          })),
+        [agentStatus, selectedAgentName],
+      );
+
+      const edges = useMemo(
+        () =>
+          graphEdges.map(([source, targetAgent], index) => {
+            const active = agentStatus[source] === "running" || agentStatus[targetAgent] === "running";
+            return {
+              id: `edge-${index + 1}`,
+              source,
+              target: targetAgent,
+              animated: active,
+              style: {
+                stroke: active ? "var(--edge-active)" : "var(--edge)",
+                strokeWidth: active ? 3 : 2,
+              },
+            };
+          }),
+        [agentStatus],
+      );
+
+      const refreshTasks = useCallback(async (preferredTaskId = "") => {
+        const response = await fetch("/api/tasks");
+        const payload = await response.json();
+        const taskItems = Array.isArray(payload.tasks) ? payload.tasks : [];
+        setTasks(taskItems);
+        setActiveTaskId((current) => {
+          if (preferredTaskId) {
+            return preferredTaskId;
+          }
+          if (current && taskItems.some((task) => task.task_id === current)) {
+            return current;
+          }
+          return taskItems[0]?.task_id || "";
+        });
+      }, []);
+
+      useEffect(() => {
+        refreshTasks().catch((error) => console.error(error));
+        const timer = window.setInterval(() => {
+          refreshTasks().catch((error) => console.error(error));
+        }, 3000);
+        return () => window.clearInterval(timer);
+      }, [refreshTasks]);
+
+      useEffect(() => {
+        return () => {
+          if (eventSourceRef.current) {
+            eventSourceRef.current.close();
+          }
+        };
+      }, []);
+
+      useEffect(() => {
+        selectedFilePathRef.current = selectedFilePath;
+      }, [selectedFilePath]);
+
+      useEffect(() => {
+        activeTaskIdRef.current = activeTaskId;
+      }, [activeTaskId]);
+
+      useEffect(() => {
+        if (!activeTaskId) {
+          setAgentStatus(buildIdleAgentStatus());
+          setAgentOutputs(buildEmptyAgentOutputs());
+          setSelectedAgentName("information-gathering-main");
+          setFiles([]);
+          setSelectedFilePath("");
+          setSelectedFileContent("");
+          setTaskResult({ running: false, success: false, flag: "", round_index: 0 });
+          if (eventSourceRef.current) {
+            eventSourceRef.current.close();
+            eventSourceRef.current = null;
+          }
+          return;
+        }
+
+        let cancelled = false;
+        setSelectedAgentName("information-gathering-main");
+        setSelectedFilePath("");
+        setSelectedFileContent("");
+
+        fetch(`/api/tasks/${activeTaskId}/snapshot`)
+          .then((response) => response.json())
+          .then((snapshot) => {
+            if (cancelled || activeTaskIdRef.current !== activeTaskId) {
+              return;
+            }
+            setAgentStatus({ ...buildIdleAgentStatus(), ...(snapshot.agent_status || {}) });
+            setAgentOutputs({ ...buildEmptyAgentOutputs(), ...(snapshot.agent_outputs || {}) });
+            setFiles(snapshot.files || []);
+            setTaskResult(snapshot.result || { running: false, success: false, flag: "", round_index: 0 });
+
+            if (eventSourceRef.current) {
+              eventSourceRef.current.close();
+            }
+            seenEventIdsRef.current = new Set();
+
+            const lastEventId = Number(snapshot.last_event_id || 0);
+            const source = new EventSource(
+              `/api/tasks/${activeTaskId}/events?after_event_id=${encodeURIComponent(lastEventId)}`
+            );
+            eventSourceRef.current = source;
+            source.onmessage = (event) => {
+              const payload = JSON.parse(event.data);
+              if (payload.run_id && payload.run_id !== activeTaskIdRef.current) {
+                return;
+              }
+              if (payload.event_id && seenEventIdsRef.current.has(payload.event_id)) {
+                return;
+              }
+              if (payload.event_id) {
+                seenEventIdsRef.current.add(payload.event_id);
+              }
+
+              if (payload.round_index) {
+                setTaskResult((current) => ({
+                  ...current,
+                  round_index: payload.round_index,
+                }));
+              }
+
+              if (payload.event_type === "workflow_progress") {
+                if (payload.event_name === "node_started") {
+                  setAgentStatus((current) => ({
+                    ...current,
+                    [payload.agent_name]: "running",
+                  }));
+                } else if (payload.event_name === "node_completed") {
+                  setAgentStatus((current) => ({
+                    ...current,
+                    [payload.agent_name]: payload.data?.status || "done",
+                  }));
+                } else if (
+                  payload.event_name === "file_updated"
+                  || payload.event_name === "topology_node_created"
+                ) {
+                  const filePath = payload.data?.file_path || payload.data?.node_file_path || "";
+                  const fileKind = payload.data?.file_kind || "node";
+                  if (filePath) {
+                    setFiles((current) => {
+                      const next = current.filter((item) => item.file_path !== filePath);
+                      next.push({ file_path: filePath, file_kind: fileKind });
+                      return next;
+                    });
+                    if (filePath === selectedFilePathRef.current) {
+                      fetch(`/api/files?path=${encodeURIComponent(filePath)}`)
+                        .then((fileResponse) => fileResponse.json())
+                        .then((fileData) => setSelectedFileContent(fileData.content || ""))
+                        .catch((error) => console.error(error));
+                    }
+                  }
+                } else if (payload.event_name === "run_finished") {
+                  setTaskResult((current) => ({
+                    ...current,
+                    running: false,
+                    success: true,
+                    flag: payload.data?.flag || current.flag || "",
+                    round_index: payload.round_index,
+                  }));
+                  refreshTasks(activeTaskIdRef.current).catch((error) => console.error(error));
+                  source.close();
+                } else if (payload.event_name === "run_failed") {
+                  setTaskResult((current) => ({
+                    ...current,
+                    running: false,
+                    success: false,
+                    error: payload.data?.error || "workflow failed",
+                    round_index: payload.round_index,
+                  }));
+                  refreshTasks(activeTaskIdRef.current).catch((error) => console.error(error));
+                  source.close();
+                }
+              }
+
+              if (payload.event_type === "agent_output" && payload.agent_name) {
+                setAgentOutputs((current) => {
+                  const next = { ...current };
+                  next[payload.agent_name] = [
+                    ...(next[payload.agent_name] || []),
+                    {
+                      round_index: payload.round_index,
+                      timestamp: payload.timestamp,
+                      message: payload.message || "",
+                    },
+                  ];
+                  return next;
+                });
+              }
+            };
+            source.onerror = () => {
+              source.close();
+            };
+          })
+          .catch((error) => console.error(error));
+
+        return () => {
+          cancelled = true;
+          if (eventSourceRef.current) {
+            eventSourceRef.current.close();
+          }
+        };
+      }, [activeTaskId, refreshTasks]);
+
+      const selectedLogs = agentOutputs[selectedAgentName] || [];
+      const statusText = formatStatusText(activeTask || taskResult);
+
+      async function submitTask() {
+        setSubmitting(true);
+        try {
+          const response = await fetch("/api/tasks", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              task_name: taskName.trim() || target.trim() || defaultTaskName,
+              target,
+            }),
+          });
+          const payload = await response.json();
+          if (!response.ok) {
+            throw new Error(payload.detail || "创建任务失败");
+          }
+          setTaskName(defaultTaskName);
+          await refreshTasks(payload.task_id || "");
+        } catch (error) {
+          alert(error.message || String(error));
+        } finally {
+          setSubmitting(false);
+        }
+      }
+
+      async function openFile(filePath) {
+        setSelectedFilePath(filePath);
+        const response = await fetch(`/api/files?path=${encodeURIComponent(filePath)}`);
+        const data = await response.json();
+        setSelectedFileContent(data.content || "");
+      }
+
+      function renderTaskCard(task) {
+        const taskStatus = formatStatusText(task);
+        return h(
+          "button",
+          {
+            key: task.task_id,
+            type: "button",
+            className: `task-card ${task.task_id === activeTaskId ? "is-active" : ""}`,
+            onClick: () => setActiveTaskId(task.task_id),
+          },
+          h(
+            "div",
+            { className: "task-title-row" },
+            h("div", { className: "task-name" }, task.task_name || task.task_id),
+            h("div", { className: `task-status ${taskStatus}` }, taskStatus),
+          ),
+          h("div", { className: "task-target" }, task.target || "-"),
+          h(
+            "div",
+            { className: "task-meta" },
+            `round ${task.round_index || 0} · flag ${task.flag || "-"}\n创建 ${formatShortTime(task.created_at)}\n${task.task_id}`,
+          ),
+        );
+      }
+
+      function renderDetailBody() {
+        if (!activeTaskId) {
+          return h(
+            "div",
+            { className: "graph-panel" },
+            h("div", { className: "empty-canvas" }, "左侧新建或选择一个任务后，这里会展示该任务的多智能体工作流可视化详情。"),
+          );
+        }
+
+        return h(
+          "main",
+          { className: "content-grid" },
+          h(
+            "section",
+            { className: "graph-panel" },
+            h(
+              ReactFlow,
+              {
+                nodes,
+                edges,
+                nodeTypes,
+                nodesDraggable: false,
+                nodesConnectable: false,
+                elementsSelectable: false,
+                panOnScroll: true,
+                fitView: true,
+                minZoom: 0.3,
+                maxZoom: 1.4,
+              },
+              h(Background, { color: "#b7c5bf", gap: 28 }),
+              h(Controls, null),
+            ),
+          ),
+          h(
+            "aside",
+            { className: "detail-panel" },
+            h(
+              "div",
+              { className: "panel-head" },
+              h("h2", null, selectedAgentName),
+              h("p", null, `当前节点输出 ${selectedLogs.length} 条`),
+            ),
+            h(
+              "div",
+              { className: "agent-log-list" },
+              selectedLogs.length
+                ? selectedLogs.map((item, index) =>
+                    h(
+                      "div",
+                      { className: "agent-log-card", key: `${item.timestamp}-${index}` },
+                      h(
+                        "div",
+                        { className: "log-meta-row" },
+                        h("span", null, `round ${item.round_index}`),
+                        h("span", null, item.timestamp),
+                      ),
+                      h("pre", null, item.message),
+                    ),
+                  )
+                : h("p", { className: "empty-detail" }, "这个 agent 暂时还没有输出。"),
+            ),
+            h(
+              "div",
+              { className: "file-section" },
+              h(
+                "div",
+                { className: "panel-head", style: { padding: "0 0 12px", borderBottom: "none" } },
+                h("h2", null, "拓扑/节点文件"),
+                h("p", null, "点击文件查看当前内容"),
+              ),
+              h(
+                "div",
+                { className: "file-layout" },
+                h(
+                  "div",
+                  { className: "file-list" },
+                  files.length
+                    ? files.map((file) =>
+                        h(
+                          "button",
+                          {
+                            key: file.file_path,
+                            type: "button",
+                            className: `file-item ${selectedFilePath === file.file_path ? "is-active" : ""}`,
+                            onClick: () => openFile(file.file_path).catch((error) => alert(error.message || String(error))),
+                          },
+                          `${file.file_kind || "file"}\n${file.file_path}`,
+                        ),
+                      )
+                    : h("p", { className: "empty-detail" }, "暂无文件更新"),
+                ),
+                h(
+                  "div",
+                  { className: "file-content" },
+                  h("pre", null, selectedFileContent || "未选择文件"),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+
+      return h(
+        "div",
+        { className: "app-shell" },
+        h(
+          "aside",
+          { className: "task-sidebar" },
+          h(
+            "div",
+            { className: "sidebar-head" },
+            h("h1", null, "任务管理"),
+            h("p", null, "新建任务后会立即启动一个工作流；点击历史任务即可查看该任务自己的可视化详情。"),
+          ),
+          h(
+            "div",
+            { className: "task-form" },
+            h("input", {
+              className: "text-input",
+              value: taskName,
+              onChange: (event) => setTaskName(event.target.value),
+              placeholder: "任务名称",
+            }),
+            h("input", {
+              className: "text-input",
+              value: target,
+              onChange: (event) => setTarget(event.target.value),
+              placeholder: "输入目标 IP 或 IP:Port",
+            }),
+            h(
+              "button",
+              {
+                className: "run-button",
+                disabled: submitting,
+                onClick: submitTask,
+              },
+              submitting ? "创建中..." : "新建任务并启动",
+            ),
+          ),
+          h(
+            "div",
+            { className: "task-list" },
+            tasks.length
+              ? tasks.map((task) => renderTaskCard(task))
+              : h("p", { className: "task-empty" }, "暂无任务。先在上方输入任务名称和目标，然后创建第一个任务。"),
+          ),
+        ),
+        h(
+          "section",
+          { className: "detail-shell" },
+          h(
+            "header",
+            { className: "top-bar" },
+            h(
+              "div",
+              { className: "title-block" },
+              h("h2", null, activeTask?.task_name || "多智能体渗透工作流可视化"),
+              h("p", null, activeTask?.target || "左侧选择一个任务后，这里会显示该任务目标与运行状态。"),
+            ),
+            h(
+              "div",
+              { className: "run-meta" },
+              h("div", { className: "meta-pill" }, `task_id: ${activeTaskId || "-"}`),
+              h("div", { className: "meta-pill" }, `round: ${taskResult.round_index || 0}`),
+              h("div", { className: "meta-pill" }, `status: ${statusText}`),
+              h("div", { className: "meta-pill" }, `flag: ${taskResult.flag || activeTask?.flag || "-"}`),
+            ),
+          ),
+          renderDetailBody(),
+        ),
+      );
+    }
+
+    createRoot(document.getElementById("root")).render(h(App));
+  </script>
+</body>
+</html>

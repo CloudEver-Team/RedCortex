@@ -32,10 +32,11 @@ if os.getenv("DEEPSEEK_API_KEY"):
 
 DEFAULT_MODEL = os.getenv("ANTHROPIC_MODEL") or "deepseek-chat"
 DEFAULT_MAX_TURNS = 50
+DEFAULT_TOPOLOGY_FILE = PROJECT_ROOT / "src" / "file" / "topology.md"
 
-SUMMARIZER_SYSTEM_PROMPT = """
+SUMMARIZER_SYSTEM_PROMPT_TEMPLATE = """
 你是【上下文精简agent】。
-拓扑主文件路径：/opt/tecent_penetration_simple/src/file/topology.md
+拓扑主文件路径：{topology_file}
 
 你的任务：
 - 读取当前 topology.md。
@@ -64,23 +65,38 @@ SUMMARIZER_SYSTEM_PROMPT = """
 - `topology_content` 必须是完整可直接覆盖写回的 Markdown。
 - `node_contents` 中的每个 `content` 也必须是完整可直接覆盖写回的 Markdown。
 - 只精简 topology.md 中明确引用到的节点文件。
-""".strip()
+	""".strip()
+
+
+def build_summarizer_system_prompt(topology_file: str | Path) -> str:
+    return SUMMARIZER_SYSTEM_PROMPT_TEMPLATE.replace(
+        "{topology_file}",
+        str(Path(topology_file).resolve()),
+    )
+
+
+SUMMARIZER_SYSTEM_PROMPT = build_summarizer_system_prompt(DEFAULT_TOPOLOGY_FILE)
 
 
 class SummarizerAgent:
     agent_name = "context-summarizer"
 
-    def __init__(self, cwd: str | Path) -> None:
+    def __init__(
+        self,
+        cwd: str | Path,
+        topology_file: str | Path = DEFAULT_TOPOLOGY_FILE,
+    ) -> None:
         if ClaudeAgentOptions is None or query is None:
             raise RuntimeError("claude_agent_sdk is required for SummarizerAgent")
         self.cwd = Path(cwd)
+        self.topology_file = Path(topology_file).resolve()
         self.options = ClaudeAgentOptions(
             cwd=self.cwd,
             model=DEFAULT_MODEL,
             max_turns=DEFAULT_MAX_TURNS,
             permission_mode="bypassPermissions",
             setting_sources=["project"],
-            system_prompt=SUMMARIZER_SYSTEM_PROMPT,
+            system_prompt=build_summarizer_system_prompt(self.topology_file),
             tools={"type": "preset", "preset": "claude_code"},
             thinking={"type": "disabled"},
         )

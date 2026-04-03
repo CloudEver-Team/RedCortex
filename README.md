@@ -8,6 +8,13 @@
 - `data/nodes/`：运行时生成的 `memory.md` / `state.md`
 - `data/graphs/`：运行时生成的路径图和拓扑快照 Markdown 文件
 
+Web 页面每次新启动一个 run 时，会自动创建独立工作目录 `data/tasks/{run_id}/`：
+- `data/tasks/{run_id}/files/`：该 run 自己的 `topology.md` 和节点文件
+- `data/tasks/{run_id}/graphs/`：该 run 自己的拓扑快照
+- `data/tasks/{run_id}/runtime/`：从项目 `runtime/` 复制出来的该 run 专属 agent 运行目录
+
+Web 首页现在是“左侧任务管理 + 右侧任务详情可视化”布局，页面入口由 `src/web/static/task_dashboard.html` 提供。
+
 ## 当前实现
 
 - `ExplorerAgent / ExplorerWorkerAgent`：信息收集群。主 agent 只看当前拓扑和子 agent 结果，决定“保存信息”还是“继续规划子任务”。

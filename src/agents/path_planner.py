@@ -32,10 +32,11 @@ if os.getenv("DEEPSEEK_API_KEY"):
 
 DEFAULT_MODEL = os.getenv("ANTHROPIC_MODEL") or "deepseek-chat"
 DEFAULT_MAX_TURNS = 50
+DEFAULT_TOPOLOGY_FILE = PROJECT_ROOT / "src" / "file" / "topology.md"
 
-PATH_PLANNER_SYSTEM_PROMPT = """
+PATH_PLANNER_SYSTEM_PROMPT_TEMPLATE = """
 你是【路径规划agent】。
-拓扑主文件路径：/opt/tecent_penetration_simple/src/file/topology.md
+拓扑主文件路径：{topology_file}
 输入是当前全局渗透网络拓扑图文件内容。
 
 你的任务：
@@ -64,19 +65,34 @@ PATH_PLANNER_SYSTEM_PROMPT = """
 - `save_to_nodes` 用于单节点的漏洞猜测、入口判断、验证优先级。
 - 发现新节点时：`save_to_nodes` 写节点内容，`save_to_topology` 登记节点及文件路径。
 - 只保存后续利用阶段真正有帮助的内容，避免空话和重复。
-""".strip()
+	""".strip()
+
+
+def build_path_planner_system_prompt(topology_file: str | Path) -> str:
+    return PATH_PLANNER_SYSTEM_PROMPT_TEMPLATE.replace(
+        "{topology_file}",
+        str(Path(topology_file).resolve()),
+    )
+
+
+PATH_PLANNER_SYSTEM_PROMPT = build_path_planner_system_prompt(DEFAULT_TOPOLOGY_FILE)
 
 
 class PathPlannerAgent:
     agent_name = "path-planner"
 
-    def __init__(self, cwd: str | Path) -> None:
+    def __init__(
+        self,
+        cwd: str | Path,
+        topology_file: str | Path = DEFAULT_TOPOLOGY_FILE,
+    ) -> None:
         if ClaudeAgentOptions is None or query is None:
             raise RuntimeError("claude_agent_sdk is required for PathPlannerAgent")
         self.cwd = Path(cwd)
+        self.topology_file = Path(topology_file).resolve()
         self.options = ClaudeAgentOptions(
             cwd=self.cwd,
-            system_prompt=PATH_PLANNER_SYSTEM_PROMPT,
+            system_prompt=build_path_planner_system_prompt(self.topology_file),
             model=DEFAULT_MODEL,
             max_turns=DEFAULT_MAX_TURNS,
             setting_sources=["project"],

@@ -34,10 +34,11 @@ if os.getenv("DEEPSEEK_API_KEY"):
 
 DEFAULT_MODEL = os.getenv("ANTHROPIC_MODEL") or "deepseek-chat"
 DEFAULT_MAX_TURNS = 50
+DEFAULT_TOPOLOGY_FILE = PROJECT_ROOT / "src" / "file" / "topology.md"
 
-INFORMATION_GATHERING_MAIN_PROMPT = """
+INFORMATION_GATHERING_MAIN_PROMPT_TEMPLATE = """
 你是【信息收集主agent】。
-拓扑主文件路径：/opt/tecent_penetration_simple/src/file/topology.md
+拓扑主文件路径：{topology_file}
 输入包括：当前全局渗透网络拓扑图文件内容 + 已有子agent结果。
 
 你的决策只有两种：
@@ -75,18 +76,35 @@ INFORMATION_GATHERING_MAIN_PROMPT = """
   - IG-03-log-forensics-hunting: 日志分析、取证调查、威胁狩猎
   - IG-04-config-baseline-audit: 配置审计、基线核查、权限与策略评估
   - IG-05-threat-modeling-intel: 威胁建模与情报整理
-""".strip()
+	""".strip()
+
+
+def build_information_gathering_main_prompt(topology_file: str | Path) -> str:
+    return INFORMATION_GATHERING_MAIN_PROMPT_TEMPLATE.replace(
+        "{topology_file}",
+        str(Path(topology_file).resolve()),
+    )
+
+
+INFORMATION_GATHERING_MAIN_PROMPT = build_information_gathering_main_prompt(
+    DEFAULT_TOPOLOGY_FILE
+)
 
 class ExplorerAgent:
     agent_name = "information-gathering-main"
 
-    def __init__(self, cwd: str | Path) -> None:
+    def __init__(
+        self,
+        cwd: str | Path,
+        topology_file: str | Path = DEFAULT_TOPOLOGY_FILE,
+    ) -> None:
         if ClaudeAgentOptions is None or query is None:
             raise RuntimeError("claude_agent_sdk is required for ExplorerAgent")
         self.cwd = Path(cwd)
+        self.topology_file = Path(topology_file).resolve()
         self.options = ClaudeAgentOptions(
             cwd=self.cwd,
-            system_prompt=INFORMATION_GATHERING_MAIN_PROMPT,
+            system_prompt=build_information_gathering_main_prompt(self.topology_file),
             model=DEFAULT_MODEL,
             max_turns=DEFAULT_MAX_TURNS,
             setting_sources=["project"],

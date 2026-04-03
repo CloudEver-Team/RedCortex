@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import shutil
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict
@@ -24,18 +25,38 @@ from src.core.workflows import (
 logger = logging.getLogger(__name__)
 DEFAULT_PROJECT_ROOT = Path("/opt/tecent_penetration_simple")
 DEFAULT_INPUT_DIR = DEFAULT_PROJECT_ROOT / "src" / "file"
+DEFAULT_GRAPH_DIR = DEFAULT_PROJECT_ROOT / "data" / "graphs"
+DEFAULT_RUNTIME_DIR = DEFAULT_PROJECT_ROOT / "runtime"
 
 
 class SystemOrchestrator:
     """Runs topology -> information gathering -> path planning -> exploitation -> summarization."""
 
-    def __init__(self, input_dir: str | Path = DEFAULT_INPUT_DIR) -> None:
+    def __init__(
+        self,
+        input_dir: str | Path = DEFAULT_INPUT_DIR,
+        graph_dir: str | Path | None = None,
+        runtime_dir: str | Path = DEFAULT_RUNTIME_DIR,
+    ) -> None:
         self.project_root = DEFAULT_PROJECT_ROOT
         self.input_dir = Path(input_dir).resolve()
+        self.topology_file = (self.input_dir / "topology.md").resolve()
         self.data_dir = self.project_root / "data"
-        self.graph_dir = self.data_dir / "graphs"
+        if graph_dir is None:
+            if self.input_dir == DEFAULT_INPUT_DIR.resolve():
+                self.graph_dir = DEFAULT_GRAPH_DIR
+            else:
+                self.graph_dir = (self.input_dir.parent / "graphs").resolve()
+        else:
+            self.graph_dir = Path(graph_dir).resolve()
         self.logs_dir = self.project_root / "logs"
-        self.runtime_dir = self.project_root / "runtime"
+        self.runtime_dir = Path(runtime_dir).resolve()
+        if (
+            self.runtime_dir != DEFAULT_RUNTIME_DIR.resolve()
+            and not self.runtime_dir.exists()
+            and DEFAULT_RUNTIME_DIR.exists()
+        ):
+            shutil.copytree(DEFAULT_RUNTIME_DIR, self.runtime_dir)
         self.explore_runtime_dir = self.runtime_dir / "claude_code_explore"
         self.path_plan_runtime_dir = self.runtime_dir / "claude_code_path_plan"
         self.exploit_runtime_dir = self.runtime_dir / "claude_code_exploit"
@@ -71,18 +92,30 @@ class SystemOrchestrator:
         ):
             path.mkdir(parents=True, exist_ok=True)
 
-        self.explorer = ExplorerAgent(cwd=self.explore_runtime_dir)
+        self.explorer = ExplorerAgent(
+            cwd=self.explore_runtime_dir,
+            topology_file=self.topology_file,
+        )
         self.explorer_worker = ExplorerWorkerAgent(
             cwd=self.explore_runtime_dir,
             cwd_by_agent_name=self.explore_worker_runtime_dirs,
         )
-        self.path_planner = PathPlannerAgent(cwd=self.path_plan_runtime_dir)
-        self.exploiter = ExploiterAgent(cwd=self.exploit_runtime_dir)
+        self.path_planner = PathPlannerAgent(
+            cwd=self.path_plan_runtime_dir,
+            topology_file=self.topology_file,
+        )
+        self.exploiter = ExploiterAgent(
+            cwd=self.exploit_runtime_dir,
+            topology_file=self.topology_file,
+        )
         self.exploiter_worker = ExploiterWorkerAgent(
             cwd=self.exploit_runtime_dir,
             cwd_by_agent_name=self.exploit_worker_runtime_dirs,
         )
-        self.summarizer = SummarizerAgent(cwd=self.summarize_runtime_dir)
+        self.summarizer = SummarizerAgent(
+            cwd=self.summarize_runtime_dir,
+            topology_file=self.topology_file,
+        )
         self.event_count = 0
 
     def _log_event(self, event_type: str, **payload: Any) -> None:
@@ -116,7 +149,7 @@ class SystemOrchestrator:
         if not target_text:
             raise ValueError("target input is empty")
 
-        topology_file = (self.input_dir / "topology.md").resolve()
+        topology_file = self.topology_file
         target_node_name = "target-01"
         target_node_file = (self.input_dir / f"{target_node_name}.md").resolve()
         if not target_node_file.exists():

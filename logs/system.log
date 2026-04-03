@@ -63,3 +63,10 @@ Traceback (most recent call last):
     raise self._exit_error
 claude_agent_sdk._errors.ProcessError: Command failed with exit code -2 (exit code: -2)
 Error output: Check stderr output for details
+2026-04-03 19:19:03,749 - httpx - INFO - HTTP Request: GET http://testserver/ "HTTP/1.1 200 OK"
+2026-04-03 19:19:03,750 - httpx - INFO - HTTP Request: GET http://testserver/api/tasks "HTTP/1.1 200 OK"
+2026-04-03 19:19:12,690 - httpx - INFO - HTTP Request: GET http://testserver/ "HTTP/1.1 200 OK"
+2026-04-03 19:27:25,784 - src.web.server - INFO - workflow_round_started=1 run_id=task-20260403-192725-23b3388d
+2026-04-03 19:27:25,785 - httpx - INFO - HTTP Request: POST http://testserver/api/tasks "HTTP/1.1 200 OK"
+2026-04-03 19:27:25,786 - src.web.server - INFO - workflow_round_started=1 run_id=task-20260403-192725-8a416522
+2026-04-03 19:27:25,787 - httpx - INFO - HTTP Request: POST http://testserver/api/tasks "HTTP/1.1 200 OK"
