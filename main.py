@@ -9,9 +9,9 @@ import sys
 from pathlib import Path
 
 from src.core.orchestrator import SystemOrchestrator
+from src.core.project_paths import DEFAULT_INPUT_DIR, PROJECT_ROOT
 
-DEFAULT_PROJECT_ROOT = Path("/opt/tecent_penetration_simple")
-DEFAULT_INPUT_DIR = DEFAULT_PROJECT_ROOT / "src" / "file"
+DEFAULT_PROJECT_ROOT = PROJECT_ROOT
 
 
 def setup_logging(project_root: Path) -> logging.Logger:
@@ -61,7 +61,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--input-dir",
         type=str,
         default=str(DEFAULT_INPUT_DIR),
-        help="输入目录（默认 /opt/tecent_penetration_simple/src/file）",
+        help=f"输入目录（默认 {DEFAULT_INPUT_DIR}）",
     )
     return parser
 

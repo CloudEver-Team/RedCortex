@@ -9,6 +9,7 @@ from typing import Any, Dict, Optional
 
 from dotenv import load_dotenv
 
+from src.core.project_paths import LEGACY_PROJECT_ROOT, PROJECT_ROOT
 from src.core.query_runner import log_agent_message
 
 try:
@@ -18,9 +19,6 @@ except ImportError:  # pragma: no cover - optional runtime dependency
 
 
 logger = logging.getLogger(__name__)
-
-PROJECT_ROOT = Path("/opt/tecent_penetration_simple")
-LEGACY_PROJECT_ROOT = Path("/opt/tecent_penetration")
 
 for env_file in (PROJECT_ROOT / ".env", LEGACY_PROJECT_ROOT / ".env"):
     if env_file.exists():

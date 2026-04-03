@@ -16,6 +16,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
 from src.core.orchestrator import DEFAULT_PROJECT_ROOT, SystemOrchestrator
 from src.core.run_events import (
+    CURRENT_RUN_ID,
     RUN_AGENT_OUTPUTS,
     RUN_AGENT_STATUS,
     RUN_EVENTS,
@@ -38,13 +39,41 @@ PROJECT_ROOT = DEFAULT_PROJECT_ROOT.resolve()
 TASK_DATA_ROOT = PROJECT_ROOT / "data" / "tasks"
 RUN_TASKS: dict[str, asyncio.Task] = {}
 
+
+class TaskAwareFileHandler(logging.Handler):
+    """Write each log record to the shared log file and the current task log file."""
+
+    def __init__(self, shared_log_file: Path, task_log_name: str) -> None:
+        super().__init__()
+        self.shared_log_file = shared_log_file
+        self.task_log_name = task_log_name
+
+    @staticmethod
+    def _append_log_line(log_file: Path, message: str) -> None:
+        log_file.parent.mkdir(parents=True, exist_ok=True)
+        with log_file.open("a", encoding="utf-8") as file_obj:
+            file_obj.write(message + "\n")
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            message = self.format(record)
+            self._append_log_line(self.shared_log_file, message)
+
+            run_id = CURRENT_RUN_ID.get().strip()
+            workspace_dir = str(RUN_RESULTS.get(run_id, {}).get("workspace_dir", "")).strip()
+            if run_id and workspace_dir:
+                task_log_file = Path(workspace_dir) / "logs" / self.task_log_name
+                self._append_log_line(task_log_file, message)
+        except Exception:
+            self.handleError(record)
+
 log_dir = PROJECT_ROOT / "logs"
 log_dir.mkdir(parents=True, exist_ok=True)
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     handlers=[
-        logging.FileHandler(log_dir / "system.log", encoding="utf-8"),
+        TaskAwareFileHandler(log_dir / "system.log", "system.log"),
         logging.StreamHandler(sys.stdout),
     ],
     force=True,
@@ -54,7 +83,7 @@ agent_output_logger = logging.getLogger("agent_output")
 agent_output_logger.handlers.clear()
 agent_output_logger.setLevel(logging.INFO)
 agent_output_logger.propagate = False
-agent_handler = logging.FileHandler(log_dir / "agent_output.log", encoding="utf-8")
+agent_handler = TaskAwareFileHandler(log_dir / "agent_output.log", "agent_output.log")
 agent_handler.setFormatter(logging.Formatter("%(asctime)s - %(message)s"))
 agent_output_logger.addHandler(agent_handler)
 

@@ -13,6 +13,12 @@ from src.agents.exploiter import ExploiterAgent, ExploiterWorkerAgent
 from src.agents.explorer import ExplorerAgent, ExplorerWorkerAgent
 from src.agents.path_planner import PathPlannerAgent
 from src.agents.summarizer import SummarizerAgent
+from src.core.project_paths import (
+    DEFAULT_GRAPH_DIR,
+    DEFAULT_INPUT_DIR,
+    DEFAULT_RUNTIME_DIR,
+    PROJECT_ROOT,
+)
 from src.core.run_events import emit_workflow_progress
 from src.core.topology_loader import read_text_file
 from src.core.workflows import (
@@ -23,10 +29,7 @@ from src.core.workflows import (
 )
 
 logger = logging.getLogger(__name__)
-DEFAULT_PROJECT_ROOT = Path("/opt/tecent_penetration_simple")
-DEFAULT_INPUT_DIR = DEFAULT_PROJECT_ROOT / "src" / "file"
-DEFAULT_GRAPH_DIR = DEFAULT_PROJECT_ROOT / "data" / "graphs"
-DEFAULT_RUNTIME_DIR = DEFAULT_PROJECT_ROOT / "runtime"
+DEFAULT_PROJECT_ROOT = PROJECT_ROOT
 
 
 class SystemOrchestrator:
@@ -144,6 +147,12 @@ class SystemOrchestrator:
             merged = payload
         self._write_text(path, merged)
 
+    def _format_node_file_ref(self, node_file: Path) -> str:
+        try:
+            return node_file.relative_to(self.topology_file.parent).as_posix()
+        except ValueError:
+            return str(node_file)
+
     async def run(self, topology_input: str) -> Dict[str, Any]:
         target_text = topology_input.strip()
         if not target_text:
@@ -184,7 +193,7 @@ class SystemOrchestrator:
                     "# Target Topology",
                     "",
                     f"- target: {target_text}",
-                    f"- target_node_file: {target_node_file}",
+                    f"- target_node_file: {self._format_node_file_ref(target_node_file)}",
                 ]
             )
             self._write_text(topology_file, topology_seed)

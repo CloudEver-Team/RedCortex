@@ -331,9 +331,58 @@
     .agent-log-card {
       border: 1px solid var(--line);
       border-radius: 18px;
-      padding: 12px;
       background: #fdfbf6;
       margin-bottom: 10px;
+      overflow: hidden;
+    }
+
+    .agent-log-summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 12px;
+    }
+
+    .agent-log-summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .log-simple-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .log-simple-text {
+      flex: 1;
+      color: var(--ink);
+      font-size: 13px;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .log-mode-pill {
+      flex-shrink: 0;
+      border-radius: 999px;
+      padding: 4px 10px;
+      background: #eef7f1;
+      color: var(--done);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .log-raw-wrap {
+      border-top: 1px dashed var(--line);
+      padding: 12px;
+      background: #fbf8f1;
+    }
+
+    .log-raw-label {
+      margin-bottom: 10px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
     }
 
     .log-meta-row {
@@ -587,6 +636,124 @@
         return "-";
       }
       return text.replace("T", " ").slice(0, 19);
+    }
+
+    function truncateText(text, maxLength = 180) {
+      const normalized = String(text || "").replace(/\s+/g, " ").trim();
+      if (normalized.length <= maxLength) {
+        return normalized;
+      }
+      return `${normalized.slice(0, maxLength)}...`;
+    }
+
+    function extractLogFieldValue(message, fieldName) {
+      const lines = String(message || "").replace(/\r\n/g, "\n").split("\n");
+      const escapedFieldName = fieldName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const fieldPattern = new RegExp(`^(\\s*)\\[${escapedFieldName}\\]\\s*=\\s*(.*)$`);
+      const nextFieldPattern = /^\s*\[[^\]]+\]\s*=/;
+
+      for (let index = 0; index < lines.length; index += 1) {
+        const match = lines[index].match(fieldPattern);
+        if (!match) {
+          continue;
+        }
+
+        const baseIndent = match[1].length;
+        const inlineValue = match[2].trim();
+        if (inlineValue) {
+          return inlineValue;
+        }
+
+        const blockLines = [];
+        for (let nextIndex = index + 1; nextIndex < lines.length; nextIndex += 1) {
+          const nextLine = lines[nextIndex];
+          const nextIndent = (nextLine.match(/^(\s*)/)?.[1] || "").length;
+          if (nextFieldPattern.test(nextLine) && nextIndent <= baseIndent) {
+            break;
+          }
+          blockLines.push(nextLine.slice(Math.min(baseIndent + 2, nextLine.length)));
+        }
+        return blockLines.join("\n").trim();
+      }
+
+      return "";
+    }
+
+    function pickReadableSnippet(text) {
+      const ignoredLinePattern = /^(\[[^\]]+\]\s*=|block #\d+|-{3,}|null$|true$|false$)/i;
+      const lines = String(text || "")
+        .replace(/\r\n/g, "\n")
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line && !ignoredLinePattern.test(line));
+
+      if (!lines.length) {
+        return "";
+      }
+
+      const normalizedLines = lines.slice(0, 2).map((line) => line.replace(/^#+\s*/, "").replace(/^\/\/\s*/, ""));
+      return truncateText(normalizedLines.join(" / "));
+    }
+
+    function summarizeCodeAction(codeText) {
+      const lines = String(codeText || "")
+        .replace(/\r\n/g, "\n")
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
+
+      for (const line of lines) {
+        if (line.startsWith("#")) {
+          return truncateText(line.replace(/^#+\s*/, ""));
+        }
+        const printMatch = line.match(/^print\((?:f)?["'`](.+?)["'`]\)?$/);
+        if (printMatch && printMatch[1]) {
+          return truncateText(printMatch[1].replace(/^\\n+/, ""));
+        }
+        if (
+          /^(import\s+|from\s+|session_id\s*=|out_put\s*=|output\s*=|time\.sleep\(|try:|except\b|return\b)/.test(line)
+        ) {
+          continue;
+        }
+        return truncateText(line);
+      }
+
+      return "";
+    }
+
+    function formatToolName(toolName) {
+      const toolNameMap = {
+        mcp__sandbox__execute_code: "执行沙箱代码",
+      };
+      if (toolNameMap[toolName]) {
+        return toolNameMap[toolName];
+      }
+      return String(toolName || "").replace(/^mcp__/, "").replace(/__/g, " / ").replace(/_/g, " ");
+    }
+
+    function buildLogSummary(message) {
+      const rawMessage = String(message || "").trim();
+      if (!rawMessage) {
+        return "暂无输出内容";
+      }
+
+      const messageType = extractLogFieldValue(rawMessage, "message_type");
+      const toolName = extractLogFieldValue(rawMessage, "name");
+      const codeText = extractLogFieldValue(rawMessage, "code");
+      const textValue = extractLogFieldValue(rawMessage, "text");
+
+      if (messageType === "AssistantMessage" && toolName) {
+        const action = summarizeCodeAction(codeText) || "准备调用工具执行下一步操作";
+        return `${formatToolName(toolName)}：${action}`;
+      }
+
+      if (messageType === "UserMessage") {
+        const brief = pickReadableSnippet(textValue) || pickReadableSnippet(rawMessage);
+        return `工具返回：${brief || "收到工具执行结果"}`;
+      }
+
+      const fallbackBrief = pickReadableSnippet(textValue) || summarizeCodeAction(codeText) || pickReadableSnippet(rawMessage);
+      return fallbackBrief || `收到 ${messageType || "新消息"}`;
     }
 
     function WorkflowNode({ data }) {
@@ -1043,15 +1210,30 @@
               selectedLogs.length
                 ? selectedLogs.map((item, index) =>
                     h(
-                      "div",
+                      "details",
                       { className: "agent-log-card", key: `${item.timestamp}-${index}` },
                       h(
-                        "div",
-                        { className: "log-meta-row" },
-                        h("span", null, `round ${item.round_index}`),
-                        h("span", null, item.timestamp),
+                        "summary",
+                        { className: "agent-log-summary" },
+                        h(
+                          "div",
+                          { className: "log-meta-row" },
+                          h("span", null, `round ${item.round_index}`),
+                          h("span", null, item.timestamp),
+                        ),
+                        h(
+                          "div",
+                          { className: "log-simple-row" },
+                          h("div", { className: "log-simple-text" }, buildLogSummary(item.message)),
+                          h("span", { className: "log-mode-pill" }, "简易版 / 点开原始版"),
+                        ),
                       ),
-                      h("pre", null, item.message),
+                      h(
+                        "div",
+                        { className: "log-raw-wrap" },
+                        h("div", { className: "log-raw-label" }, "原始版"),
+                        h("pre", null, item.message),
+                      ),
                     ),
                   )
                 : h("p", { className: "empty-detail" }, "这个 agent 暂时还没有输出。"),

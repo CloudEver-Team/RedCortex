@@ -9,6 +9,7 @@ from typing import Any, Dict, Optional
 
 from dotenv import load_dotenv
 
+from src.core.project_paths import LEGACY_PROJECT_ROOT, PROJECT_ROOT
 from src.core.query_runner import log_agent_message
 from src.core.run_events import emit_workflow_progress
 
@@ -19,9 +20,6 @@ except ImportError:  # pragma: no cover - optional runtime dependency
 
 
 logger = logging.getLogger(__name__)
-
-PROJECT_ROOT = Path("/opt/tecent_penetration_simple")
-LEGACY_PROJECT_ROOT = Path("/opt/tecent_penetration")
 
 for env_file in (PROJECT_ROOT / ".env", LEGACY_PROJECT_ROOT / ".env"):
     if env_file.exists():
@@ -50,6 +48,7 @@ INFORMATION_GATHERING_MAIN_PROMPT_TEMPLATE = """
 - 输入里已经给了当前 topology.md 内容，默认直接基于输入分析，不要重复读取 topology.md。
 - 需要节点细节时，只能从 topology.md 提取节点文件路径后再读取。
 - 节点文件路径必须来自 topology.md，禁止臆造。
+- 如果 topology.md 里的节点文件路径是相对路径，必须按 topology.md 所在目录解析成真实文件路径。
 - 只有在确实需要从 topology.md 中提取节点文件路径时，才去读取 topology.md。
 - 节点按主机 IP 维度建模；同一 IP 只能复用已有 node_id，不要因为不同端口、服务、Web 应用给同一 IP 新建多个节点。
 - 如果发现的新服务/新端口仍属于已有 IP 节点，必须追加到该 IP 对应节点文件，而不是创建新节点。
@@ -69,7 +68,7 @@ INFORMATION_GATHERING_MAIN_PROMPT_TEMPLATE = """
 - decision="save"：worker_* 为空；save_to_topology/save_to_nodes 至少一项非空。
 - decision="plan"：save_to_topology/save_to_nodes 为空；worker_agent_names 与 worker_task_descriptions 一一对应且至少 1 条。
 - 只有确实有可留存事实、线索、证据时才用 save。
-- 发现新节点时：`save_to_nodes` 写节点内容，`save_to_topology` 登记节点及文件路径。
+- 发现新节点时：`save_to_nodes` 写节点内容，`save_to_topology` 登记节点及文件路径；节点文件路径优先写相对 topology.md 的相对路径，例如 `target-01.md`。
 - worker_agent_names 只能从下列集合选择：
   - IG-01-asset-recon-discovery: 资产发现、暴露面盘点、外部侦察
   - IG-02-traffic-protocol-analysis: 流量与协议分析（DNS/HTTP/TLS/NetFlow/Zeek）

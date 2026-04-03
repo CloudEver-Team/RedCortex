@@ -53,7 +53,7 @@ python3.12 --version
 ```
 
 ```bash
-cd /opt/tecent_penetration_simple
+cd <项目根目录>
 python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -U pip
@@ -64,7 +64,15 @@ pip install -r requirements.txt
 
 ### 2. 配置模型 Key
 
-项目会自动读取 `/opt/tecent_penetration_simple/.env`，也兼容旧路径 `/opt/tecent_penetration/.env`。
+项目会基于源码位置自动识别项目根目录，并优先读取 `<项目根目录>/.env`。
+
+如果你是从旧仓库平移过来的环境，也会兼容读取“当前项目同级目录下的 `tecent_penetration/.env`”。
+
+如需手动覆盖项目根目录识别结果，可以设置：
+
+```bash
+export TECENT_PENETRATION_SIMPLE_ROOT="<项目根目录>"
+```
 
 如果你使用 DeepSeek 的 Anthropic 兼容接口，直接在 `.env` 写：
 
@@ -105,7 +113,7 @@ http://127.0.0.1:8000/mcp
 建议 Web UI 不要占用 8000 端口，因为 8000 默认留给 MCP 服务；可以用 8088：
 
 ```bash
-cd /opt/tecent_penetration_simple
+cd <项目根目录>
 source .venv/bin/activate
 python3 -m uvicorn src.web.server:app --host 0.0.0.0 --port 8088
 ```
@@ -123,6 +131,7 @@ Web UI 每新建一个任务，都会自动创建独立工作目录：
 ```text
 data/tasks/{task_id}/files/      # 该任务自己的 topology.md 和节点文件
 data/tasks/{task_id}/graphs/     # 该任务自己的拓扑快照
+data/tasks/{task_id}/logs/       # 该任务自己的 system.log 和 agent_output.log
 data/tasks/{task_id}/runtime/    # 从 runtime/ 复制出来的该任务专属 agent 运行目录
 data/tasks/{task_id}/run_state.json
 ```
@@ -132,7 +141,7 @@ data/tasks/{task_id}/run_state.json
 如果你不需要 Web 页面，只想直接跑主链：
 
 ```bash
-cd /opt/tecent_penetration_simple
+cd <项目根目录>
 source .venv/bin/activate
 python3 main.py 10.50.1.182:40291
 ```
@@ -140,7 +149,7 @@ python3 main.py 10.50.1.182:40291
 也可以显式指定输入目录：
 
 ```bash
-python3 main.py 10.50.1.182 --input-dir /opt/tecent_penetration_simple/src/file
+python3 main.py 10.50.1.182 --input-dir ./src/file
 ```
 
 注意：`main.py` 的位置参数是目标 IP 或 `IP:Port`，不要传本地文件路径；如果你想用已有拓扑文件，应该通过 `--input-dir` 指到包含 `topology.md` 的目录。
@@ -157,6 +166,7 @@ python3 main.py 10.50.1.182 --input-dir /opt/tecent_penetration_simple/src/file
 ### Web UI 模式
 
 - 每个任务都有独立目录 `data/tasks/{task_id}/files/`，不会直接复用 `src/file/` 里的 CLI 文件。
+- 每个任务自己的流程日志和 agent 原始输出会额外落到 `data/tasks/{task_id}/logs/`；项目根目录 `logs/` 仍保留全局总日志。
 - 任务状态、节点输出、文件列表和最终结果会持久化在 `data/tasks/{task_id}/run_state.json`。
 - 任务列表索引保存在 `data/tasks/task_index.json`。
 
@@ -236,7 +246,7 @@ tail -f logs/agent_output.log
 # Target Topology
 
 - target: http://10.50.1.182:40291/
-- target_node_file: /opt/tecent_penetration_simple/src/file/target-01.md
+- target_node_file: target-01.md
 ```
 
 例如 `src/file/target-01.md`：

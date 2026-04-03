@@ -5,11 +5,11 @@ from __future__ import annotations
 import json
 import threading
 from datetime import datetime
-from pathlib import Path
 from typing import Any, Dict, List
 
-PROJECT_ROOT = Path("/opt/tecent_penetration_simple")
-TASK_DATA_ROOT = PROJECT_ROOT / "data" / "tasks"
+from src.core.project_paths import DEFAULT_TASK_DATA_ROOT
+
+TASK_DATA_ROOT = DEFAULT_TASK_DATA_ROOT
 TASK_INDEX_FILE = TASK_DATA_ROOT / "task_index.json"
 
 _TASK_STORE_LOCK = threading.Lock()

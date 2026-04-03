@@ -8,6 +8,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from src.core.project_paths import LEGACY_PROJECT_ROOT, PROJECT_ROOT
 from src.core.query_runner import log_agent_message
 
 try:
@@ -17,9 +18,6 @@ except ImportError:  # pragma: no cover - optional runtime dependency
 
 
 logger = logging.getLogger(__name__)
-
-PROJECT_ROOT = Path("/opt/tecent_penetration_simple")
-LEGACY_PROJECT_ROOT = Path("/opt/tecent_penetration")
 
 for env_file in (PROJECT_ROOT / ".env", LEGACY_PROJECT_ROOT / ".env"):
     if env_file.exists():
@@ -41,6 +39,7 @@ SUMMARIZER_SYSTEM_PROMPT_TEMPLATE = """
 你的任务：
 - 读取当前 topology.md。
 - 如需节点细节，只能从 topology.md 中提取节点文件路径后再读取对应节点文件。
+- 如果 topology.md 里的节点文件路径是相对路径，必须按 topology.md 所在目录解析成真实文件路径。
 - 精简 topology.md 和对应节点文件。
 - 只保留以下信息：
   - 已验证事实
@@ -52,6 +51,7 @@ SUMMARIZER_SYSTEM_PROMPT_TEMPLATE = """
 数据约束：
 - topology.md 是全局事实主文件。
 - 节点文件路径必须来自 topology.md，禁止臆造。
+- 如果节点文件路径是相对路径，以 topology.md 所在目录为基准解析。
 
 最后只返回 JSON，格式如下：
 {
