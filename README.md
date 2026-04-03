@@ -1,86 +1,249 @@
 # tecent_penetration_simple
 
-围绕“拓扑文件 + 每节点信息文件”构建的精简版多智能体工作流。
-当前主链按“直接读取 Markdown 原文 -> 调用 Claude agent -> 把有价值信息回写到拓扑或节点文件”运行，不再要求先统一成 `NetworkGraph / NodeContext`。
-原始输入默认放在 `src/file/` 下：
-- `src/file/topology/`：网络拓扑图 Markdown 文件
-- `src/file/nodes/`：每个节点的信息 Markdown 文件
-- `data/nodes/`：运行时生成的 `memory.md` / `state.md`
-- `data/graphs/`：运行时生成的路径图和拓扑快照 Markdown 文件
+这是一个围绕“全局拓扑文件 + 单节点信息文件”运行的精简版多智能体渗透工作流。
 
-Web 页面每次新启动一个 run 时，会自动创建独立工作目录 `data/tasks/{run_id}/`：
-- `data/tasks/{run_id}/files/`：该 run 自己的 `topology.md` 和节点文件
-- `data/tasks/{run_id}/graphs/`：该 run 自己的拓扑快照
-- `data/tasks/{run_id}/runtime/`：从项目 `runtime/` 复制出来的该 run 专属 agent 运行目录
+主流程是：读取 `topology.md` 和节点 Markdown -> 调用多个 Claude/Anthropic 兼容 agent -> 将有效信息回写到拓扑文件或节点文件 -> 在 Web UI 里实时查看节点状态、日志和文件内容。
 
-Web 首页现在是“左侧任务管理 + 右侧任务详情可视化”布局，页面入口由 `src/web/static/task_dashboard.html` 提供。
+## 工作流概览
 
-## 当前实现
+- `information-gathering-main`：信息收集主 agent，负责判断“继续派发子任务”还是“保存已有发现”。
+- `IG-01 ~ IG-05`：信息收集子 agent，分别做资产发现、协议分析、日志取证、配置审计、威胁情报整理。
+- `path-planner`：根据当前拓扑和节点事实规划下一步攻击路径。
+- `exploitation-main`：漏洞利用主 agent，负责任务分解与结果汇总。
+- `EX-01 ~ EX-05`：漏洞利用子 agent，分别面向 Web/API、认证绕过、云容器、横向提权、初始访问/C2。
+- `context-summarizer`：压缩拓扑和节点上下文，只保留后续轮次真正有用的信息。
 
-- `ExplorerAgent / ExplorerWorkerAgent`：信息收集群。主 agent 只看当前拓扑和子 agent 结果，决定“保存信息”还是“继续规划子任务”。
-- `PathPlannerAgent`：读取拓扑文件和按需选取的节点文件，输出可能的漏洞猜测并保存到拓扑或节点文件。
-- `ExploiterAgent / ExploiterWorkerAgent`：漏洞利用群。主 agent 只做任务安排与结果汇总，子 agent 负责具体利用任务。
-- `SummarizerAgent`：读取拓扑文件和节点文件，压缩上下文，只保留真正有价值的信息。
-- `SystemOrchestrator`：负责主链调度、节点文件动态发现、阶段结果落盘和最终报告生成。
-
-## 当前工作流
-
-1. 信息收集群先调用信息收集主 agent。
-2. 如果主 agent 选择 `plan`，就按返回的子 agent 名字数组和任务描述数组逐个触发信息收集子 agent。
-3. 所有子 agent 结果回传给信息收集主 agent，由主 agent 决定继续规划还是保存到拓扑/节点文件。
-4. 路径规划 agent 读取拓扑文件和按需选取的节点文件，写入漏洞猜测。
-5. 漏洞利用群按与信息收集群相同的方式运行，目标固定为 `拿到flag`。
-6. 精简上下文 agent 对拓扑文件和节点文件做压缩覆盖，保留后续轮次真正需要的信息。
-
-## 目录
+## 目录结构
 
 ```text
 .
-├── agent-skills/
+├── main.py                       # CLI 启动入口
+├── requirements.txt              # Python 依赖
 ├── src/
-│   ├── agents/
-│   ├── core/
-│   ├── data_structures/
+│   ├── agents/                   # 各类 agent 封装与 system prompt
+│   ├── core/                     # 工作流调度、日志格式化、任务状态管理
+│   ├── web/
+│   │   ├── server.py             # FastAPI Web 服务
+│   │   └── static/
+│   │       └── task_dashboard.html
 │   └── file/
-│       ├── nodes/
-│       └── topology/
+│       ├── topology.md           # CLI 模式默认拓扑主文件
+│       └── target-01.md          # CLI 模式默认目标节点文件
+├── runtime/                      # 每个 agent 的 Claude 项目配置、skills、MCP 配置
 ├── data/
-│   ├── graphs/
-│   ├── nodes/
-├── logs/
-├── main.py
-├── requirements.txt
-└── ...
+│   ├── graphs/                   # CLI 模式生成的拓扑快照
+│   ├── tasks/                    # Web UI 每个任务的独立工作目录
+│   │   └── task_index.json       # Web UI 任务索引
+└── logs/
+    ├── system.log                # 系统流程日志
+    └── agent_output.log          # agent 原始输出日志
 ```
 
-## 运行
+## 新手快速启动
+
+### 1. 准备 Python 环境
+
+推荐使用 **Python 3.12.3**，当前项目已在 **Python 3.12.3** 下验证通过。
+
+先确认本机 Python 版本：
+
+```bash
+python3 --version
+python3.12 --version
+```
 
 ```bash
 cd /opt/tecent_penetration_simple
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -U pip
 pip install -r requirements.txt
-SIMPLE_AGENT_MODE=mock python3 main.py --topology-file src/file/topology/sample_topology.md
 ```
 
-如果本地已经配置好 `claude-agent-sdk`、模型凭据和相关运行目录，也可以去掉 `SIMPLE_AGENT_MODE=mock` 让 agent 真正发起调用。
+如果你的机器没有 `python3.12` 这个命令，但 `python3 --version` 显示的就是 `Python 3.12.3`，那也可以继续用 `python3 -m venv .venv`。
 
-其中：
-- 信息收集主 agent、路径规划 agent、漏洞利用主 agent 都使用无额外配置的 `ClaudeAgentOptions(system_prompt=...)`。
-- 信息收集子 agent、漏洞利用子 agent、精简上下文 agent 都根据各自启动目录自动继承 Claude skill / MCP / 项目记忆配置。
+### 2. 配置模型 Key
+
+项目会自动读取 `/opt/tecent_penetration_simple/.env`，也兼容旧路径 `/opt/tecent_penetration/.env`。
+
+如果你使用 DeepSeek 的 Anthropic 兼容接口，直接在 `.env` 写：
+
+```bash
+DEEPSEEK_API_KEY=sk-xxxxxxxxxxxxxxxx
+```
+
+代码会在检测到 `DEEPSEEK_API_KEY` 后自动补这几个默认值：
+
+```bash
+ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic
+ANTHROPIC_AUTH_TOKEN=$DEEPSEEK_API_KEY
+ANTHROPIC_MODEL=deepseek-chat
+```
+
+如果你不用 DeepSeek，也可以直接在 `.env` 显式配置 Anthropic 兼容参数：
+
+```bash
+ANTHROPIC_BASE_URL=https://your-anthropic-compatible-endpoint
+ANTHROPIC_AUTH_TOKEN=your_token
+ANTHROPIC_MODEL=your_model_name
+```
+
+### 3. 检查 MCP 工具服务
+
+多个子 agent 的 `runtime/claude_code_*/.mcp.json` 默认都指向：
+
+```text
+http://127.0.0.1:8000/mcp
+```
+
+这意味着：如果你要让子 agent 正常调用 sandbox/浏览器/终端等 MCP 工具，需要先保证这个 MCP 服务已经在本机 8000 端口启动；如果你的 MCP 服务不是这个地址，就修改对应的 `runtime/claude_code_*/.mcp.json`。
+
+如果你只是先看 Web UI 和历史任务，不立刻跑新任务，可以先不启动 MCP；但一旦新建任务，子 agent 调工具时连不上 MCP 就会报错。
+
+### 4. 启动 Web UI
+
+建议 Web UI 不要占用 8000 端口，因为 8000 默认留给 MCP 服务；可以用 8088：
+
+```bash
+cd /opt/tecent_penetration_simple
+source .venv/bin/activate
+python3 -m uvicorn src.web.server:app --host 0.0.0.0 --port 8088
+```
+
+然后在浏览器打开：
+
+```text
+http://127.0.0.1:8088/
+```
+
+页面左侧可以新建任务、切换历史任务、终止/删除任务；右侧可以点某个 agent 节点查看该节点输出，再点拓扑/节点文件查看当前 Markdown 内容。
+
+Web UI 每新建一个任务，都会自动创建独立工作目录：
+
+```text
+data/tasks/{task_id}/files/      # 该任务自己的 topology.md 和节点文件
+data/tasks/{task_id}/graphs/     # 该任务自己的拓扑快照
+data/tasks/{task_id}/runtime/    # 从 runtime/ 复制出来的该任务专属 agent 运行目录
+data/tasks/{task_id}/run_state.json
+```
+
+### 5. 命令行启动
+
+如果你不需要 Web 页面，只想直接跑主链：
+
+```bash
+cd /opt/tecent_penetration_simple
+source .venv/bin/activate
+python3 main.py 10.50.1.182:40291
+```
+
+也可以显式指定输入目录：
+
+```bash
+python3 main.py 10.50.1.182 --input-dir /opt/tecent_penetration_simple/src/file
+```
+
+注意：`main.py` 的位置参数是目标 IP 或 `IP:Port`，不要传本地文件路径；如果你想用已有拓扑文件，应该通过 `--input-dir` 指到包含 `topology.md` 的目录。
+
+## 输入/输出文件约定
+
+### CLI 模式
+
+- 默认拓扑主文件是 `src/file/topology.md`。
+- 默认目标节点文件是 `src/file/target-01.md`。
+- 如果这两个文件不存在，`SystemOrchestrator` 会根据你传入的 target 自动创建初始版本。
+- 如果文件已经存在，工作流会在原文件基础上继续追加/更新内容，所以多次 CLI 运行可能会复用上一次的上下文；如果你想干净重跑，先备份或清理 `src/file/topology.md` 和相关节点文件。
+
+### Web UI 模式
+
+- 每个任务都有独立目录 `data/tasks/{task_id}/files/`，不会直接复用 `src/file/` 里的 CLI 文件。
+- 任务状态、节点输出、文件列表和最终结果会持久化在 `data/tasks/{task_id}/run_state.json`。
+- 任务列表索引保存在 `data/tasks/task_index.json`。
+
+## 节点输出展示规则
+
+节点详情里的 agent 输出会先由 `src/core/query_runner.py` 做 pretty-print：
+
+- 普通字符串按原样展示。
+- 如果某个字段值本身是 JSON 对象/数组字符串，会先尝试 `json.loads()` 解析，再递归展开展示，所以 `code`、`text`、`tool_use_result` 这类字段里的 `\n` 能按真实换行显示。
+- `code`、`script`、`command`、`stdout`、`stderr`、`output` 这些字段会强制按块状多行样式展示。
+- 这个格式化逻辑对新产生的节点输出立即生效；历史任务里已经落盘的旧 `message` 仍保留旧格式。
+
+## 如何适配到自己的环境
+
+### 1. 换模型或网关
+
+优先改 `.env`；如果你想调整默认模型兜底逻辑，再看 `src/agents/explorer.py`、`src/agents/path_planner.py`、`src/agents/exploiter.py`、`src/agents/summarizer.py`、`src/agents/verifier.py` 里对 `DEEPSEEK_API_KEY` 和 `ANTHROPIC_*` 的处理。
+
+### 2. 换 MCP 工具地址
+
+修改 `runtime/claude_code_*/.mcp.json` 里的 `sandbox.url`，然后新建 Web 任务即可生效；因为 Web 任务会从 `runtime/` 复制一份独立运行目录，已存在的旧任务不会自动吃到你后续对 `runtime/` 的修改。
+
+### 3. 改 agent 提示词或最大轮数
+
+- 主/子 agent 的 system prompt 在 `src/agents/*.py`。
+- 默认 `max_turns` 在各 agent 文件里的 `DEFAULT_MAX_TURNS`。
+- 各子 agent 的 Claude 项目配置和 skills 在 `runtime/claude_code_*`。
+
+### 4. 改工作流编排和落盘规则
+
+- 主链编排入口：`src/core/orchestrator.py`
+- 信息收集/漏洞利用多轮循环逻辑：`src/core/workflows.py`
+- Web 任务状态、SSE 事件、持久化：`src/core/run_events.py`
+- Web API：`src/web/server.py`
+
+## 常见问题
+
+### 1. `RuntimeError: claude_agent_sdk is required ...`
+
+说明依赖没装成功，重新执行：
+
+```bash
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+### 2. agent 一启动就报鉴权/模型错误
+
+优先检查 `.env` 里有没有可用的 `DEEPSEEK_API_KEY` 或 `ANTHROPIC_AUTH_TOKEN`，以及 `ANTHROPIC_BASE_URL` / `ANTHROPIC_MODEL` 是否和你的网关兼容。
+
+### 3. 子 agent 调工具时报 MCP 连接失败
+
+检查 `runtime/claude_code_*/.mcp.json` 指向的 `http://127.0.0.1:8000/mcp` 是否真的有服务在跑；如果没有，要么启动对应 MCP 服务，要么把 `.mcp.json` 改成你自己的地址。
+
+### 4. Web UI 能打开，但新任务一直失败
+
+看这两个日志文件：
+
+```bash
+tail -f logs/system.log
+tail -f logs/agent_output.log
+```
+
+`logs/system.log` 更适合看工作流阶段、异常堆栈；`logs/agent_output.log` 更适合看某个 agent 实际收到了什么消息、工具调用返回了什么。
+
+### 5. 端口 8000 冲突
+
+不要把 Web UI 也开在 8000 上，因为默认 `runtime/claude_code_*/.mcp.json` 已经把 8000 当 MCP 服务地址了。Web UI 建议用 8088 或其它空闲端口。
 
 ## Markdown 输入格式
 
-参考 [`sample_topology.md`](/opt/tecent_penetration_simple/src/file/topology/sample_topology.md) 和 [`web-01.md`](/opt/tecent_penetration_simple/src/file/nodes/web-01.md)：
+`topology.md` 建议写全局视角的节点关系和节点文件路径，单节点细节写在对应 `{node_id}.md` 里。
+
+例如 `src/file/topology.md`：
 
 ```md
-# Network Topology
+# Target Topology
 
-## Overview
-办公网和业务网之间通过应用层网关连接。
+- target: http://10.50.1.182:40291/
+- target_node_file: /opt/tecent_penetration_simple/src/file/target-01.md
+```
 
-## Nodes
-- web-01
-- api-01
+例如 `src/file/target-01.md`：
 
-## Relationships
-- web-01 -> api-01: portal -> internal api
+```md
+# Node: target-01
+
+- node_name: target-01
+- target: http://10.50.1.182:40291/
 ```

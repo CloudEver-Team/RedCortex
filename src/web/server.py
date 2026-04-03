@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import shutil
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -15,7 +16,10 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
 from src.core.orchestrator import DEFAULT_PROJECT_ROOT, SystemOrchestrator
 from src.core.run_events import (
+    RUN_AGENT_OUTPUTS,
+    RUN_AGENT_STATUS,
     RUN_EVENTS,
+    RUN_FILES,
     RUN_RESULTS,
     RUN_SUBSCRIBERS,
     emit_workflow_progress,
@@ -25,7 +29,7 @@ from src.core.run_events import (
     set_run_context,
     snapshot_run,
 )
-from src.core.task_store import get_task, list_tasks, upsert_task
+from src.core.task_store import delete_task, get_task, list_tasks, upsert_task
 
 app = FastAPI(title="Penetration Workflow UI")
 logger = logging.getLogger(__name__)
@@ -60,6 +64,8 @@ def _task_status_from_result(result: dict) -> str:
         return "running"
     if result.get("success"):
         return "success"
+    if result.get("cancelled"):
+        return "stopped"
     if result.get("error"):
         return "failed"
     return "stopped"
@@ -126,6 +132,16 @@ def _ensure_task_state(task_id: str) -> None:
             "created_at": str(task.get("created_at", "")),
         }
     )
+
+
+def _drop_task_runtime_state(task_id: str) -> None:
+    RUN_EVENTS.pop(task_id, None)
+    RUN_AGENT_OUTPUTS.pop(task_id, None)
+    RUN_AGENT_STATUS.pop(task_id, None)
+    RUN_FILES.pop(task_id, None)
+    RUN_SUBSCRIBERS.pop(task_id, None)
+    RUN_RESULTS.pop(task_id, None)
+    RUN_TASKS.pop(task_id, None)
 
 
 _restore_persisted_tasks()
@@ -203,6 +219,28 @@ async def create_task(payload: dict) -> JSONResponse:
                 )
                 if result.get("success"):
                     break
+        except asyncio.CancelledError:
+            set_run_context(run_id, max(round_index, 1))
+            RUN_RESULTS[run_id].update(
+                {
+                    "task_name": task_name,
+                    "target": target,
+                    "workspace_dir": str(run_workspace_dir),
+                    "input_dir": str(run_input_dir),
+                    "graph_dir": str(run_graph_dir),
+                    "runtime_dir": str(run_runtime_dir),
+                    "running": False,
+                    "success": False,
+                    "cancelled": True,
+                    "flag": "",
+                    "round_index": max(round_index, 1),
+                    "error": "",
+                }
+            )
+            persist_run_state(run_id)
+            _sync_task_record(run_id)
+            logger.info("workflow_cancelled run_id=%s", run_id)
+            emit_workflow_progress("run_cancelled", data={"status": "stopped"})
         except Exception as exc:
             set_run_context(run_id, max(round_index, 1))
             RUN_RESULTS[run_id].update(
@@ -215,6 +253,7 @@ async def create_task(payload: dict) -> JSONResponse:
                     "runtime_dir": str(run_runtime_dir),
                     "running": False,
                     "success": False,
+                    "cancelled": False,
                     "flag": "",
                     "round_index": max(round_index, 1),
                     "error": repr(exc),
@@ -227,6 +266,7 @@ async def create_task(payload: dict) -> JSONResponse:
         else:
             set_run_context(run_id, max(round_index, 1))
             RUN_RESULTS[run_id]["running"] = False
+            RUN_RESULTS[run_id]["cancelled"] = False
             persist_run_state(run_id)
             _sync_task_record(run_id)
             emit_workflow_progress(
@@ -257,6 +297,48 @@ async def get_tasks() -> JSONResponse:
 async def get_task_detail(task_id: str) -> JSONResponse:
     _ensure_task_state(task_id)
     return JSONResponse({"task": _sync_task_record(task_id)})
+
+
+@app.post("/api/tasks/{task_id}/stop")
+async def stop_task(task_id: str) -> JSONResponse:
+    _ensure_task_state(task_id)
+    task = RUN_TASKS.get(task_id)
+    if task is None or task.done():
+        RUN_RESULTS[task_id]["running"] = False
+        persist_run_state(task_id)
+        return JSONResponse({"task": _sync_task_record(task_id)})
+
+    task.cancel()
+    try:
+        await task
+    except asyncio.CancelledError:
+        pass
+    if (
+        not RUN_RESULTS.get(task_id, {}).get("cancelled")
+        and not RUN_RESULTS.get(task_id, {}).get("success")
+        and not RUN_RESULTS.get(task_id, {}).get("error")
+    ):
+        set_run_context(task_id, int(RUN_RESULTS[task_id].get("round_index") or 1))
+        RUN_RESULTS[task_id]["cancelled"] = True
+        emit_workflow_progress("run_cancelled", data={"status": "stopped"})
+    RUN_RESULTS[task_id]["running"] = False
+    persist_run_state(task_id)
+    return JSONResponse({"task": _sync_task_record(task_id)})
+
+
+@app.delete("/api/tasks/{task_id}")
+async def remove_task(task_id: str) -> JSONResponse:
+    _ensure_task_state(task_id)
+    task = RUN_TASKS.get(task_id)
+    if task is not None and not task.done():
+        raise HTTPException(status_code=409, detail="任务运行中，请先终止后再删除")
+
+    workspace_dir = str(RUN_RESULTS.get(task_id, {}).get("workspace_dir", "")).strip()
+    delete_task(task_id)
+    _drop_task_runtime_state(task_id)
+    if workspace_dir:
+        shutil.rmtree(workspace_dir, ignore_errors=True)
+    return JSONResponse({"task_id": task_id, "deleted": True})
 
 
 @app.get("/api/runs/{run_id}/snapshot")
@@ -302,7 +384,7 @@ async def stream_run_events(
                 yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
                 if (
                     event.get("event_type") == "workflow_progress"
-                    and event.get("event_name") in {"run_finished", "run_failed"}
+                    and event.get("event_name") in {"run_finished", "run_failed", "run_cancelled"}
                 ):
                     return
         finally:

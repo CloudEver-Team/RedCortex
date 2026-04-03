@@ -68,3 +68,14 @@ def list_tasks() -> List[Dict[str, Any]]:
         tasks = [dict(item) for item in _read_task_index().values()]
     tasks.sort(key=lambda item: str(item.get("created_at", "")), reverse=True)
     return tasks
+
+
+def delete_task(task_id: str) -> None:
+    task_id = task_id.strip()
+    if not task_id:
+        raise ValueError("task_id is empty")
+
+    with _TASK_STORE_LOCK:
+        task_index = _read_task_index()
+        task_index.pop(task_id, None)
+        _write_task_index(task_index)

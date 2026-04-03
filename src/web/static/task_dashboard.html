@@ -213,6 +213,42 @@
       margin-top: 8px;
     }
 
+    .task-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .task-action-button {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      background: #f8f5ee;
+      color: var(--ink);
+      cursor: pointer;
+      transition: transform 180ms ease, opacity 180ms ease;
+    }
+
+    .task-action-button:hover {
+      transform: translateY(-1px);
+    }
+
+    .task-action-button.stop {
+      border-color: #d19a44;
+      color: #9a6218;
+      background: #fff4df;
+    }
+
+    .task-action-button.delete {
+      border-color: #d08a7d;
+      color: #be3d27;
+      background: #fff1ee;
+    }
+
     .task-empty,
     .empty-detail {
       color: var(--muted);
@@ -558,7 +594,13 @@
         "div",
         {
           className: `workflow-node ${data.status} ${data.selected ? "is-selected" : ""}`,
-          onClick: data.onSelect,
+          onMouseDown: (event) => {
+            event.stopPropagation();
+          },
+          onClick: (event) => {
+            event.stopPropagation();
+            data.onSelect();
+          },
         },
         h(Handle, {
           type: "target",
@@ -614,7 +656,6 @@
               onSelect: () => setSelectedAgentName(agentName),
             },
             draggable: false,
-            selectable: false,
           })),
         [agentStatus, selectedAgentName],
       );
@@ -788,6 +829,24 @@
                   }));
                   refreshTasks(activeTaskIdRef.current).catch((error) => console.error(error));
                   source.close();
+                } else if (payload.event_name === "run_cancelled") {
+                  setAgentStatus((current) =>
+                    Object.fromEntries(
+                      Object.entries(current).map(([agentName, status]) => [
+                        agentName,
+                        status === "running" ? "idle" : status,
+                      ])
+                    )
+                  );
+                  setTaskResult((current) => ({
+                    ...current,
+                    running: false,
+                    success: false,
+                    error: "",
+                    round_index: payload.round_index,
+                  }));
+                  refreshTasks(activeTaskIdRef.current).catch((error) => console.error(error));
+                  source.close();
                 }
               }
 
@@ -854,13 +913,37 @@
         setSelectedFileContent(data.content || "");
       }
 
+      async function stopTask(taskId) {
+        const response = await fetch(`/api/tasks/${taskId}/stop`, { method: "POST" });
+        const payload = await response.json();
+        if (!response.ok) {
+          throw new Error(payload.detail || "终止任务失败");
+        }
+        await refreshTasks(activeTaskIdRef.current || taskId);
+      }
+
+      async function deleteTask(taskId) {
+        if (!window.confirm("确定删除这个任务及其运行文件吗？")) {
+          return;
+        }
+        const response = await fetch(`/api/tasks/${taskId}`, { method: "DELETE" });
+        const payload = await response.json();
+        if (!response.ok) {
+          throw new Error(payload.detail || "删除任务失败");
+        }
+        if (taskId === activeTaskIdRef.current) {
+          setActiveTaskId("");
+        }
+        await refreshTasks();
+      }
+
       function renderTaskCard(task) {
         const taskStatus = formatStatusText(task);
+        const isRunningTask = taskStatus === "running";
         return h(
-          "button",
+          "div",
           {
             key: task.task_id,
-            type: "button",
             className: `task-card ${task.task_id === activeTaskId ? "is-active" : ""}`,
             onClick: () => setActiveTaskId(task.task_id),
           },
@@ -875,6 +958,35 @@
             "div",
             { className: "task-meta" },
             `round ${task.round_index || 0} · flag ${task.flag || "-"}\n创建 ${formatShortTime(task.created_at)}\n${task.task_id}`,
+          ),
+          h(
+            "div",
+            { className: "task-actions" },
+            isRunningTask
+              ? h(
+                  "button",
+                  {
+                    type: "button",
+                    className: "task-action-button stop",
+                    onClick: (event) => {
+                      event.stopPropagation();
+                      stopTask(task.task_id).catch((error) => alert(error.message || String(error)));
+                    },
+                  },
+                  "终止",
+                )
+              : h(
+                  "button",
+                  {
+                    type: "button",
+                    className: "task-action-button delete",
+                    onClick: (event) => {
+                      event.stopPropagation();
+                      deleteTask(task.task_id).catch((error) => alert(error.message || String(error)));
+                    },
+                  },
+                  "删除",
+                ),
           ),
         );
       }
@@ -900,9 +1012,13 @@
                 nodes,
                 edges,
                 nodeTypes,
+                onNodeClick: (event, node) => {
+                  event.stopPropagation();
+                  setSelectedAgentName(node.id);
+                },
                 nodesDraggable: false,
                 nodesConnectable: false,
-                elementsSelectable: false,
+                panOnDrag: [1, 2],
                 panOnScroll: true,
                 fitView: true,
                 minZoom: 0.3,

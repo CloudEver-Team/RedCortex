@@ -9,10 +9,56 @@ from typing import Any
 from src.core.run_events import emit_agent_output
 
 agent_output_logger = logging.getLogger("agent_output")
+BLOCK_STYLE_FIELDS = {"code", "script", "command", "stdout", "stderr", "output"}
 
-def pretty(obj: Any) -> str:
+
+def _indent_text(text: str, indent: int) -> str:
+    prefix = " " * indent
+    return "\n".join(
+        f"{prefix}{line}" if line else ""
+        for line in text.splitlines()
+    )
+
+
+def _parse_json_container_string(text: str) -> Any:
+    stripped = text.strip()
+    if not stripped:
+        return text
+    if stripped[0] not in "[{" or stripped[-1] not in "]}":
+        return text
+
+    try:
+        parsed = json.loads(stripped)
+    except json.JSONDecodeError:
+        return text
+
+    if isinstance(parsed, (dict, list)):
+        return parsed
+    return text
+
+
+def pretty(obj: Any, indent: int = 0) -> str:
     if isinstance(obj, str):
+        parsed = _parse_json_container_string(obj)
+        if parsed is not obj:
+            return pretty(parsed, indent=indent)
         return obj
+    if obj is None or isinstance(obj, (bool, int, float)):
+        return json.dumps(obj, ensure_ascii=False)
+    if isinstance(obj, dict):
+        if not obj:
+            return "{}"
+        return "\n".join(
+            _format_field_line(str(field_name), field_value, indent=indent)
+            for field_name, field_value in obj.items()
+        )
+    if isinstance(obj, list):
+        if not obj:
+            return "[]"
+        return "\n".join(
+            _format_field_line(f"#{index}", item, indent=indent)
+            for index, item in enumerate(obj, start=1)
+        )
     try:
         return json.dumps(obj, ensure_ascii=False, indent=2, default=str)
     except Exception:
@@ -43,11 +89,12 @@ def _object_fields(obj: Any) -> list[tuple[str, Any]]:
     return []
 
 
-def _format_field_line(field_name: str, value: Any) -> str:
-    rendered = pretty(value)
-    if "\n" in rendered:
-        return f"[{field_name}] =\n{rendered}"
-    return f"[{field_name}] ={rendered}"
+def _format_field_line(field_name: str, value: Any, indent: int = 0) -> str:
+    rendered = pretty(value, indent=indent + 2)
+    prefix = " " * indent
+    if "\n" in rendered or field_name in BLOCK_STYLE_FIELDS:
+        return f"{prefix}[{field_name}] =\n{_indent_text(rendered, indent + 2)}"
+    return f"{prefix}[{field_name}] = {rendered}"
 
 
 def _format_block(block: Any, index: int) -> str:
