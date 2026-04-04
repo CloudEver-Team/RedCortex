@@ -13,6 +13,42 @@
 - `EX-01 ~ EX-05`：漏洞利用子 agent，分别面向 Web/API、认证绕过、云容器、横向提权、初始访问/C2。
 - `context-summarizer`：压缩拓扑和节点上下文，只保留后续轮次真正有用的信息。
 
+## Docker 容器启动
+
+下面是带参数注释的容器启动示例。出于安全考虑，`ANTHROPIC_AUTH_TOKEN` 不要把真实 Key 直接写进 README 或提交到 Git，运行前替换成你自己的环境变量或临时密钥。
+
+```bash
+docker run -d \
+  -v /root/LLK/docker_tencent/tecent_penetration_simple:/opt/tecent_penetration \
+  -v /root/LLK/docker_tencent/workspace:/home/ubuntu/Workspace \
+  -e ANTHROPIC_BASE_URL="https://api.deepseek.com/anthropic" \
+  -e ANTHROPIC_AUTH_TOKEN="sk-你的DeepSeek_API_KEY" \
+  -e ANTHROPIC_MODEL="deepseek-chat" \
+  -e CLAUDE_CONFIG_DIR="/home/ubuntu/Workspace/.claude-runtime" \
+  -e NO_CODESERVER="true" \
+  -p 5901:5901 \
+  tinyctfer/sandbox
+```
+
+参数说明：
+
+- `-d`：后台启动容器。
+- `-v /root/LLK/docker_tencent/tecent_penetration_simple:/opt/tecent_penetration`：把宿主机项目目录挂载到容器内 `/opt/tecent_penetration`，容器内改代码会直接落到宿主机该目录。
+- `-v /root/LLK/docker_tencent/workspace:/home/ubuntu/Workspace`：把宿主机 workspace 挂载到容器内 Ubuntu 用户工作目录，用于保存 MCP 执行产物和 Claude 运行时状态。
+- `-e ANTHROPIC_BASE_URL="https://api.deepseek.com/anthropic"`：指定 DeepSeek 的 Anthropic 兼容接口地址。
+- `-e ANTHROPIC_AUTH_TOKEN="sk-你的DeepSeek_API_KEY"`：指定 Anthropic 兼容接口鉴权 Token，建议用临时环境变量注入，不要在文档和仓库里写真实 Key。
+- `-e ANTHROPIC_MODEL="deepseek-chat"`：指定工作流调用的模型名称。
+- `-e CLAUDE_CONFIG_DIR="/home/ubuntu/Workspace/.claude-runtime"`：指定容器内 Claude 运行时配置目录，建议放在已挂载的 `/home/ubuntu/Workspace` 下，方便持久化。
+- `-e NO_CODESERVER="true"`：关闭 code-server，只保留容器内其他服务。
+- `-p 5901:5901`：映射 VNC 端口，宿主机通过 5901 访问容器内 VNC 服务。
+- `tinyctfer/sandbox`：使用的容器镜像。
+
+容器启动后，如果需要在容器内直接改挂载进来的项目源码，先补一下目录权限：
+
+```bash
+sudo chmod -R 777 /opt/tecent_penetration
+```
+
 ## 目录结构
 
 ```text
