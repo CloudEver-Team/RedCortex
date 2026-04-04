@@ -62,7 +62,7 @@ class SystemOrchestrator:
         # 信息收集 worker 按角色拆成 5 个独立 Claude 项目目录，避免上下文/工具配置互相污染。
         self.explore_worker_runtime_dirs = {
             "IG-01-asset-recon-discovery": self.runtime_dir / "claude_code_explore1",
-            "IG-02-traffic-protocol-analysis": self.runtime_dir / "claude_code_explore2",
+            "IG-02-important-field-extraction": self.runtime_dir / "claude_code_explore2",
             "IG-03-log-forensics-hunting": self.runtime_dir / "claude_code_explore3",
             "IG-04-config-baseline-audit": self.runtime_dir / "claude_code_explore4",
             "IG-05-threat-modeling-intel": self.runtime_dir / "claude_code_explore5",

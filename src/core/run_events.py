@@ -26,7 +26,7 @@ RUN_STATE_FILE_NAME = "run_state.json"
 WORKFLOW_AGENT_NAMES = [
     "information-gathering-main",
     "IG-01-asset-recon-discovery",
-    "IG-02-traffic-protocol-analysis",
+    "IG-02-important-field-extraction",
     "IG-03-log-forensics-hunting",
     "IG-04-config-baseline-audit",
     "IG-05-threat-modeling-intel",
