@@ -18,16 +18,23 @@
 下面是带参数注释的容器启动示例。出于安全考虑，`ANTHROPIC_AUTH_TOKEN` 不要把真实 Key 直接写进 README 或提交到 Git，运行前替换成你自己的临时密钥。
 
 ```bash
+#!/usr/bin/env bash
+
+mkdir -p /root/LLK/docker_tencent/tecent_penetration /root/LLK/docker_tencent/workspace
+chown -R 1000:1000 /root/LLK/docker_tencent/tecent_penetration /root/LLK/docker_tencent/workspace
+chmod -R u+rwX,g+rwX /root/LLK/docker_tencent/tecent_penetration /root/LLK/docker_tencent/workspace
+
 docker run -d \
-  -v /root/LLK/docker_tencent/tecent_penetration_simple:/opt/tecent_penetration \
+  -v /root/LLK/docker_tencent/tecent_penetration:/opt/tecent_penetration \
   -v /root/LLK/docker_tencent/workspace:/home/ubuntu/Workspace \
   -e ANTHROPIC_BASE_URL="https://api.deepseek.com/anthropic" \
-  -e ANTHROPIC_AUTH_TOKEN="sk-你的DeepSeek_API_KEY" \
+  -e ANTHROPIC_AUTH_TOKEN="sk-b99ee47da34c41009f659a019ac86184" \
   -e ANTHROPIC_MODEL="deepseek-chat" \
-  -e CLAUDE_CONFIG_DIR="/home/ubuntu/Workspace/.claude-runtime" \
+  -e CLAUDE_CONFIG_DIR="/root/LLK/docker_tencent/workspace/.claude-runtime" \
   -e NO_CODESERVER="true" \
   -p 5901:5901 \
   tinyctfer/sandbox
+
 ```
 
 参数说明：
