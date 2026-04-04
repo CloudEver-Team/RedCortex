@@ -15,15 +15,13 @@
 
 ## Docker 容器启动
 
-下面是带参数注释的容器启动示例。出于安全考虑，`ANTHROPIC_AUTH_TOKEN` 不要把真实 Key 直接写进 README 或提交到 Git，运行前替换成你自己的环境变量或临时密钥。
+下面是带参数注释的容器启动示例。容器环境变量统一放到项目根目录 `.env`，并通过 `--env-file` 注入；`.env.example` 是模板，真实 Key 不要提交到 Git。
 
 ```bash
 docker run -d \
   -v /root/LLK/docker_tencent/tecent_penetration_simple:/opt/tecent_penetration \
   -v /root/LLK/docker_tencent/workspace:/home/ubuntu/Workspace \
-  -e ANTHROPIC_BASE_URL="https://api.deepseek.com/anthropic" \
-  -e ANTHROPIC_AUTH_TOKEN="sk-b99ee47da34c41009f659a019ac86184"  \
-  -e ANTHROPIC_MODEL="deepseek-chat" \
+  --env-file /root/LLK/docker_tencent/tecent_penetration_simple/.env \
   -e CLAUDE_CONFIG_DIR="/home/ubuntu/Workspace/.claude-runtime" \
   -e NO_CODESERVER="true" \
   -p 5901:5901 \
@@ -35,12 +33,10 @@ docker run -d \
 - `-d`：后台启动容器。
 - `-v /root/LLK/docker_tencent/tecent_penetration_simple:/opt/tecent_penetration`：把宿主机项目目录挂载到容器内 `/opt/tecent_penetration`，容器内改代码会直接落到宿主机该目录。
 - `-v /root/LLK/docker_tencent/workspace:/home/ubuntu/Workspace`：把宿主机 workspace 挂载到容器内 Ubuntu 用户工作目录，用于保存 MCP 执行产物和 Claude 运行时状态。
-- `-e ANTHROPIC_BASE_URL="https://api.deepseek.com/anthropic"`：指定 DeepSeek 的 Anthropic 兼容接口地址。
-- `-e ANTHROPIC_AUTH_TOKEN="sk-你的DeepSeek_API_KEY"`：指定 Anthropic 兼容接口鉴权 Token，建议用临时环境变量注入，不要在文档和仓库里写真实 Key。
-- `-e ANTHROPIC_MODEL="deepseek-chat"`：指定工作流调用的模型名称。
-- `-e CLAUDE_CONFIG_DIR="/home/ubuntu/Workspace/.claude-runtime"`：指定容器内 Claude 运行时配置目录，建议放在已挂载的 `/home/ubuntu/Workspace` 下，方便持久化。
+- `--env-file /root/LLK/docker_tencent/tecent_penetration_simple/.env`：统一加载项目路径、模型网关和 `AGENT_MAX_TURNS` 配置。
+- `-e CLAUDE_CONFIG_DIR="/home/ubuntu/Workspace/.claude-runtime"`：指定容器内 Claude 运行时配置目录。
 - `-e NO_CODESERVER="true"`：关闭 code-server，只保留容器内其他服务。
-- `-p 5901:5901`：映射 VNC 端口，宿主机通过 5901 访问容器内 VNC 服务。
+- `-p 5901:5901`：映射 VNC 端口。
 - `tinyctfer/sandbox`：使用的容器镜像。
 
 容器启动后，如果需要在容器内直接改挂载进来的项目源码，先补一下目录权限：
@@ -53,7 +49,6 @@ sudo chmod -R 777 /opt/tecent_penetration
 
 ```text
 .
-├── main.py                       # CLI 启动入口
 ├── requirements.txt              # Python 依赖
 ├── src/
 │   ├── agents/                   # 各类 agent 封装与 system prompt
@@ -64,15 +59,12 @@ sudo chmod -R 777 /opt/tecent_penetration
 │   │   └── static/
 │   │       └── task_dashboard.html
 │   └── file/
-│       ├── topology.md           # CLI 模式默认拓扑主文件
-│       └── target-01.md          # CLI 模式默认目标节点文件
+│       ├── topology.md           # 拓扑主文件模板
+│       └── target-01.md          # 目标节点文件模板
 ├── runtime/                      # 每个 agent 的 Claude 项目配置、skills、MCP 配置
 ├── data/
 │   └── tasks/                    # Web UI 每个任务的独立工作目录
 │       └── task_index.json       # Web UI 任务索引
-└── logs/
-    ├── system.log                # 系统流程日志
-    └── agent_output.log          # agent 原始输出日志
 ```
 
 ## 新手快速启动
@@ -96,39 +88,24 @@ pip install -r requirements.txt
 
 如果你的机器没有 `python3.12` 这个命令，但 `python3 --version` 显示的就是 `Python 3.12.3`，那也可以继续用 `python3 -m venv .venv`。
 
-### 2. 配置模型 Key
+### 2. 配置 `.env`
 
-项目会基于源码位置自动识别项目根目录，并优先读取 `<项目根目录>/.env`。
+项目根目录已经提供 `.env.example` 模板，所有常用配置统一放到 `<项目根目录>/.env`，代码会优先读取这个文件。
 
-如果你是从旧仓库平移过来的环境，也会兼容读取“当前项目同级目录下的 `tecent_penetration/.env`”。
+代码现在只读取当前项目根目录这一份 `.env`；如果你是从旧仓库平移过来的环境，直接把旧变量合并进当前 `.env` 即可。
 
-如需手动覆盖项目根目录识别结果，可以设置：
-
-```bash
-export TECENT_PENETRATION_SIMPLE_ROOT="<项目根目录>"
-```
-
-如果你使用 DeepSeek 的 Anthropic 兼容接口，直接在 `.env` 写：
+推荐直接在 `.env` 里集中维护这些变量：
 
 ```bash
 DEEPSEEK_API_KEY=sk-xxxxxxxxxxxxxxxx
-```
-
-代码会在检测到 `DEEPSEEK_API_KEY` 后自动补这几个默认值：
-
-```bash
 ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic
-ANTHROPIC_AUTH_TOKEN=$DEEPSEEK_API_KEY
+ANTHROPIC_AUTH_TOKEN=
 ANTHROPIC_MODEL=deepseek-chat
+AGENT_MAX_TURNS=50
 ```
 
-如果你不用 DeepSeek，也可以直接在 `.env` 显式配置 Anthropic 兼容参数：
-
-```bash
-ANTHROPIC_BASE_URL=https://your-anthropic-compatible-endpoint
-ANTHROPIC_AUTH_TOKEN=your_token
-ANTHROPIC_MODEL=your_model_name
-```
+如果你使用 DeepSeek 的 Anthropic 兼容接口，通常只填 `DEEPSEEK_API_KEY` 就够了；代码会在 `ANTHROPIC_*` 为空时自动补默认兼容参数。
+如果你用的是其他 Anthropic 兼容网关，就直接显式填写 `ANTHROPIC_BASE_URL / ANTHROPIC_AUTH_TOKEN / ANTHROPIC_MODEL`。
 
 ### 3. 检查 MCP 工具服务
 
@@ -168,37 +145,10 @@ data/tasks/{task_id}/runtime/    # 从 runtime/ 复制出来的该任务专属 a
 data/tasks/{task_id}/run_state.json
 ```
 
-### 5. 命令行启动
-
-如果你不需要 Web 页面，只想直接跑主链：
-
-```bash
-cd <项目根目录>
-source .venv/bin/activate
-python3 main.py 10.50.1.182:40291
-```
-
-也可以显式指定输入目录：
-
-```bash
-python3 main.py 10.50.1.182 --input-dir ./src/file
-```
-
-注意：`main.py` 的位置参数是目标 IP 或 `IP:Port`，不要传本地文件路径；如果你想用已有拓扑文件，应该通过 `--input-dir` 指到包含 `topology.md` 的目录。
-
 ## 输入/输出文件约定
 
-### CLI 模式
-
-- 默认拓扑主文件是 `src/file/topology.md`。
-- 默认目标节点文件是 `src/file/target-01.md`。
-- 如果这两个文件不存在，`SystemOrchestrator` 会根据你传入的 target 自动创建初始版本。
-- 如果文件已经存在，工作流会在原文件基础上继续追加/更新内容，所以多次 CLI 运行可能会复用上一次的上下文；如果你想干净重跑，先备份或清理 `src/file/topology.md` 和相关节点文件。
-
-### Web UI 模式
-
 - 每个任务都有独立目录 `data/tasks/{task_id}/files/`，不会直接复用 `src/file/` 里的 CLI 文件。
-- 每个任务自己的流程日志和 agent 原始输出会额外落到 `data/tasks/{task_id}/logs/`；项目根目录 `logs/` 仍保留全局总日志。
+- 每个任务自己的流程日志和 agent 原始输出会落到 `data/tasks/{task_id}/logs/`。
 - 任务状态、节点输出、文件列表和最终结果会持久化在 `data/tasks/{task_id}/run_state.json`。
 - 任务列表索引保存在 `data/tasks/task_index.json`。
 
@@ -215,7 +165,7 @@ python3 main.py 10.50.1.182 --input-dir ./src/file
 
 ### 1. 换模型或网关
 
-优先改 `.env`；如果你想调整默认模型兜底逻辑，再看 `src/agents/explorer.py`、`src/agents/path_planner.py`、`src/agents/exploiter.py`、`src/agents/summarizer.py`、`src/agents/verifier.py` 里对 `DEEPSEEK_API_KEY` 和 `ANTHROPIC_*` 的处理。
+优先改根目录 `.env`；模型、网关、Token、MCP 地址和 `AGENT_MAX_TURNS` 的集中加载逻辑在 `src/core/config.py`。
 
 ### 2. 换 MCP 工具地址
 
@@ -224,7 +174,7 @@ python3 main.py 10.50.1.182 --input-dir ./src/file
 ### 3. 改 agent 提示词或最大轮数
 
 - 主/子 agent 的 system prompt 在 `src/agents/*.py`。
-- 默认 `max_turns` 在各 agent 文件里的 `DEFAULT_MAX_TURNS`。
+- 默认 `max_turns` 统一由 `.env` 里的 `AGENT_MAX_TURNS` 控制。
 - 各子 agent 的 Claude 项目配置和 skills 在 `runtime/claude_code_*`。
 
 ### 4. 改工作流编排和落盘规则
@@ -256,14 +206,14 @@ pip install -r requirements.txt
 
 ### 4. Web UI 能打开，但新任务一直失败
 
-看这两个日志文件：
+到对应任务目录下看这两个日志文件：
 
 ```bash
-tail -f logs/system.log
-tail -f logs/agent_output.log
+tail -f data/tasks/{task_id}/logs/system.log
+tail -f data/tasks/{task_id}/logs/agent_output.log
 ```
 
-`logs/system.log` 更适合看工作流阶段、异常堆栈；`logs/agent_output.log` 更适合看某个 agent 实际收到了什么消息、工具调用返回了什么。
+`system.log` 更适合看工作流阶段、异常堆栈；`agent_output.log` 更适合看某个 agent 实际收到了什么消息、工具调用返回了什么。
 
 ### 5. 端口 8000 冲突
 

@@ -14,12 +14,16 @@ from src.agents.explorer import ExplorerAgent, ExplorerWorkerAgent
 from src.agents.path_planner import PathPlannerAgent
 from src.agents.summarizer import SummarizerAgent
 from src.core.project_paths import (
-    DEFAULT_INPUT_DIR,
     DEFAULT_RUNTIME_DIR,
+    DEFAULT_TASK_DATA_ROOT,
     PROJECT_ROOT,
 )
 from src.core.run_events import emit_workflow_progress
 from src.core.topology_loader import read_text_file
+from src.core.worker_runtime import (
+    EXPLOIT_WORKERS,
+    EXPLORE_WORKERS,
+)
 from src.core.workflows import (
     run_context_summarization,
     run_exploitation_group,
@@ -36,16 +40,15 @@ class SystemOrchestrator:
 
     def __init__(
         self,
-        input_dir: str | Path = DEFAULT_INPUT_DIR,
+        input_dir: str | Path | None = None,
         runtime_dir: str | Path = DEFAULT_RUNTIME_DIR,
     ) -> None:
         """初始化本轮工作目录、runtime 沙箱目录，以及各阶段主/子 agent 实例。"""
         self.project_root = DEFAULT_PROJECT_ROOT
-        self.input_dir = Path(input_dir).resolve()
+        self.input_dir = Path(input_dir or (self.project_root / "src" / "file")).resolve()
         # topology.md 是主事实文件；每个节点明细都放在 input_dir 下的 {node_id}.md。
         self.topology_file = (self.input_dir / "topology.md").resolve()
-        self.data_dir = self.project_root / "data"
-        self.logs_dir = self.project_root / "logs"
+        self.data_dir = DEFAULT_TASK_DATA_ROOT.resolve().parent
         self.runtime_dir = Path(runtime_dir).resolve()
         if (
             self.runtime_dir != DEFAULT_RUNTIME_DIR.resolve()
@@ -59,26 +62,17 @@ class SystemOrchestrator:
         self.exploit_runtime_dir = self.runtime_dir / "claude_code_exploit"
         self.summarize_runtime_dir = self.runtime_dir / "claude_code_summarize"
         self.verify_runtime_dir = self.runtime_dir / "claude_code_verify"
-        # 信息收集 worker 按角色拆成 5 个独立 Claude 项目目录，避免上下文/工具配置互相污染。
         self.explore_worker_runtime_dirs = {
-            "IG-01-asset-recon-discovery": self.runtime_dir / "claude_code_explore1",
-            "IG-02-important-field-extraction": self.runtime_dir / "claude_code_explore2",
-            "IG-03-log-forensics-hunting": self.runtime_dir / "claude_code_explore3",
-            "IG-04-config-baseline-audit": self.runtime_dir / "claude_code_explore4",
-            "IG-05-threat-modeling-intel": self.runtime_dir / "claude_code_explore5",
+            agent_name: self.runtime_dir / worker_config["runtime_subdir"]
+            for agent_name, worker_config in EXPLORE_WORKERS.items()
         }
-        # 漏洞利用 worker 也按角色拆沙箱目录，方便每类 agent 使用各自专属 CLAUDE.md 和 MCP 配置。
         self.exploit_worker_runtime_dirs = {
-            "EX-01-web-api-exploitation": self.runtime_dir / "claude_code_exploit1",
-            "EX-02-authz-session-bypass": self.runtime_dir / "claude_code_exploit2",
-            "EX-03-cloud-container-exploitation": self.runtime_dir / "claude_code_exploit3",
-            "EX-04-ad-lateral-privesc": self.runtime_dir / "claude_code_exploit4",
-            "EX-05-redteam-initialaccess-c2": self.runtime_dir / "claude_code_exploit5",
+            agent_name: self.runtime_dir / worker_config["runtime_subdir"]
+            for agent_name, worker_config in EXPLOIT_WORKERS.items()
         }
 
         for path in (
             self.input_dir,
-            self.logs_dir,
             self.runtime_dir,
             self.explore_runtime_dir,
             self.path_plan_runtime_dir,

@@ -3,13 +3,10 @@
 from __future__ import annotations
 
 import logging
-import os
 from pathlib import Path
 
-from dotenv import load_dotenv
-
-from src.agents.prompt_loader import render_runtime_prompt
-from src.core.project_paths import DEFAULT_RUNTIME_DIR, LEGACY_PROJECT_ROOT, PROJECT_ROOT
+from src.core.config import DEFAULT_MAX_TURNS, DEFAULT_MODEL
+from src.core.project_paths import DEFAULT_RUNTIME_DIR, PROJECT_ROOT
 from src.core.query_runner import log_agent_message
 
 try:
@@ -20,42 +17,9 @@ except ImportError:  # pragma: no cover - optional runtime dependency
 
 logger = logging.getLogger(__name__)
 
-# 加载当前项目或旧项目目录下的 .env，保证模型网关变量在 SDK 初始化前就绪。
-for env_file in (PROJECT_ROOT / ".env", LEGACY_PROJECT_ROOT / ".env"):
-    if env_file.exists():
-        load_dotenv(env_file)
-
-# 只配置 DeepSeek Key 时，自动补齐 Anthropic 兼容接口地址、Token 和默认模型名。
-if os.getenv("DEEPSEEK_API_KEY"):
-    os.environ.setdefault("ANTHROPIC_BASE_URL", "https://api.deepseek.com/anthropic")
-    os.environ.setdefault("ANTHROPIC_AUTH_TOKEN", os.environ["DEEPSEEK_API_KEY"])
-    os.environ.setdefault("ANTHROPIC_MODEL", "deepseek-chat")
-
-DEFAULT_MODEL = os.getenv("ANTHROPIC_MODEL") or "deepseek-chat"
-DEFAULT_MAX_TURNS = 50
 DEFAULT_PROMPT_DIR = DEFAULT_RUNTIME_DIR / "claude_code_summarize"
 DEFAULT_PROMPT_FILE = DEFAULT_PROMPT_DIR / "system_prompt.md"
 DEFAULT_TOPOLOGY_FILE = PROJECT_ROOT / "src" / "file" / "topology.md"
-
-SUMMARIZER_SYSTEM_PROMPT_TEMPLATE = DEFAULT_PROMPT_FILE.read_text(
-    encoding="utf-8"
-).strip()
-
-
-def build_summarizer_system_prompt(
-    topology_file: str | Path,
-    prompt_dir: str | Path = DEFAULT_PROMPT_DIR,
-) -> str:
-    prompt_file = Path(prompt_dir) / "system_prompt.md"
-    if not prompt_file.is_file():
-        prompt_file = DEFAULT_PROMPT_FILE
-    return render_runtime_prompt(
-        prompt_file,
-        topology_file=Path(topology_file).resolve(),
-    )
-
-
-SUMMARIZER_SYSTEM_PROMPT = build_summarizer_system_prompt(DEFAULT_TOPOLOGY_FILE)
 
 
 class SummarizerAgent:
@@ -73,16 +37,18 @@ class SummarizerAgent:
             raise RuntimeError("claude_agent_sdk is required for SummarizerAgent")
         self.cwd = Path(cwd)
         self.topology_file = Path(topology_file).resolve()
+        prompt_file = self.cwd / "system_prompt.md"
+        if not prompt_file.is_file():
+            prompt_file = DEFAULT_PROMPT_FILE
         self.options = ClaudeAgentOptions(
             cwd=self.cwd,
             model=DEFAULT_MODEL,
             max_turns=DEFAULT_MAX_TURNS,
             permission_mode="bypassPermissions",
             setting_sources=["project"],
-            system_prompt=build_summarizer_system_prompt(
-                self.topology_file,
-                self.cwd,
-            ),
+            system_prompt=prompt_file.read_text(encoding="utf-8")
+            .replace("{{topology_file}}", str(self.topology_file))
+            .strip(),
             tools={"type": "preset", "preset": "claude_code"},
             thinking={"type": "disabled"},
         )

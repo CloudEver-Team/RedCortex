@@ -72,7 +72,7 @@ def emit_workflow_progress(event_name: str, agent_name: str = "", data: Dict[str
     """记录一个工作流进度事件，并同步更新节点状态、文件列表、SSE 队列和磁盘快照。"""
     run_id = CURRENT_RUN_ID.get()
     if not run_id:
-        # CLI 模式没有绑定 run_id 时直接跳过 UI 事件链路，不影响主流程执行。
+        # 没有绑定 run_id 时直接跳过 UI 事件链路，不影响主流程执行。
         return
 
     # event_id 使用 run 内单调递增序号，前端可据此做 after_event_id 增量订阅和去重。

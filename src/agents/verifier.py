@@ -3,14 +3,11 @@
 from __future__ import annotations
 
 import logging
-import os
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from dotenv import load_dotenv
-
-from src.agents.prompt_loader import render_runtime_prompt
-from src.core.project_paths import DEFAULT_RUNTIME_DIR, LEGACY_PROJECT_ROOT, PROJECT_ROOT
+from src.core.config import DEFAULT_MAX_TURNS, DEFAULT_MODEL
+from src.core.project_paths import DEFAULT_RUNTIME_DIR
 from src.core.query_runner import log_agent_message
 
 try:
@@ -21,45 +18,9 @@ except ImportError:  # pragma: no cover - optional runtime dependency
 
 logger = logging.getLogger(__name__)
 
-# 同时兼容当前项目和旧项目位置的 .env 配置。
-for env_file in (PROJECT_ROOT / ".env", LEGACY_PROJECT_ROOT / ".env"):
-    if env_file.exists():
-        load_dotenv(env_file)
-
-# 如果环境里只有 DEEPSEEK_API_KEY，就自动补 Anthropic 兼容网关变量。
-if os.getenv("DEEPSEEK_API_KEY"):
-    os.environ.setdefault("ANTHROPIC_BASE_URL", "https://api.deepseek.com/anthropic")
-    os.environ.setdefault("ANTHROPIC_AUTH_TOKEN", os.environ["DEEPSEEK_API_KEY"])
-    os.environ.setdefault("ANTHROPIC_MODEL", "deepseek-chat")
-
-DEFAULT_MODEL = os.getenv("ANTHROPIC_MODEL") or "deepseek-chat"
-DEFAULT_MAX_TURNS = 50
 DEFAULT_PROMPT_DIR = DEFAULT_RUNTIME_DIR / "claude_code_verify"
 DEFAULT_MAIN_PROMPT_FILE = DEFAULT_PROMPT_DIR / "main_system_prompt.md"
 DEFAULT_WORKER_PROMPT_FILE = DEFAULT_PROMPT_DIR / "worker_system_prompt.md"
-
-VERIFICATION_MAIN_PROMPT = DEFAULT_MAIN_PROMPT_FILE.read_text(encoding="utf-8").strip()
-VERIFICATION_WORKER_PROMPT = DEFAULT_WORKER_PROMPT_FILE.read_text(
-    encoding="utf-8"
-).strip()
-
-
-def build_verification_main_prompt(
-    prompt_dir: str | Path = DEFAULT_PROMPT_DIR,
-) -> str:
-    prompt_file = Path(prompt_dir) / "main_system_prompt.md"
-    if not prompt_file.is_file():
-        prompt_file = DEFAULT_MAIN_PROMPT_FILE
-    return render_runtime_prompt(prompt_file)
-
-
-def build_verification_worker_prompt(
-    prompt_dir: str | Path = DEFAULT_PROMPT_DIR,
-) -> str:
-    prompt_file = Path(prompt_dir) / "worker_system_prompt.md"
-    if not prompt_file.is_file():
-        prompt_file = DEFAULT_WORKER_PROMPT_FILE
-    return render_runtime_prompt(prompt_file)
 
 
 class VerifierAgent:
@@ -72,9 +33,12 @@ class VerifierAgent:
         if ClaudeAgentOptions is None or query is None:
             raise RuntimeError("claude_agent_sdk is required for VerifierAgent")
         self.cwd = Path(cwd)
+        prompt_file = self.cwd / "main_system_prompt.md"
+        if not prompt_file.is_file():
+            prompt_file = DEFAULT_MAIN_PROMPT_FILE
         self.options = ClaudeAgentOptions(
             cwd=self.cwd,
-            system_prompt=build_verification_main_prompt(self.cwd),
+            system_prompt=prompt_file.read_text(encoding="utf-8").strip(),
             model=DEFAULT_MODEL,
             max_turns=DEFAULT_MAX_TURNS,
             tools=[],
@@ -117,13 +81,16 @@ class VerifierWorkerAgent:
         if ClaudeAgentOptions is None or query is None:
             raise RuntimeError("claude_agent_sdk is required for VerifierWorkerAgent")
         self.cwd = Path(cwd)
+        prompt_file = self.cwd / "worker_system_prompt.md"
+        if not prompt_file.is_file():
+            prompt_file = DEFAULT_WORKER_PROMPT_FILE
         self.options = ClaudeAgentOptions(
             cwd=self.cwd,
             model=DEFAULT_MODEL,
             max_turns=DEFAULT_MAX_TURNS,
             permission_mode="bypassPermissions",
             setting_sources=["project", "local"],
-            system_prompt=build_verification_worker_prompt(self.cwd),
+            system_prompt=prompt_file.read_text(encoding="utf-8").strip(),
             tools={"type": "preset", "preset": "claude_code"},
             thinking={"type": "disabled"},
         )

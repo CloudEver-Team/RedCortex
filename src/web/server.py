@@ -14,7 +14,12 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
-from src.core.orchestrator import DEFAULT_PROJECT_ROOT, SystemOrchestrator
+from src.core.orchestrator import SystemOrchestrator
+from src.core.project_paths import (
+    DEFAULT_RUNTIME_DIR,
+    DEFAULT_TASK_DATA_ROOT,
+    PROJECT_ROOT as CONFIG_PROJECT_ROOT,
+)
 from src.core.run_events import (
     CURRENT_RUN_ID,
     RUN_AGENT_OUTPUTS,
@@ -35,19 +40,23 @@ from src.core.task_store import delete_task, get_task, list_tasks, upsert_task
 app = FastAPI(title="Penetration Workflow UI")
 logger = logging.getLogger(__name__)
 WEB_ROOT = Path(__file__).resolve().parent
-PROJECT_ROOT = DEFAULT_PROJECT_ROOT.resolve()
-TASK_DATA_ROOT = PROJECT_ROOT / "data" / "tasks"
+PROJECT_ROOT = CONFIG_PROJECT_ROOT.resolve()
+TASK_DATA_ROOT = DEFAULT_TASK_DATA_ROOT.resolve()
+TRUSTED_FILE_ROOTS = (
+    PROJECT_ROOT,
+    DEFAULT_RUNTIME_DIR.resolve(),
+    TASK_DATA_ROOT,
+)
 # 保存当前进程内仍在运行的后台任务协程句柄，用于 stop 接口取消任务。
 RUN_TASKS: dict[str, asyncio.Task] = {}
 
 
 class TaskAwareFileHandler(logging.Handler):
-    """日志双写 handler：同一条日志既写全局 logs/，也写当前 run 的专属 logs/。"""
+    """任务日志 handler：只把当前 run 的日志写进该任务自己的 logs/ 目录。"""
 
-    def __init__(self, shared_log_file: Path, task_log_name: str) -> None:
-        """记录共享日志路径和任务内日志文件名，真正的任务目录从 CURRENT_RUN_ID 动态解析。"""
+    def __init__(self, task_log_name: str) -> None:
+        """记录任务内日志文件名，真正的任务目录从 CURRENT_RUN_ID 动态解析。"""
         super().__init__()
-        self.shared_log_file = shared_log_file
         self.task_log_name = task_log_name
 
     @staticmethod
@@ -58,28 +67,24 @@ class TaskAwareFileHandler(logging.Handler):
             file_obj.write(message + "\n")
 
     def emit(self, record: logging.LogRecord) -> None:
-        """先写共享日志；若当前协程绑定了 run_id，再额外写一份任务专属日志。"""
+        """如果当前协程绑定了 run_id，就把日志写入该任务专属日志文件。"""
         try:
-            message = self.format(record)
-            self._append_log_line(self.shared_log_file, message)
-
             run_id = CURRENT_RUN_ID.get().strip()
             workspace_dir = str(RUN_RESULTS.get(run_id, {}).get("workspace_dir", "")).strip()
-            if run_id and workspace_dir:
-                # 任务日志路径由 workspace_dir/logs/{task_log_name} 组成，实现按任务隔离查看。
-                task_log_file = Path(workspace_dir) / "logs" / self.task_log_name
-                self._append_log_line(task_log_file, message)
+            if not run_id or not workspace_dir:
+                return
+            # 任务日志路径由 workspace_dir/logs/{task_log_name} 组成，实现按任务隔离查看。
+            task_log_file = Path(workspace_dir) / "logs" / self.task_log_name
+            self._append_log_line(task_log_file, self.format(record))
         except Exception:
             self.handleError(record)
 
 # Web 服务启动阶段先配置 root logger 和 agent_output logger，后续后台协程共用这一套 handler。
-log_dir = PROJECT_ROOT / "logs"
-log_dir.mkdir(parents=True, exist_ok=True)
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     handlers=[
-        TaskAwareFileHandler(log_dir / "system.log", "system.log"),
+        TaskAwareFileHandler("system.log"),
         logging.StreamHandler(sys.stdout),
     ],
     force=True,
@@ -90,7 +95,7 @@ agent_output_logger.handlers.clear()
 agent_output_logger.setLevel(logging.INFO)
 # agent_output 不向上传播到 root logger，避免同一条 agent 原始输出重复写 system.log。
 agent_output_logger.propagate = False
-agent_handler = TaskAwareFileHandler(log_dir / "agent_output.log", "agent_output.log")
+agent_handler = TaskAwareFileHandler("agent_output.log")
 agent_handler.setFormatter(logging.Formatter("%(asctime)s - %(message)s"))
 agent_output_logger.addHandler(agent_handler)
 
@@ -466,9 +471,12 @@ async def stream_task_events(
 async def read_project_file(path: str = Query(...)) -> JSONResponse:
     """读取项目内文本文件内容，供前端文件面板预览 topology.md / node_id.md / 日志快照。"""
     file_path = Path(path).resolve()
-    if PROJECT_ROOT not in file_path.parents and file_path != PROJECT_ROOT:
-        # 限制只能读项目根目录内文件，避免接口变成任意路径读取。
-        raise HTTPException(status_code=400, detail="只能读取当前项目内文件")
+    if not any(
+        trusted_root == file_path or trusted_root in file_path.parents
+        for trusted_root in TRUSTED_FILE_ROOTS
+    ):
+        # 限制只能读项目根、任务目录、runtime 模板目录或日志目录内文件，避免接口变成任意路径读取。
+        raise HTTPException(status_code=400, detail="只能读取当前项目配置允许的文件")
     if not file_path.exists() or not file_path.is_file():
         raise HTTPException(status_code=404, detail="文件不存在")
     return JSONResponse(

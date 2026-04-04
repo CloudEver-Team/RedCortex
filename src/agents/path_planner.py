@@ -3,13 +3,10 @@
 from __future__ import annotations
 
 import logging
-import os
 from pathlib import Path
 
-from dotenv import load_dotenv
-
-from src.agents.prompt_loader import render_runtime_prompt
-from src.core.project_paths import DEFAULT_RUNTIME_DIR, LEGACY_PROJECT_ROOT, PROJECT_ROOT
+from src.core.config import DEFAULT_MAX_TURNS, DEFAULT_MODEL
+from src.core.project_paths import DEFAULT_RUNTIME_DIR, PROJECT_ROOT
 from src.core.query_runner import log_agent_message
 
 try:
@@ -20,42 +17,9 @@ except ImportError:  # pragma: no cover - optional runtime dependency
 
 logger = logging.getLogger(__name__)
 
-# 运行前先加载 .env，优先当前仓库，兼容旧仓库目录。
-for env_file in (PROJECT_ROOT / ".env", LEGACY_PROJECT_ROOT / ".env"):
-    if env_file.exists():
-        load_dotenv(env_file)
-
-# 自动把 DeepSeek Key 映射成 Anthropic 兼容变量，减少部署侧配置项。
-if os.getenv("DEEPSEEK_API_KEY"):
-    os.environ.setdefault("ANTHROPIC_BASE_URL", "https://api.deepseek.com/anthropic")
-    os.environ.setdefault("ANTHROPIC_AUTH_TOKEN", os.environ["DEEPSEEK_API_KEY"])
-    os.environ.setdefault("ANTHROPIC_MODEL", "deepseek-chat")
-
-DEFAULT_MODEL = os.getenv("ANTHROPIC_MODEL") or "deepseek-chat"
-DEFAULT_MAX_TURNS = 50
 DEFAULT_PROMPT_DIR = DEFAULT_RUNTIME_DIR / "claude_code_path_plan"
 DEFAULT_PROMPT_FILE = DEFAULT_PROMPT_DIR / "system_prompt.md"
 DEFAULT_TOPOLOGY_FILE = PROJECT_ROOT / "src" / "file" / "topology.md"
-
-PATH_PLANNER_SYSTEM_PROMPT_TEMPLATE = DEFAULT_PROMPT_FILE.read_text(
-    encoding="utf-8"
-).strip()
-
-
-def build_path_planner_system_prompt(
-    topology_file: str | Path,
-    prompt_dir: str | Path = DEFAULT_PROMPT_DIR,
-) -> str:
-    prompt_file = Path(prompt_dir) / "system_prompt.md"
-    if not prompt_file.is_file():
-        prompt_file = DEFAULT_PROMPT_FILE
-    return render_runtime_prompt(
-        prompt_file,
-        topology_file=Path(topology_file).resolve(),
-    )
-
-
-PATH_PLANNER_SYSTEM_PROMPT = build_path_planner_system_prompt(DEFAULT_TOPOLOGY_FILE)
 
 
 class PathPlannerAgent:
@@ -73,12 +37,14 @@ class PathPlannerAgent:
             raise RuntimeError("claude_agent_sdk is required for PathPlannerAgent")
         self.cwd = Path(cwd)
         self.topology_file = Path(topology_file).resolve()
+        prompt_file = self.cwd / "system_prompt.md"
+        if not prompt_file.is_file():
+            prompt_file = DEFAULT_PROMPT_FILE
         self.options = ClaudeAgentOptions(
             cwd=self.cwd,
-            system_prompt=build_path_planner_system_prompt(
-                self.topology_file,
-                self.cwd,
-            ),
+            system_prompt=prompt_file.read_text(encoding="utf-8")
+            .replace("{{topology_file}}", str(self.topology_file))
+            .strip(),
             model=DEFAULT_MODEL,
             max_turns=DEFAULT_MAX_TURNS,
             setting_sources=["project"],

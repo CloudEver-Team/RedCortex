@@ -3,16 +3,14 @@
 from __future__ import annotations
 
 import logging
-import os
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from dotenv import load_dotenv
-
-from src.agents.prompt_loader import render_runtime_prompt
-from src.core.project_paths import DEFAULT_RUNTIME_DIR, LEGACY_PROJECT_ROOT, PROJECT_ROOT
+from src.core.config import DEFAULT_MAX_TURNS, DEFAULT_MODEL
+from src.core.project_paths import DEFAULT_RUNTIME_DIR, PROJECT_ROOT
 from src.core.query_runner import log_agent_message
 from src.core.run_events import emit_workflow_progress
+from src.core.worker_runtime import EXPLORE_WORKERS
 
 try:
     from claude_agent_sdk import AssistantMessage, ClaudeAgentOptions, ResultMessage, query
@@ -22,46 +20,14 @@ except ImportError:  # pragma: no cover - optional runtime dependency
 
 logger = logging.getLogger(__name__)
 
-# 优先加载当前项目 .env，同时兼容旧仓库同级目录下的 .env，降低迁移成本。
-for env_file in (PROJECT_ROOT / ".env", LEGACY_PROJECT_ROOT / ".env"):
-    if env_file.exists():
-        load_dotenv(env_file)
-
-# 如果只配置了 DEEPSEEK_API_KEY，就自动补 Anthropic 兼容网关变量，减少部署侧重复配置。
-if os.getenv("DEEPSEEK_API_KEY"):
-    os.environ.setdefault("ANTHROPIC_BASE_URL", "https://api.deepseek.com/anthropic")
-    os.environ.setdefault("ANTHROPIC_AUTH_TOKEN", os.environ["DEEPSEEK_API_KEY"])
-    os.environ.setdefault("ANTHROPIC_MODEL", "deepseek-chat")
-
-DEFAULT_MODEL = os.getenv("ANTHROPIC_MODEL") or "deepseek-chat"
-DEFAULT_MAX_TURNS = 50
 DEFAULT_PROMPT_DIR = DEFAULT_RUNTIME_DIR / "claude_code_explore"
 DEFAULT_PROMPT_FILE = DEFAULT_PROMPT_DIR / "system_prompt.md"
 DEFAULT_TOPOLOGY_FILE = PROJECT_ROOT / "src" / "file" / "topology.md"
-
-# 信息收集主 agent 的系统提示词模板，topology_file 会在实例化时替换成当前任务真实路径。
-INFORMATION_GATHERING_MAIN_PROMPT_TEMPLATE = DEFAULT_PROMPT_FILE.read_text(
-    encoding="utf-8"
-).strip()
-
-
-def build_information_gathering_main_prompt(
-    topology_file: str | Path,
-    prompt_dir: str | Path = DEFAULT_PROMPT_DIR,
-) -> str:
-    """把 topology.md 绝对路径注入主 agent 系统提示词，避免模型读错任务目录。"""
-    prompt_file = Path(prompt_dir) / "system_prompt.md"
-    if not prompt_file.is_file():
-        prompt_file = DEFAULT_PROMPT_FILE
-    return render_runtime_prompt(
-        prompt_file,
-        topology_file=Path(topology_file).resolve(),
-    )
-
-
-INFORMATION_GATHERING_MAIN_PROMPT = build_information_gathering_main_prompt(
-    DEFAULT_TOPOLOGY_FILE
+EXPLORE_WORKER_AGENT_NAMES = "\n".join(
+    f"- {agent_name}: {worker_config['description']}"
+    for agent_name, worker_config in EXPLORE_WORKERS.items()
 )
+
 
 class ExplorerAgent:
     """信息收集主 agent：根据 topology 和 worker 历史结果决定“继续收集”还是“保存事实”。"""
@@ -78,12 +44,15 @@ class ExplorerAgent:
             raise RuntimeError("claude_agent_sdk is required for ExplorerAgent")
         self.cwd = Path(cwd)
         self.topology_file = Path(topology_file).resolve()
+        prompt_file = self.cwd / "system_prompt.md"
+        if not prompt_file.is_file():
+            prompt_file = DEFAULT_PROMPT_FILE
         self.options = ClaudeAgentOptions(
             cwd=self.cwd,
-            system_prompt=build_information_gathering_main_prompt(
-                self.topology_file,
-                self.cwd,
-            ),
+            system_prompt=prompt_file.read_text(encoding="utf-8")
+            .replace("{{topology_file}}", str(self.topology_file))
+            .replace("{{worker_agent_names}}", EXPLORE_WORKER_AGENT_NAMES)
+            .strip(),
             model=DEFAULT_MODEL,
             max_turns=DEFAULT_MAX_TURNS,
             setting_sources=["project"],
