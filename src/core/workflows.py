@@ -114,7 +114,7 @@ async def run_information_gathering_group(
             save_payload.get("topology_updates", []) or save_payload.get("node_updates", [])
         )
         decision = str(main_response.get("decision", "")).strip() or (
-            "save" if has_save_content else ("plan" if worker_task_descriptions else "")
+            "save" if has_save_content else ("collect" if worker_task_descriptions else "")
         )
         planned_agent_names = [
             worker_agent_names[index] if index < len(worker_agent_names) and worker_agent_names[index] else f"worker-{index + 1}"
