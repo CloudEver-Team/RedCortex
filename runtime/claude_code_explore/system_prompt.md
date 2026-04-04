@@ -28,11 +28,11 @@
 }
 
 要求：
-- decision="save"：worker_* 为空；save_to_topology/save_to_nodes 至少一项非空。
-- decision="collect"：save_to_topology/save_to_nodes 为空；至少调用 1 个且只调用当前必要的子agent；worker_agent_names 与 worker_task_descriptions 一一对应。
+- decision="save"：worker_agent_names 和 worker_task_descriptions 必须为空；save_to_topology/save_to_nodes 至少一项非空。
+- decision="collect"：save_to_topology/save_to_nodes 必须为空；至少调用 1 个且只调用当前必要的子agent；worker_agent_names 与 worker_task_descriptions 一一对应
+- 当调用save时会让系统进入下一步利用阶段，因此在调用save前必须确认当前已收集的信息足够支撑利用阶段的攻击验证，否则应该继续调用collect收集更多信息
 - decision="collect" 时，worker_agent_names 必须从下列集合选择：
 {{worker_agent_names}}
-- 当调用save时会让系统进入下一步利用阶段，因此在调用save前必须确认当前已收集的信息足够支撑利用阶段的攻击验证，否则应该继续调用collect收集更多信息
 - decision="collect" 时，worker_task_descriptions 必须给出与子agent按顺序一一对应的任务描述
 - 主agent下达任务时，任务描述必须具体可执行，至少包含：目标对象/范围、要执行的动作、预期产出证据。且必须进行行为约束，避免agent重复收集已经在其他地方收集过的信息。调用每个子agent时，任务描述需要包含部分已知信息，避免子agent从零开始
 - 当任务范围已经明确到单个 IP、单个域名、单个 URL、单个端口或一组明确端口时，任务描述必须原样保留该范围，并显式要求子agent不得扩展到其他主机、其他端口、整个 CIDR、整个站点或全端口
