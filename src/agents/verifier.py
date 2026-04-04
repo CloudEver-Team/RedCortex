@@ -9,7 +9,8 @@ from typing import Any, Dict, Optional
 
 from dotenv import load_dotenv
 
-from src.core.project_paths import LEGACY_PROJECT_ROOT, PROJECT_ROOT
+from src.agents.prompt_loader import render_runtime_prompt
+from src.core.project_paths import DEFAULT_RUNTIME_DIR, LEGACY_PROJECT_ROOT, PROJECT_ROOT
 from src.core.query_runner import log_agent_message
 
 try:
@@ -31,20 +32,32 @@ if os.getenv("DEEPSEEK_API_KEY"):
 
 DEFAULT_MODEL = os.getenv("ANTHROPIC_MODEL") or "deepseek-chat"
 DEFAULT_MAX_TURNS = 50
+DEFAULT_PROMPT_DIR = DEFAULT_RUNTIME_DIR / "claude_code_verify"
+DEFAULT_MAIN_PROMPT_FILE = DEFAULT_PROMPT_DIR / "main_system_prompt.md"
+DEFAULT_WORKER_PROMPT_FILE = DEFAULT_PROMPT_DIR / "worker_system_prompt.md"
 
-VERIFICATION_MAIN_PROMPT = """
-你是【验证主agent】。
-输入是单节点路径图、节点信息文件、精简上下文，以及历史验证反馈。
-你需要决定下一轮是否继续派发只读验证子任务，或者直接给出本轮结论。
-结论格式包括：是否完成本轮目标、关键发现、建议、以及下一步路由。
-只返回 JSON。
-""".strip()
+VERIFICATION_MAIN_PROMPT = DEFAULT_MAIN_PROMPT_FILE.read_text(encoding="utf-8").strip()
+VERIFICATION_WORKER_PROMPT = DEFAULT_WORKER_PROMPT_FILE.read_text(
+    encoding="utf-8"
+).strip()
 
-VERIFICATION_WORKER_PROMPT = """
-你是【验证子agent】。
-你的任务是基于给定描述执行授权的安全验证、配置核查、证据确认或风险复核，并返回结构化结果。
-不要执行破坏性动作，不要做未授权利用。
-""".strip()
+
+def build_verification_main_prompt(
+    prompt_dir: str | Path = DEFAULT_PROMPT_DIR,
+) -> str:
+    prompt_file = Path(prompt_dir) / "main_system_prompt.md"
+    if not prompt_file.is_file():
+        prompt_file = DEFAULT_MAIN_PROMPT_FILE
+    return render_runtime_prompt(prompt_file)
+
+
+def build_verification_worker_prompt(
+    prompt_dir: str | Path = DEFAULT_PROMPT_DIR,
+) -> str:
+    prompt_file = Path(prompt_dir) / "worker_system_prompt.md"
+    if not prompt_file.is_file():
+        prompt_file = DEFAULT_WORKER_PROMPT_FILE
+    return render_runtime_prompt(prompt_file)
 
 
 class VerifierAgent:
@@ -56,7 +69,7 @@ class VerifierAgent:
         self.cwd = Path(cwd)
         self.options = ClaudeAgentOptions(
             cwd=self.cwd,
-            system_prompt=VERIFICATION_MAIN_PROMPT,
+            system_prompt=build_verification_main_prompt(self.cwd),
             model=DEFAULT_MODEL,
             max_turns=DEFAULT_MAX_TURNS,
             tools=[],
@@ -101,7 +114,7 @@ class VerifierWorkerAgent:
             max_turns=DEFAULT_MAX_TURNS,
             permission_mode="bypassPermissions",
             setting_sources=["project", "local"],
-            system_prompt=VERIFICATION_WORKER_PROMPT,
+            system_prompt=build_verification_worker_prompt(self.cwd),
             tools={"type": "preset", "preset": "claude_code"},
             thinking={"type": "disabled"},
         )

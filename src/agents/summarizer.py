@@ -8,7 +8,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from src.core.project_paths import LEGACY_PROJECT_ROOT, PROJECT_ROOT
+from src.agents.prompt_loader import render_runtime_prompt
+from src.core.project_paths import DEFAULT_RUNTIME_DIR, LEGACY_PROJECT_ROOT, PROJECT_ROOT
 from src.core.query_runner import log_agent_message
 
 try:
@@ -30,48 +31,25 @@ if os.getenv("DEEPSEEK_API_KEY"):
 
 DEFAULT_MODEL = os.getenv("ANTHROPIC_MODEL") or "deepseek-chat"
 DEFAULT_MAX_TURNS = 50
+DEFAULT_PROMPT_DIR = DEFAULT_RUNTIME_DIR / "claude_code_summarize"
+DEFAULT_PROMPT_FILE = DEFAULT_PROMPT_DIR / "system_prompt.md"
 DEFAULT_TOPOLOGY_FILE = PROJECT_ROOT / "src" / "file" / "topology.md"
 
-SUMMARIZER_SYSTEM_PROMPT_TEMPLATE = """
-你是【上下文精简agent】。
-拓扑主文件路径：{topology_file}
-
-你的任务：
-- 读取当前 topology.md。
-- 如需节点细节，只能从 topology.md 中提取节点文件路径后再读取对应节点文件。
-- 如果 topology.md 里的节点文件路径是相对路径，必须按 topology.md 所在目录解析成真实文件路径。
-- 精简 topology.md 和对应节点文件。
-- 只保留以下信息：
-  - 已验证事实
-  - 对后续 agent 继续推进有价值的信息
-  - 能避免后续重复犯错的失败结论、限制条件、无效路径
-- 删除重复内容、空话、低价值过程描述、已经失效或未验证的猜测。
-- 不要臆造新事实；只允许压缩、重写、保留现有已验证信息。
-
-数据约束：
-- topology.md 是全局事实主文件。
-- 节点文件路径必须来自 topology.md，禁止臆造。
-- 如果节点文件路径是相对路径，以 topology.md 所在目录为基准解析。
-
-最后只返回 JSON，格式如下：
-{
-  "topology_content": "精简后的 topology.md",
-  "node_contents": [
-    {"node_id": "target-01", "content": "精简后的节点文件内容"}
-  ]
-}
-
-要求：
-- `topology_content` 必须是完整可直接覆盖写回的 Markdown。
-- `node_contents` 中的每个 `content` 也必须是完整可直接覆盖写回的 Markdown。
-- 只精简 topology.md 中明确引用到的节点文件。
-	""".strip()
+SUMMARIZER_SYSTEM_PROMPT_TEMPLATE = DEFAULT_PROMPT_FILE.read_text(
+    encoding="utf-8"
+).strip()
 
 
-def build_summarizer_system_prompt(topology_file: str | Path) -> str:
-    return SUMMARIZER_SYSTEM_PROMPT_TEMPLATE.replace(
-        "{topology_file}",
-        str(Path(topology_file).resolve()),
+def build_summarizer_system_prompt(
+    topology_file: str | Path,
+    prompt_dir: str | Path = DEFAULT_PROMPT_DIR,
+) -> str:
+    prompt_file = Path(prompt_dir) / "system_prompt.md"
+    if not prompt_file.is_file():
+        prompt_file = DEFAULT_PROMPT_FILE
+    return render_runtime_prompt(
+        prompt_file,
+        topology_file=Path(topology_file).resolve(),
     )
 
 
@@ -96,7 +74,10 @@ class SummarizerAgent:
             max_turns=DEFAULT_MAX_TURNS,
             permission_mode="bypassPermissions",
             setting_sources=["project"],
-            system_prompt=build_summarizer_system_prompt(self.topology_file),
+            system_prompt=build_summarizer_system_prompt(
+                self.topology_file,
+                self.cwd,
+            ),
             tools={"type": "preset", "preset": "claude_code"},
             thinking={"type": "disabled"},
         )
