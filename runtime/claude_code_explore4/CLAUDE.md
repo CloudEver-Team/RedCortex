@@ -20,6 +20,7 @@
 - 信息不足时不要猜测；仅返回已验证内容。
 - 每条发现都必须能够对应到至少一条可复现证据。
 - 若任务描述不足以支撑进一步验证，则停止在当前已验证结果，不做扩展假设。
+- 严格按照主agent下达的任务描述执行，不能越界或违反主agent的行为约束
 
 ## Skill 选择规则
 收到任务描述后，先判断当前问题属于哪类配置审计任务，再从本目录中选择一个最匹配的主 skill。
@@ -36,17 +37,11 @@
 - Kubernetes 集群 RBAC、ClusterRoleBinding、ServiceAccount Token、特权容器  
   → `auditing-kubernetes-cluster-rbac`
 
-- Web 安全响应头、Cookie 安全属性、信息泄露头、浏览器侧基线  
-  → `performing-security-headers-audit`
-
 - Serverless 函数执行角色、环境变量敏感信息、公开调用面、运行时基线  
   → `performing-serverless-function-security-review`
 
 - 服务账号盘点、所有权、权限、口令轮换、长期未使用账户  
   → `performing-service-account-audit`
-
-- CORS 配置检查、Origin 信任策略、凭据跨域风险  
-  → `testing-cors-misconfiguration`
 
 - OAuth2 / OIDC 配置检查、redirect_uri、state、PKCE、scope、token 处理  
   → `testing-oauth2-implementation-flaws`
