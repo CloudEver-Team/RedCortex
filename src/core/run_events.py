@@ -9,6 +9,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict
 
+from src.core.worker_runtime import EXPLOIT_WORKERS, EXPLORE_WORKERS
+
 # ContextVar 用来把“当前协程属于哪个 run/第几轮”挂到异步上下文里，
 # 这样日志函数和事件函数不需要层层传 run_id 参数。
 CURRENT_RUN_ID: ContextVar[str] = ContextVar("CURRENT_RUN_ID", default="")
@@ -25,18 +27,10 @@ RUN_STATE_FILE_NAME = "run_state.json"
 
 WORKFLOW_AGENT_NAMES = [
     "information-gathering-main",
-    "IG-01-asset-recon-discovery",
-    "IG-02-important-field-extraction",
-    "IG-03-log-forensics-hunting",
-    "IG-04-config-baseline-audit",
-    "IG-05-threat-modeling-intel",
+    *EXPLORE_WORKERS.keys(),
     "path-planner",
     "exploitation-main",
-    "EX-01-web-api-exploitation",
-    "EX-02-authz-session-bypass",
-    "EX-03-cloud-container-exploitation",
-    "EX-04-ad-lateral-privesc",
-    "EX-05-redteam-initialaccess-c2",
+    *EXPLOIT_WORKERS.keys(),
     "context-summarizer",
 ]
 

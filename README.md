@@ -15,13 +15,15 @@
 
 ## Docker 容器启动
 
-下面是带参数注释的容器启动示例。容器环境变量统一放到项目根目录 `.env`，并通过 `--env-file` 注入；`.env.example` 是模板，真实 Key 不要提交到 Git。
+下面是带参数注释的容器启动示例。出于安全考虑，`ANTHROPIC_AUTH_TOKEN` 不要把真实 Key 直接写进 README 或提交到 Git，运行前替换成你自己的临时密钥。
 
 ```bash
 docker run -d \
   -v /root/LLK/docker_tencent/tecent_penetration_simple:/opt/tecent_penetration \
   -v /root/LLK/docker_tencent/workspace:/home/ubuntu/Workspace \
-  --env-file /root/LLK/docker_tencent/tecent_penetration_simple/.env \
+  -e ANTHROPIC_BASE_URL="https://api.deepseek.com/anthropic" \
+  -e ANTHROPIC_AUTH_TOKEN="sk-你的DeepSeek_API_KEY" \
+  -e ANTHROPIC_MODEL="deepseek-chat" \
   -e CLAUDE_CONFIG_DIR="/home/ubuntu/Workspace/.claude-runtime" \
   -e NO_CODESERVER="true" \
   -p 5901:5901 \
@@ -33,7 +35,9 @@ docker run -d \
 - `-d`：后台启动容器。
 - `-v /root/LLK/docker_tencent/tecent_penetration_simple:/opt/tecent_penetration`：把宿主机项目目录挂载到容器内 `/opt/tecent_penetration`，容器内改代码会直接落到宿主机该目录。
 - `-v /root/LLK/docker_tencent/workspace:/home/ubuntu/Workspace`：把宿主机 workspace 挂载到容器内 Ubuntu 用户工作目录，用于保存 MCP 执行产物和 Claude 运行时状态。
-- `--env-file /root/LLK/docker_tencent/tecent_penetration_simple/.env`：统一加载项目路径、模型网关和 `AGENT_MAX_TURNS` 配置。
+- `-e ANTHROPIC_BASE_URL="https://api.deepseek.com/anthropic"`：指定 DeepSeek 的 Anthropic 兼容接口地址。
+- `-e ANTHROPIC_AUTH_TOKEN="sk-你的DeepSeek_API_KEY"`：指定 Anthropic 兼容接口鉴权 Token。
+- `-e ANTHROPIC_MODEL="deepseek-chat"`：指定工作流调用的模型名称。
 - `-e CLAUDE_CONFIG_DIR="/home/ubuntu/Workspace/.claude-runtime"`：指定容器内 Claude 运行时配置目录。
 - `-e NO_CODESERVER="true"`：关闭 code-server，只保留容器内其他服务。
 - `-p 5901:5901`：映射 VNC 端口。
@@ -43,6 +47,7 @@ docker run -d \
 
 ```bash
 sudo chmod -R 777 /opt/tecent_penetration
+sudo chmod -R 777 /home/ubuntu/Workspace
 ```
 
 ## 目录结构

@@ -15,7 +15,6 @@ from src.agents.path_planner import PathPlannerAgent
 from src.agents.summarizer import SummarizerAgent
 from src.core.project_paths import (
     DEFAULT_RUNTIME_DIR,
-    DEFAULT_TASK_DATA_ROOT,
     PROJECT_ROOT,
 )
 from src.core.run_events import emit_workflow_progress
@@ -32,7 +31,6 @@ from src.core.workflows import (
 )
 
 logger = logging.getLogger(__name__)
-DEFAULT_PROJECT_ROOT = PROJECT_ROOT
 
 
 class SystemOrchestrator:
@@ -44,11 +42,10 @@ class SystemOrchestrator:
         runtime_dir: str | Path = DEFAULT_RUNTIME_DIR,
     ) -> None:
         """初始化本轮工作目录、runtime 沙箱目录，以及各阶段主/子 agent 实例。"""
-        self.project_root = DEFAULT_PROJECT_ROOT
+        self.project_root = PROJECT_ROOT
         self.input_dir = Path(input_dir or (self.project_root / "src" / "file")).resolve()
         # topology.md 是主事实文件；每个节点明细都放在 input_dir 下的 {node_id}.md。
         self.topology_file = (self.input_dir / "topology.md").resolve()
-        self.data_dir = DEFAULT_TASK_DATA_ROOT.resolve().parent
         self.runtime_dir = Path(runtime_dir).resolve()
         if (
             self.runtime_dir != DEFAULT_RUNTIME_DIR.resolve()
@@ -61,7 +58,6 @@ class SystemOrchestrator:
         self.path_plan_runtime_dir = self.runtime_dir / "claude_code_path_plan"
         self.exploit_runtime_dir = self.runtime_dir / "claude_code_exploit"
         self.summarize_runtime_dir = self.runtime_dir / "claude_code_summarize"
-        self.verify_runtime_dir = self.runtime_dir / "claude_code_verify"
         self.explore_worker_runtime_dirs = {
             agent_name: self.runtime_dir / worker_config["runtime_subdir"]
             for agent_name, worker_config in EXPLORE_WORKERS.items()
@@ -78,7 +74,6 @@ class SystemOrchestrator:
             self.path_plan_runtime_dir,
             self.exploit_runtime_dir,
             self.summarize_runtime_dir,
-            self.verify_runtime_dir,
             *self.explore_worker_runtime_dirs.values(),
             *self.exploit_worker_runtime_dirs.values(),
         ):

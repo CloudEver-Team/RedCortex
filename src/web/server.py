@@ -207,7 +207,7 @@ async def create_task(payload: dict) -> JSONResponse:
         # target 只允许 IP 或 IP:Port，不允许误传本地文件路径。
         raise HTTPException(status_code=400, detail="不支持目标文件路径，请直接传 IP 或 IP:Port")
 
-    task_name = str(payload.get("task_name") or payload.get("name") or target).strip()
+    task_name = str(payload.get("task_name") or target).strip()
     run_id = f"task-{datetime.now().strftime('%Y%m%d-%H%M%S')}-{uuid4().hex[:8]}"
     run_workspace_dir = TASK_DATA_ROOT / run_id
     # files/ 是 topology.md 和 node_id.md 的主数据目录；runtime/ 是该任务独立 Claude 沙箱目录。
@@ -330,12 +330,6 @@ async def create_task(payload: dict) -> JSONResponse:
     return JSONResponse({"task_id": run_id, "run_id": run_id, "task": get_task(run_id)})
 
 
-@app.post("/api/runs")
-async def create_run(payload: dict) -> JSONResponse:
-    """兼容旧前端接口名，直接复用 /api/tasks 的创建逻辑。"""
-    return await create_task(payload)
-
-
 @app.get("/api/tasks")
 async def get_tasks() -> JSONResponse:
     """返回任务列表；返回前先把内存态同步到 task_index.json，保证状态尽量最新。"""
@@ -396,36 +390,30 @@ async def remove_task(task_id: str) -> JSONResponse:
     return JSONResponse({"task_id": task_id, "deleted": True})
 
 
-@app.get("/api/runs/{run_id}/snapshot")
-async def get_run_snapshot(run_id: str) -> JSONResponse:
-    """返回 run 首屏快照：节点状态、历史输出、文件列表、最终结果、last_event_id。"""
-    _ensure_task_state(run_id)
-    return JSONResponse(snapshot_run(run_id))
-
-
 @app.get("/api/tasks/{task_id}/snapshot")
 async def get_task_snapshot(task_id: str) -> JSONResponse:
-    """任务维度 snapshot 接口别名。"""
-    return await get_run_snapshot(task_id)
+    """返回任务首屏快照：节点状态、历史输出、文件列表、最终结果、last_event_id。"""
+    _ensure_task_state(task_id)
+    return JSONResponse(snapshot_run(task_id))
 
 
-@app.get("/api/runs/{run_id}/events")
-async def stream_run_events(
-    run_id: str,
+@app.get("/api/tasks/{task_id}/events")
+async def stream_task_events(
+    task_id: str,
     after_event_id: int = Query(0, ge=0),
 ) -> StreamingResponse:
     """SSE 增量事件流：先补发 after_event_id 之后的历史事件，再持续推送新事件直到任务终态。"""
-    _ensure_task_state(run_id)
+    _ensure_task_state(task_id)
 
     queue: asyncio.Queue = asyncio.Queue()
     # 每个 SSE 连接对应一个 asyncio.Queue，emit_* 时会把新事件 fan-out 到所有订阅队列。
-    RUN_SUBSCRIBERS.setdefault(run_id, []).append(queue)
+    RUN_SUBSCRIBERS.setdefault(task_id, []).append(queue)
 
     async def event_stream():
         """SSE 生成器：负责历史事件补发、新事件阻塞等待、终态事件后自动退出。"""
         seen_event_ids = set()
         try:
-            for event in RUN_EVENTS.get(run_id, []):
+            for event in RUN_EVENTS.get(task_id, []):
                 event_id = int(event.get("event_id") or 0)
                 if event_id <= after_event_id:
                     continue
@@ -433,7 +421,7 @@ async def stream_run_events(
                 seen_event_ids.add(event_id)
                 yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
 
-            if not RUN_RESULTS.get(run_id, {}).get("running", False):
+            if not RUN_RESULTS.get(task_id, {}).get("running", False):
                 # 历史任务已结束时，补完快照之后直接关闭 SSE 连接。
                 return
 
@@ -452,19 +440,10 @@ async def stream_run_events(
                     return
         finally:
             # 客户端主动断开或生成器退出时，清理订阅队列引用，避免 RUN_SUBSCRIBERS 泄漏。
-            if queue in RUN_SUBSCRIBERS.get(run_id, []):
-                RUN_SUBSCRIBERS[run_id].remove(queue)
+            if queue in RUN_SUBSCRIBERS.get(task_id, []):
+                RUN_SUBSCRIBERS[task_id].remove(queue)
 
     return StreamingResponse(event_stream(), media_type="text/event-stream")
-
-
-@app.get("/api/tasks/{task_id}/events")
-async def stream_task_events(
-    task_id: str,
-    after_event_id: int = Query(0, ge=0),
-) -> StreamingResponse:
-    """任务维度 SSE 接口别名，便于新旧前端共用同一套后端事件逻辑。"""
-    return await stream_run_events(task_id, after_event_id=after_event_id)
 
 
 @app.get("/api/files")

@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import logging
+import traceback
 from pathlib import Path
 from typing import Any, Dict, Optional
 
 from src.core.config import DEFAULT_MAX_TURNS, DEFAULT_MODEL
 from src.core.project_paths import DEFAULT_RUNTIME_DIR, PROJECT_ROOT
 from src.core.query_runner import log_agent_message
-from src.core.run_events import emit_workflow_progress
+from src.core.run_events import emit_agent_output, emit_workflow_progress
 from src.core.worker_runtime import EXPLORE_WORKERS
 
 try:
@@ -20,8 +21,7 @@ except ImportError:  # pragma: no cover - optional runtime dependency
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_PROMPT_DIR = DEFAULT_RUNTIME_DIR / "claude_code_explore"
-DEFAULT_PROMPT_FILE = DEFAULT_PROMPT_DIR / "system_prompt.md"
+DEFAULT_PROMPT_FILE = DEFAULT_RUNTIME_DIR / "claude_code_explore" / "system_prompt.md"
 DEFAULT_TOPOLOGY_FILE = PROJECT_ROOT / "src" / "file" / "topology.md"
 EXPLORE_WORKER_AGENT_NAMES = "\n".join(
     f"- {agent_name}: {worker_config['description']}"
@@ -78,10 +78,15 @@ class ExplorerAgent:
                     # ResultMessage 表示本次 query 流结束，后续不再继续读取。
                     break
         except Exception:
+            emit_agent_output(self.agent_name, traceback.format_exc().rstrip())
             logger.exception("Agent %s failed while processing prompt", self.agent_name)
             raise
 
         if not response_text.strip():
+            emit_agent_output(
+                self.agent_name,
+                f"RuntimeError: Agent {self.agent_name} returned no assistant text",
+            )
             raise RuntimeError(f"Agent {self.agent_name} returned no assistant text")
 
         return response_text
@@ -152,6 +157,7 @@ class ExplorerWorkerAgent:
                 elif isinstance(message, ResultMessage):
                     break
         except Exception:
+            emit_agent_output(agent_name, traceback.format_exc().rstrip())
             emit_workflow_progress("node_completed", agent_name=agent_name, data={"status": "error"})
             logger.exception(
                 "Agent %s failed while processing named task for %s",
@@ -161,6 +167,10 @@ class ExplorerWorkerAgent:
             raise
 
         if not response_text.strip():
+            emit_agent_output(
+                agent_name,
+                f"RuntimeError: Agent {self.agent_name} returned no assistant text for {agent_name}",
+            )
             emit_workflow_progress("node_completed", agent_name=agent_name, data={"status": "error"})
             raise RuntimeError(
                 f"Agent {self.agent_name} returned no assistant text for {agent_name}"

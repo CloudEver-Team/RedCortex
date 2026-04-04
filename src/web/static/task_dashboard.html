@@ -572,7 +572,7 @@
     const graphNodes = [
       ["information-gathering-main", "信息收集主agent", 40, 280],
       ["IG-01-asset-recon-discovery", "IG-01 资产发现", 340, 40],
-      ["IG-02-important-field-extraction", "IG-02 重要字段提取", 340, 160],
+      ["IG-02-traffic-protocol-analysis", "IG-02 流量协议分析", 340, 160],
       ["IG-03-log-forensics-hunting", "IG-03 日志取证", 340, 280],
       ["IG-04-config-baseline-audit", "IG-04 配置基线", 340, 400],
       ["IG-05-threat-modeling-intel", "IG-05 威胁情报", 340, 520],
@@ -588,12 +588,12 @@
 
     const graphEdges = [
       ["information-gathering-main", "IG-01-asset-recon-discovery"],
-      ["information-gathering-main", "IG-02-important-field-extraction"],
+      ["information-gathering-main", "IG-02-traffic-protocol-analysis"],
       ["information-gathering-main", "IG-03-log-forensics-hunting"],
       ["information-gathering-main", "IG-04-config-baseline-audit"],
       ["information-gathering-main", "IG-05-threat-modeling-intel"],
       ["IG-01-asset-recon-discovery", "path-planner"],
-      ["IG-02-important-field-extraction", "path-planner"],
+      ["IG-02-traffic-protocol-analysis", "path-planner"],
       ["IG-03-log-forensics-hunting", "path-planner"],
       ["IG-04-config-baseline-audit", "path-planner"],
       ["IG-05-threat-modeling-intel", "path-planner"],
