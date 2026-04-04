@@ -51,7 +51,7 @@ class SummarizerAgent:
             .replace("{{topology_file}}", str(self.topology_file))
             .strip(),
             tools={"type": "preset", "preset": "claude_code"},
-            thinking={"type": "disabled"},
+           # thinking={"type": "disabled"},
         )
 
     async def run(self, prompt: str) -> str:

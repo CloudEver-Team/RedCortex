@@ -49,7 +49,7 @@ class PathPlannerAgent:
             model=DEFAULT_MODEL,
             max_turns=DEFAULT_MAX_TURNS,
             setting_sources=["project"],
-            thinking={"type": "disabled"},
+            #thinking={"type": "disabled"},
         )
 
     async def run(self, prompt: str) -> str:

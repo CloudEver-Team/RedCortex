@@ -309,7 +309,7 @@
 
     .content-grid {
       display: grid;
-      grid-template-columns: minmax(620px, 1.7fr) minmax(420px, 1fr);
+      grid-template-rows: 360px minmax(0, 1fr);
       gap: 14px;
       min-height: 0;
     }
@@ -321,8 +321,28 @@
 
     .detail-panel {
       display: grid;
-      grid-template-rows: auto minmax(0, 1.4fr) minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      gap: 14px;
       min-height: 0;
+      background: transparent;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      backdrop-filter: none;
+      overflow: visible;
+    }
+
+    .agent-output-panel,
+    .file-viewer-panel {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      min-height: 0;
+      background: rgba(255, 253, 248, 0.88);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+      overflow: hidden;
     }
 
     .agent-log-list,
@@ -546,7 +566,7 @@
       }
 
       .content-grid {
-        grid-template-columns: 1fr;
+        grid-template-rows: 520px auto;
       }
 
       .graph-panel {
@@ -554,6 +574,7 @@
       }
 
       .detail-panel {
+        grid-template-columns: 1fr;
         min-height: 780px;
       }
     }
@@ -1236,79 +1257,87 @@
             "aside",
             { className: "detail-panel" },
             h(
-              "div",
-              { className: "panel-head" },
-              h("h2", null, selectedAgentName),
-              h("p", null, `当前节点输出 ${selectedLogs.length} 条`),
-            ),
-            h(
-              "div",
-              { className: "agent-log-list" },
-              selectedLogs.length
-                ? selectedLogs.map((item, index) =>
-                    h(
-                      "details",
-                      { className: "agent-log-card", key: `${item.timestamp}-${index}` },
-                      h(
-                        "summary",
-                        { className: "agent-log-summary" },
-                        h(
-                          "div",
-                          { className: "log-meta-row" },
-                          h("span", null, `round ${item.round_index}`),
-                          h("span", null, item.timestamp),
-                        ),
-                        h(
-                          "div",
-                          { className: "log-simple-row" },
-                          h("div", { className: "log-simple-text" }, buildLogSummary(item.message)),
-                          h("span", { className: "log-mode-pill" }, "简易版 / 点开原始版"),
-                        ),
-                      ),
-                      h(
-                        "div",
-                        { className: "log-raw-wrap" },
-                        h("div", { className: "log-raw-label" }, "原始版"),
-                        h("pre", null, item.message),
-                      ),
-                    ),
-                  )
-                : h("p", { className: "empty-detail" }, "这个 agent 暂时还没有输出。"),
-            ),
-            h(
-              "div",
-              { className: "file-section" },
+              "section",
+              { className: "agent-output-panel" },
               h(
                 "div",
-                { className: "panel-head", style: { padding: "0 0 12px", borderBottom: "none" } },
+                { className: "panel-head" },
+                h("h2", null, selectedAgentName),
+                h("p", null, `当前节点输出 ${selectedLogs.length} 条`),
+              ),
+              h(
+                "div",
+                { className: "agent-log-list" },
+                selectedLogs.length
+                  ? selectedLogs.map((item, index) =>
+                      h(
+                        "details",
+                        { className: "agent-log-card", key: `${item.timestamp}-${index}` },
+                        h(
+                          "summary",
+                          { className: "agent-log-summary" },
+                          h(
+                            "div",
+                            { className: "log-meta-row" },
+                            h("span", null, `round ${item.round_index}`),
+                            h("span", null, item.timestamp),
+                          ),
+                          h(
+                            "div",
+                            { className: "log-simple-row" },
+                            h("div", { className: "log-simple-text" }, buildLogSummary(item.message)),
+                            h("span", { className: "log-mode-pill" }, "简易版 / 点开原始版"),
+                          ),
+                        ),
+                        h(
+                          "div",
+                          { className: "log-raw-wrap" },
+                          h("div", { className: "log-raw-label" }, "原始版"),
+                          h("pre", null, item.message),
+                        ),
+                      ),
+                    )
+                  : h("p", { className: "empty-detail" }, "这个 agent 暂时还没有输出。"),
+              ),
+            ),
+            h(
+              "section",
+              { className: "file-viewer-panel" },
+              h(
+                "div",
+                { className: "panel-head" },
                 h("h2", null, "拓扑/节点文件"),
                 h("p", null, "点击文件查看当前内容"),
               ),
               h(
                 "div",
-                { className: "file-layout" },
+                { className: "file-section" },
                 h(
                   "div",
-                  { className: "file-list" },
-                  files.length
-                    ? files.map((file) =>
-                        h(
-                          "button",
-                          {
-                            key: file.file_path,
-                            type: "button",
-                            className: `file-item ${selectedFilePath === file.file_path ? "is-active" : ""}`,
-                            onClick: () => openFile(file.file_path).catch((error) => alert(error.message || String(error))),
-                          },
-                          `${file.file_kind || "file"}\n${file.file_path}`,
-                        ),
-                      )
-                    : h("p", { className: "empty-detail" }, "暂无文件更新"),
-                ),
-                h(
-                  "div",
-                  { className: "file-content" },
-                  h("pre", null, selectedFileContent || "未选择文件"),
+                  { className: "file-layout" },
+                  h(
+                    "div",
+                    { className: "file-list" },
+                    files.length
+                      ? files.map((file) =>
+                          h(
+                            "button",
+                            {
+                              key: file.file_path,
+                              type: "button",
+                              className: `file-item ${selectedFilePath === file.file_path ? "is-active" : ""}`,
+                              onClick: () => openFile(file.file_path).catch((error) => alert(error.message || String(error))),
+                            },
+                            `${file.file_kind || "file"}\n${file.file_path}`,
+                          ),
+                        )
+                      : h("p", { className: "empty-detail" }, "暂无文件更新"),
+                  ),
+                  h(
+                    "div",
+                    { className: "file-content" },
+                    h("pre", null, selectedFileContent || "未选择文件"),
+                  ),
                 ),
               ),
             ),
