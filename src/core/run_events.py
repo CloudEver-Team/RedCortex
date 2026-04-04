@@ -1,4 +1,4 @@
-"""Global workflow event state for the web UI."""
+"""运行态事件中心：按 run_id 维护前端看板需要的状态、日志、文件列表和持久化快照。"""
 
 from __future__ import annotations
 
@@ -9,9 +9,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict
 
+# ContextVar 用来把“当前协程属于哪个 run/第几轮”挂到异步上下文里，
+# 这样日志函数和事件函数不需要层层传 run_id 参数。
 CURRENT_RUN_ID: ContextVar[str] = ContextVar("CURRENT_RUN_ID", default="")
 CURRENT_ROUND_INDEX: ContextVar[int] = ContextVar("CURRENT_ROUND_INDEX", default=0)
 
+# 下列全局 dict 都按 run_id 分桶保存运行态，Web API/SSE 直接从这些结构读快照和增量事件。
 RUN_EVENTS: Dict[str, list[Dict[str, Any]]] = {}
 RUN_AGENT_OUTPUTS: Dict[str, Dict[str, list[Dict[str, Any]]]] = {}
 RUN_AGENT_STATUS: Dict[str, Dict[str, str]] = {}
@@ -39,6 +42,7 @@ WORKFLOW_AGENT_NAMES = [
 
 
 def init_run_state(run_id: str) -> None:
+    """初始化一个新 run 的内存状态，并立即尝试落第一版 run_state.json。"""
     RUN_EVENTS[run_id] = []
     RUN_AGENT_OUTPUTS[run_id] = {agent_name: [] for agent_name in WORKFLOW_AGENT_NAMES}
     RUN_AGENT_STATUS[run_id] = {agent_name: "idle" for agent_name in WORKFLOW_AGENT_NAMES}
@@ -55,6 +59,7 @@ def init_run_state(run_id: str) -> None:
 
 
 def set_run_context(run_id: str, round_index: int) -> None:
+    """把当前协程绑定到指定 run/轮次，后续 emit_* 和日志写入会自动归属到该 run。"""
     CURRENT_RUN_ID.set(run_id)
     CURRENT_ROUND_INDEX.set(round_index)
     if run_id:
@@ -64,10 +69,13 @@ def set_run_context(run_id: str, round_index: int) -> None:
 
 
 def emit_workflow_progress(event_name: str, agent_name: str = "", data: Dict[str, Any] | None = None) -> None:
+    """记录一个工作流进度事件，并同步更新节点状态、文件列表、SSE 队列和磁盘快照。"""
     run_id = CURRENT_RUN_ID.get()
     if not run_id:
+        # CLI 模式没有绑定 run_id 时直接跳过 UI 事件链路，不影响主流程执行。
         return
 
+    # event_id 使用 run 内单调递增序号，前端可据此做 after_event_id 增量订阅和去重。
     event = {
         "event_id": len(RUN_EVENTS.get(run_id, [])) + 1,
         "run_id": run_id,
@@ -83,14 +91,17 @@ def emit_workflow_progress(event_name: str, agent_name: str = "", data: Dict[str
     RUN_EVENTS.setdefault(run_id, []).append(event)
 
     if event_name == "node_started" and agent_name:
+        # 节点开始执行后，把 ReactFlow 对应节点置为 running。
         RUN_AGENT_STATUS.setdefault(run_id, {})[agent_name] = "running"
     elif event_name == "node_completed" and agent_name:
+        # 节点完成后写 done/error，前端据此切换节点颜色。
         RUN_AGENT_STATUS.setdefault(run_id, {})[agent_name] = (data or {}).get("status", "done")
     elif event_name == "file_updated" and data:
         file_path = str(data.get("file_path", "")).strip()
         file_kind = str(data.get("file_kind", "")).strip()
         if file_path:
             file_items = RUN_FILES.setdefault(run_id, [])
+            # 同一路径只保留最新一条记录，避免文件列表随着多轮更新无限重复增长。
             file_items[:] = [
                 item for item in file_items if item.get("file_path") != file_path
             ]
@@ -99,6 +110,7 @@ def emit_workflow_progress(event_name: str, agent_name: str = "", data: Dict[str
         node_file_path = str(data.get("node_file_path", "")).strip()
         if node_file_path:
             file_items = RUN_FILES.setdefault(run_id, [])
+            # 新建节点文件也立刻塞进文件列表，前端无需等下一次 file_updated 才能点开。
             file_items[:] = [
                 item for item in file_items if item.get("file_path") != node_file_path
             ]
@@ -106,14 +118,17 @@ def emit_workflow_progress(event_name: str, agent_name: str = "", data: Dict[str
 
     for queue in list(RUN_SUBSCRIBERS.get(run_id, [])):
         try:
+            # 对每个 SSE 订阅者做非阻塞推送，避免某个慢客户端拖住后台工作流。
             queue.put_nowait(event)
         except Exception:
+            # 队列写失败通常意味着连接已断开，顺手清理无效订阅者。
             RUN_SUBSCRIBERS[run_id].remove(queue)
 
     persist_run_state(run_id)
 
 
 def emit_agent_output(agent_name: str, message: str) -> None:
+    """记录一条 agent 原始输出日志事件，并推送给前端右侧日志面板。"""
     run_id = CURRENT_RUN_ID.get()
     if not run_id:
         return
@@ -129,6 +144,7 @@ def emit_agent_output(agent_name: str, message: str) -> None:
     }
 
     RUN_EVENTS.setdefault(run_id, []).append(event)
+    # agent_outputs 是按 agent_name 分桶的历史日志，前端切换节点时直接取当前桶。
     RUN_AGENT_OUTPUTS.setdefault(run_id, {}).setdefault(agent_name, []).append(
         {
             "round_index": event["round_index"],
@@ -147,6 +163,7 @@ def emit_agent_output(agent_name: str, message: str) -> None:
 
 
 def snapshot_run(run_id: str) -> Dict[str, Any]:
+    """返回前端首屏需要的全量快照；后续再由 SSE 基于 last_event_id 接增量事件。"""
     return {
         "run_id": run_id,
         "last_event_id": len(RUN_EVENTS.get(run_id, [])),
@@ -158,8 +175,10 @@ def snapshot_run(run_id: str) -> Dict[str, Any]:
 
 
 def persist_run_state(run_id: str) -> None:
+    """把当前 run 的内存态写到 workspace_dir/run_state.json，支持服务重启后恢复。"""
     workspace_dir = str(RUN_RESULTS.get(run_id, {}).get("workspace_dir", "")).strip()
     if not workspace_dir:
+        # 刚 init_run_state() 时 workspace_dir 可能还没写入，直接跳过这次落盘即可。
         return
 
     state_path = Path(workspace_dir) / RUN_STATE_FILE_NAME
@@ -178,9 +197,11 @@ def persist_run_state(run_id: str) -> None:
 
 
 def restore_run_state(run_id: str, workspace_dir: str | Path) -> None:
+    """从历史 run_state.json 恢复内存态；快照缺失/损坏时退化成一个已停止的空 run。"""
     workspace_dir = Path(workspace_dir).resolve()
     state_path = workspace_dir / RUN_STATE_FILE_NAME
     if not state_path.exists():
+        # 没有快照文件时创建一份空状态，保证 API 仍能返回结构化数据而不是 500。
         init_run_state(run_id)
         RUN_RESULTS[run_id]["workspace_dir"] = str(workspace_dir)
         RUN_RESULTS[run_id]["running"] = False
@@ -190,8 +211,10 @@ def restore_run_state(run_id: str, workspace_dir: str | Path) -> None:
     try:
         payload = json.loads(state_path.read_text(encoding="utf-8"))
     except json.JSONDecodeError:
+        # 损坏快照不让服务直接崩，后面所有字段都会继续做类型兜底。
         payload = {}
 
+    # 对每个字段都做类型校验，防止异常 JSON 结构污染全局内存态。
     RUN_EVENTS[run_id] = payload.get("events", []) if isinstance(payload.get("events"), list) else []
     RUN_AGENT_OUTPUTS[run_id] = (
         payload.get("agent_outputs", {})
@@ -209,6 +232,7 @@ def restore_run_state(run_id: str, workspace_dir: str | Path) -> None:
         else []
     )
     result = payload.get("result", {}) if isinstance(payload.get("result"), dict) else {}
+    # 服务重启后历史任务一律视为非 running，避免 UI 误以为后台协程还活着。
     result["running"] = False
     RUN_RESULTS[run_id] = {
         "run_id": run_id,

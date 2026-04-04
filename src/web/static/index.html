@@ -6,6 +6,7 @@
   <title>多智能体渗透工作流</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reactflow@11.11.4/dist/style.css" />
   <style>
+    /* 全局主题变量：集中维护面板色、节点状态色、连线色和阴影风格。 */
     :root {
       --bg: #f3f0e8;
       --panel: #fffdf8;
@@ -21,6 +22,7 @@
       --shadow: 0 22px 40px rgba(19, 35, 31, 0.14);
     }
 
+    /* 重置盒模型，并让 React 根节点铺满整个视口。 */
     * {
       box-sizing: border-box;
     }
@@ -33,6 +35,7 @@
       height: 100%;
     }
 
+    /* 背景用多层渐变，前景面板使用半透明卡片营造仪表盘感。 */
     body {
       color: var(--ink);
       font-family: "Trebuchet MS", "Avenir Next", sans-serif;
@@ -342,11 +345,13 @@
 <body>
   <div id="root"></div>
   <script type="module">
+    // 直接通过 CDN ESM 引入 React/ReactFlow，所以这个页面不需要单独的前端构建步骤。
     import React, { useEffect, useMemo, useRef, useState } from "https://esm.sh/react@18.3.1";
     import { createRoot } from "https://esm.sh/react-dom@18.3.1/client";
     import ReactFlow, { Background, Controls, Handle, Position } from "https://esm.sh/reactflow@11.11.4?deps=react@18.3.1,react-dom@18.3.1";
 
     const h = React.createElement;
+    // 固定的工作流节点布局：前端画的是“Agent 执行 DAG”，不是目标网络拓扑图。
     const graphNodes = [
       ["information-gathering-main", "信息收集主agent", 40, 280],
       ["IG-01-asset-recon-discovery", "IG-01 资产发现", 340, 40],
@@ -364,6 +369,7 @@
       ["context-summarizer", "上下文精简", 1640, 280],
     ];
 
+    // 固定的阶段间连线，运行中节点会让相邻边高亮并开启动画。
     const graphEdges = [
       ["information-gathering-main", "IG-01-asset-recon-discovery"],
       ["information-gathering-main", "IG-02-traffic-protocol-analysis"],
@@ -389,6 +395,7 @@
     ];
 
     function WorkflowNode({ data }) {
+      // ReactFlow 自定义节点：展示 agent 名称、状态和节点 ID，并把点击事件转成交互选中。
       return h(
         "div",
         {
@@ -412,6 +419,7 @@
     }
 
     function App() {
+      // 输入目标、当前 run_id、节点状态、节点日志、文件预览和运行结果都放在 React state 里。
       const [target, setTarget] = useState("http://10.50.1.182:40291/");
       const [runId, setRunId] = useState("");
       const [agentStatus, setAgentStatus] = useState(
@@ -426,12 +434,16 @@
       const [selectedFileContent, setSelectedFileContent] = useState("");
       const [runResult, setRunResult] = useState({ running: false, success: false, flag: "", round_index: 0 });
       const [submitting, setSubmitting] = useState(false);
+      // EventSource 实例放 ref，便于 runId 切换或组件卸载时主动 close。
       const eventSourceRef = useRef(null);
+      // 已处理 event_id 的去重集合，避免 snapshot 初始数据和 SSE 增量数据重复追加。
       const seenEventIdsRef = useRef(new Set());
+      // 保存最新选中文件路径，防止 SSE 回调闭包里拿到旧 state。
       const selectedFilePathRef = useRef("");
       const nodeTypes = useMemo(() => ({ workflowNode: WorkflowNode }), []);
 
       const nodes = useMemo(
+        // 根据固定节点模板 + 当前 agentStatus/selectedAgentName 生成 ReactFlow 渲染节点。
         () =>
           graphNodes.map(([agentName, label, x, y]) => ({
             id: agentName,
@@ -451,6 +463,7 @@
       );
 
       const edges = useMemo(
+        // 任一端点处于 running 时，高亮该边并打开连线动画。
         () =>
           graphEdges.map(([source, targetAgent], index) => {
             const active = agentStatus[source] === "running" || agentStatus[targetAgent] === "running";
@@ -469,6 +482,7 @@
       );
 
       useEffect(() => {
+        // 页面卸载时关闭 SSE 连接，避免浏览器保留悬挂订阅。
         return () => {
           if (eventSourceRef.current) {
             eventSourceRef.current.close();
@@ -477,10 +491,12 @@
       }, []);
 
       useEffect(() => {
+        // 把最新文件选择同步进 ref，供 SSE 的 file_updated 事件判断是否要自动刷新预览内容。
         selectedFilePathRef.current = selectedFilePath;
       }, [selectedFilePath]);
 
       useEffect(() => {
+        // runId 变化时：先拉一次完整 snapshot，再建立 SSE 订阅持续接收增量事件。
         if (!runId) {
           return;
         }
@@ -488,6 +504,7 @@
         fetch(`/api/runs/${runId}/snapshot`)
           .then((response) => response.json())
           .then((snapshot) => {
+            // snapshot 是首屏全量状态，直接覆盖当前节点状态、日志桶、文件列表和 run 结果。
             setAgentStatus(snapshot.agent_status || {});
             setAgentOutputs(snapshot.agent_outputs || {});
             setFiles(snapshot.files || []);
@@ -504,6 +521,7 @@
         source.onmessage = (event) => {
           const payload = JSON.parse(event.data);
           if (payload.event_id && seenEventIdsRef.current.has(payload.event_id)) {
+            // 同一 event_id 已处理过就直接跳过，避免重复渲染。
             return;
           }
           if (payload.event_id) {
@@ -512,11 +530,13 @@
 
           if (payload.event_type === "workflow_progress") {
             if (payload.event_name === "node_started") {
+              // 节点开始执行 -> ReactFlow 节点置为 running。
               setAgentStatus((current) => ({
                 ...current,
                 [payload.agent_name]: "running",
               }));
             } else if (payload.event_name === "node_completed") {
+              // 节点结束 -> 根据后端 status 切成 done/error。
               setAgentStatus((current) => ({
                 ...current,
                 [payload.agent_name]: payload.data?.status || "done",
@@ -525,6 +545,7 @@
               payload.event_name === "file_updated"
               || payload.event_name === "topology_node_created"
             ) {
+              // 文件新增/更新 -> 刷新文件列表；若正在预览该文件，则自动重拉内容。
               const filePath = payload.data?.file_path || payload.data?.node_file_path || "";
               const fileKind = payload.data?.file_kind || "node";
               if (filePath) {
@@ -540,6 +561,7 @@
                 }
               }
             } else if (payload.event_name === "run_finished") {
+              // 成功拿到 flag -> 冻结运行状态并关闭 SSE。
               setRunResult((current) => ({
                 ...current,
                 running: false,
@@ -549,6 +571,7 @@
               }));
               source.close();
             } else if (payload.event_name === "run_failed") {
+              // 后台异常结束 -> 展示失败信息并关闭 SSE。
               setRunResult((current) => ({
                 ...current,
                 running: false,
@@ -561,6 +584,7 @@
           }
 
           if (payload.event_type === "agent_output" && payload.agent_name) {
+            // agent_output 按 agent_name 分桶追加，右侧面板只显示当前选中节点这一桶。
             setAgentOutputs((current) => {
               const next = { ...current };
               next[payload.agent_name] = [
@@ -576,6 +600,7 @@
           }
         };
         source.onerror = () => {
+          // SSE 异常时先关掉当前连接，下一次 runId 切换会重新建连。
           source.close();
         };
       }, [runId]);
@@ -609,6 +634,7 @@
                 className: "run-button",
                 disabled: submitting || runResult.running,
                 onClick: async () => {
+                  // 新 run 启动前先清空上一轮 UI 状态，避免旧日志和旧文件列表残留。
                   setSubmitting(true);
                   setSelectedAgentName("information-gathering-main");
                   setSelectedFilePath("");
@@ -618,6 +644,7 @@
                   setFiles([]);
                   setRunResult({ running: false, success: false, flag: "", round_index: 0 });
                   try {
+                    // 调后端创建新 run；返回 run_id 后上面的 useEffect 会自动加载 snapshot 并订阅 SSE。
                     const response = await fetch("/api/runs", {
                       method: "POST",
                       headers: { "Content-Type": "application/json" },
@@ -724,6 +751,7 @@
                             type: "button",
                             className: `file-item ${selectedFilePath === file.file_path ? "is-active" : ""}`,
                             onClick: async () => {
+                              // 文件点击时按路径向后端拉最新内容，写入右侧预览区。
                               setSelectedFilePath(file.file_path);
                               const response = await fetch(`/api/files?path=${encodeURIComponent(file.file_path)}`);
                               const data = await response.json();

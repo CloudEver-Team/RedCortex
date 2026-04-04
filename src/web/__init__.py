@@ -1,1 +1,1 @@
-"""Web UI package."""
+"""Web API 和前端静态页面模块包。"""

@@ -1,4 +1,4 @@
-"""Authorized verification agents."""
+"""验证阶段 agent 封装：当前主链未接入，但保留为后续只读复核阶段扩展点。"""
 
 from __future__ import annotations
 
@@ -21,10 +21,12 @@ except ImportError:  # pragma: no cover - optional runtime dependency
 
 logger = logging.getLogger(__name__)
 
+# 同时兼容当前项目和旧项目位置的 .env 配置。
 for env_file in (PROJECT_ROOT / ".env", LEGACY_PROJECT_ROOT / ".env"):
     if env_file.exists():
         load_dotenv(env_file)
 
+# 如果环境里只有 DEEPSEEK_API_KEY，就自动补 Anthropic 兼容网关变量。
 if os.getenv("DEEPSEEK_API_KEY"):
     os.environ.setdefault("ANTHROPIC_BASE_URL", "https://api.deepseek.com/anthropic")
     os.environ.setdefault("ANTHROPIC_AUTH_TOKEN", os.environ["DEEPSEEK_API_KEY"])
@@ -61,9 +63,12 @@ def build_verification_worker_prompt(
 
 
 class VerifierAgent:
+    """验证主 agent：当前未挂到 SystemOrchestrator 主链，作为预留模块保留。"""
+
     agent_name = "verification-main"
 
     def __init__(self, cwd: str | Path) -> None:
+        """构造只读验证主 agent 的 SDK 配置；主 agent 这里不启用工具。"""
         if ClaudeAgentOptions is None or query is None:
             raise RuntimeError("claude_agent_sdk is required for VerifierAgent")
         self.cwd = Path(cwd)
@@ -77,6 +82,7 @@ class VerifierAgent:
         )
 
     async def run(self, prompt: str) -> str:
+        """执行一次验证主 agent 推理，并返回最终助手文本。"""
         response_text = ""
         try:
             async for message in query(prompt=prompt, options=self.options):
@@ -102,9 +108,12 @@ class VerifierAgent:
 
 
 class VerifierWorkerAgent:
+    """验证子 agent：执行授权范围内的只读核查和证据复核任务。"""
+
     agent_name = "verification-worker"
 
     def __init__(self, cwd: str | Path) -> None:
+        """初始化验证 worker 的运行目录、系统提示词和 claude_code 工具预设。"""
         if ClaudeAgentOptions is None or query is None:
             raise RuntimeError("claude_agent_sdk is required for VerifierWorkerAgent")
         self.cwd = Path(cwd)
@@ -120,6 +129,7 @@ class VerifierWorkerAgent:
         )
 
     async def run(self, prompt: str) -> str:
+        """执行一次验证 worker 推理，并提取最终文本输出。"""
         response_text = ""
         try:
             async for message in query(prompt=prompt, options=self.options):
@@ -150,6 +160,7 @@ class VerifierWorkerAgent:
         agent_name: str = "",
         context: Optional[Dict[str, Any]] = None,
     ) -> str:
+        """按可选 agent_name/context 组装任务 prompt，然后复用 run() 执行。"""
         pieces = []
         if agent_name:
             pieces.append(f"Use the {agent_name}:")

@@ -68,9 +68,8 @@ sudo chmod -R 777 /opt/tecent_penetration
 │       └── target-01.md          # CLI 模式默认目标节点文件
 ├── runtime/                      # 每个 agent 的 Claude 项目配置、skills、MCP 配置
 ├── data/
-│   ├── graphs/                   # CLI 模式生成的拓扑快照
-│   ├── tasks/                    # Web UI 每个任务的独立工作目录
-│   │   └── task_index.json       # Web UI 任务索引
+│   └── tasks/                    # Web UI 每个任务的独立工作目录
+│       └── task_index.json       # Web UI 任务索引
 └── logs/
     ├── system.log                # 系统流程日志
     └── agent_output.log          # agent 原始输出日志
@@ -80,7 +79,7 @@ sudo chmod -R 777 /opt/tecent_penetration
 
 ### 1. 准备 Python 环境
 
-推荐使用 **Python 3.12.3**，当前项目已在 **Python 3.12.3** 下验证通过。
+推荐使用 **Python 3.12.3**，当前项目已在 **Python 3.12.3** 下验证通过。容器里默认python就是了
 
 先确认本机 Python 版本：
 
@@ -91,8 +90,6 @@ python3.12 --version
 
 ```bash
 cd <项目根目录>
-python3.12 -m venv .venv
-source .venv/bin/activate
 pip install -U pip
 pip install -r requirements.txt
 ```
@@ -151,7 +148,6 @@ http://127.0.0.1:8000/mcp
 
 ```bash
 cd <项目根目录>
-source .venv/bin/activate
 python3 -m uvicorn src.web.server:app --host 0.0.0.0 --port 8088
 ```
 
@@ -167,7 +163,6 @@ Web UI 每新建一个任务，都会自动创建独立工作目录：
 
 ```text
 data/tasks/{task_id}/files/      # 该任务自己的 topology.md 和节点文件
-data/tasks/{task_id}/graphs/     # 该任务自己的拓扑快照
 data/tasks/{task_id}/logs/       # 该任务自己的 system.log 和 agent_output.log
 data/tasks/{task_id}/runtime/    # 从 runtime/ 复制出来的该任务专属 agent 运行目录
 data/tasks/{task_id}/run_state.json

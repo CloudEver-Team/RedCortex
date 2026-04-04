@@ -6,6 +6,7 @@
   <title>多智能体渗透任务管理</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reactflow@11.11.4/dist/style.css" />
   <style>
+    /* 全局主题变量：统一维护背景色、面板色、节点状态色、边线色和阴影效果。 */
     :root {
       --bg: #f3f0e8;
       --panel: #fffdf8;
@@ -21,6 +22,7 @@
       --shadow: 0 22px 40px rgba(19, 35, 31, 0.14);
     }
 
+    /* 全局盒模型重置，并让 React 根节点撑满视口。 */
     * {
       box-sizing: border-box;
     }
@@ -33,6 +35,7 @@
       height: 100%;
     }
 
+    /* 多层渐变背景 + 半透明面板，突出“左侧任务列表 + 右侧任务详情”的看板层次。 */
     body {
       color: var(--ink);
       font-family: "Trebuchet MS", "Avenir Next", sans-serif;
@@ -786,6 +789,7 @@
     }
 
     function App() {
+      // 任务表单、任务列表、当前任务详情、节点状态、日志桶、文件预览和 SSE 连接状态。
       const [taskName, setTaskName] = useState(defaultTaskName);
       const [target, setTarget] = useState(defaultTarget);
       const [tasks, setTasks] = useState([]);
@@ -798,8 +802,11 @@
       const [selectedFileContent, setSelectedFileContent] = useState("");
       const [taskResult, setTaskResult] = useState({ running: false, success: false, flag: "", round_index: 0 });
       const [submitting, setSubmitting] = useState(false);
+      // 保存当前 SSE 连接实例，便于任务切换或组件卸载时主动关闭旧连接。
       const eventSourceRef = useRef(null);
+      // 已处理 event_id 去重集合，避免 snapshot 历史数据和 SSE 增量事件重复追加。
       const seenEventIdsRef = useRef(new Set());
+      // 这两个 ref 用来给异步 SSE 回调提供“最新选择状态”，避免闭包读到过期 state。
       const selectedFilePathRef = useRef("");
       const activeTaskIdRef = useRef("");
       const nodeTypes = useMemo(() => ({ workflowNode: WorkflowNode }), []);
@@ -810,6 +817,7 @@
       );
 
       const nodes = useMemo(
+        // 基于固定节点模板 + 当前节点运行态/选中态，生成 ReactFlow 节点数组。
         () =>
           graphNodes.map(([agentName, label, x, y]) => ({
             id: agentName,
@@ -828,6 +836,7 @@
       );
 
       const edges = useMemo(
+        // 相邻节点任一正在运行时，高亮这条边并打开动画。
         () =>
           graphEdges.map(([source, targetAgent], index) => {
             const active = agentStatus[source] === "running" || agentStatus[targetAgent] === "running";
@@ -846,6 +855,7 @@
       );
 
       const refreshTasks = useCallback(async (preferredTaskId = "") => {
+        // 拉最新任务列表；尽量保持当前选中任务不变，必要时切到新建任务或第一条任务。
         const response = await fetch("/api/tasks");
         const payload = await response.json();
         const taskItems = Array.isArray(payload.tasks) ? payload.tasks : [];
@@ -862,6 +872,7 @@
       }, []);
 
       useEffect(() => {
+        // 首次加载立刻拉一次任务列表，并每 3 秒轮询补偿非 SSE 场景下的任务卡片状态变化。
         refreshTasks().catch((error) => console.error(error));
         const timer = window.setInterval(() => {
           refreshTasks().catch((error) => console.error(error));
@@ -870,6 +881,7 @@
       }, [refreshTasks]);
 
       useEffect(() => {
+        // 组件卸载时关闭当前 EventSource，避免浏览器残留悬挂连接。
         return () => {
           if (eventSourceRef.current) {
             eventSourceRef.current.close();
@@ -878,14 +890,17 @@
       }, []);
 
       useEffect(() => {
+        // 同步最新选中文件路径给 SSE 回调使用。
         selectedFilePathRef.current = selectedFilePath;
       }, [selectedFilePath]);
 
       useEffect(() => {
+        // 同步最新 activeTaskId 给 SSE 回调使用，避免旧任务连接晚到事件污染当前页面。
         activeTaskIdRef.current = activeTaskId;
       }, [activeTaskId]);
 
       useEffect(() => {
+        // 切换任务时：先用 snapshot 恢复首屏全量状态，再基于 last_event_id 订阅 SSE 增量事件。
         if (!activeTaskId) {
           setAgentStatus(buildIdleAgentStatus());
           setAgentOutputs(buildEmptyAgentOutputs());
@@ -902,6 +917,7 @@
         }
 
         let cancelled = false;
+        // 切换任务后默认选中主信息收集节点，并清空旧文件预览。
         setSelectedAgentName("information-gathering-main");
         setSelectedFilePath("");
         setSelectedFileContent("");
@@ -910,8 +926,10 @@
           .then((response) => response.json())
           .then((snapshot) => {
             if (cancelled || activeTaskIdRef.current !== activeTaskId) {
+              // 防止异步请求返回太晚，把旧任务快照覆盖到新任务视图上。
               return;
             }
+            // snapshot 是首屏基线状态，先整体覆盖，再由 SSE 继续追加新事件。
             setAgentStatus({ ...buildIdleAgentStatus(), ...(snapshot.agent_status || {}) });
             setAgentOutputs({ ...buildEmptyAgentOutputs(), ...(snapshot.agent_outputs || {}) });
             setFiles(snapshot.files || []);
@@ -923,6 +941,7 @@
             seenEventIdsRef.current = new Set();
 
             const lastEventId = Number(snapshot.last_event_id || 0);
+            // 从 last_event_id 之后开始订阅，避免把 snapshot 已包含的历史事件重复推一遍。
             const source = new EventSource(
               `/api/tasks/${activeTaskId}/events?after_event_id=${encodeURIComponent(lastEventId)}`
             );
@@ -930,9 +949,11 @@
             source.onmessage = (event) => {
               const payload = JSON.parse(event.data);
               if (payload.run_id && payload.run_id !== activeTaskIdRef.current) {
+                // 旧任务 SSE 连接延迟到达的事件直接丢弃。
                 return;
               }
               if (payload.event_id && seenEventIdsRef.current.has(payload.event_id)) {
+                // event_id 已处理过就跳过，避免重复追加日志或重复切状态。
                 return;
               }
               if (payload.event_id) {
@@ -940,6 +961,7 @@
               }
 
               if (payload.round_index) {
+                // 后端事件自带轮次号，实时同步到右上角任务摘要。
                 setTaskResult((current) => ({
                   ...current,
                   round_index: payload.round_index,
@@ -948,11 +970,13 @@
 
               if (payload.event_type === "workflow_progress") {
                 if (payload.event_name === "node_started") {
+                  // 节点开始运行 -> ReactFlow 节点变 running。
                   setAgentStatus((current) => ({
                     ...current,
                     [payload.agent_name]: "running",
                   }));
                 } else if (payload.event_name === "node_completed") {
+                  // 节点结束 -> 根据后端 status 切成 done/error。
                   setAgentStatus((current) => ({
                     ...current,
                     [payload.agent_name]: payload.data?.status || "done",
@@ -961,6 +985,7 @@
                   payload.event_name === "file_updated"
                   || payload.event_name === "topology_node_created"
                 ) {
+                  // topology/node 文件新增或更新 -> 刷新文件列表；若正在看该文件则顺手刷新正文。
                   const filePath = payload.data?.file_path || payload.data?.node_file_path || "";
                   const fileKind = payload.data?.file_kind || "node";
                   if (filePath) {
@@ -977,6 +1002,7 @@
                     }
                   }
                 } else if (payload.event_name === "run_finished") {
+                  // 任务成功结束 -> 更新 flag/状态，刷新左侧任务卡片，并关闭 SSE。
                   setTaskResult((current) => ({
                     ...current,
                     running: false,
@@ -987,6 +1013,7 @@
                   refreshTasks(activeTaskIdRef.current).catch((error) => console.error(error));
                   source.close();
                 } else if (payload.event_name === "run_failed") {
+                  // 任务异常结束 -> 保存错误信息，刷新任务列表，并关闭 SSE。
                   setTaskResult((current) => ({
                     ...current,
                     running: false,
@@ -997,6 +1024,7 @@
                   refreshTasks(activeTaskIdRef.current).catch((error) => console.error(error));
                   source.close();
                 } else if (payload.event_name === "run_cancelled") {
+                  // 用户手动终止 -> 正在 running 的节点回退到 idle，避免 UI 停在运行态。
                   setAgentStatus((current) =>
                     Object.fromEntries(
                       Object.entries(current).map(([agentName, status]) => [
@@ -1018,6 +1046,7 @@
               }
 
               if (payload.event_type === "agent_output" && payload.agent_name) {
+                // agent_output 事件按 agent_name 分桶追加，右侧日志面板只读当前选中 agent 的桶。
                 setAgentOutputs((current) => {
                   const next = { ...current };
                   next[payload.agent_name] = [
@@ -1033,12 +1062,14 @@
               }
             };
             source.onerror = () => {
+              // SSE 异常时先关连接，后续切任务或刷新任务列表时会重建。
               source.close();
             };
           })
           .catch((error) => console.error(error));
 
         return () => {
+          // effect 清理阶段关闭旧任务连接，并标记本轮异步回调不再落 state。
           cancelled = true;
           if (eventSourceRef.current) {
             eventSourceRef.current.close();
@@ -1050,6 +1081,7 @@
       const statusText = formatStatusText(activeTask || taskResult);
 
       async function submitTask() {
+        // 提交新任务：调用 /api/tasks 创建后台 run，然后刷新任务列表并自动切到新任务。
         setSubmitting(true);
         try {
           const response = await fetch("/api/tasks", {
@@ -1074,6 +1106,7 @@
       }
 
       async function openFile(filePath) {
+        // 点击文件列表项时，按文件绝对路径向后端拉最新内容。
         setSelectedFilePath(filePath);
         const response = await fetch(`/api/files?path=${encodeURIComponent(filePath)}`);
         const data = await response.json();
@@ -1081,6 +1114,7 @@
       }
 
       async function stopTask(taskId) {
+        // 请求后端取消该任务后台协程，并刷新当前任务卡片状态。
         const response = await fetch(`/api/tasks/${taskId}/stop`, { method: "POST" });
         const payload = await response.json();
         if (!response.ok) {
@@ -1090,6 +1124,7 @@
       }
 
       async function deleteTask(taskId) {
+        // 删除任务前先确认；后端会清理任务索引、内存状态和 workspace 目录。
         if (!window.confirm("确定删除这个任务及其运行文件吗？")) {
           return;
         }
@@ -1105,6 +1140,7 @@
       }
 
       function renderTaskCard(task) {
+        // 左侧任务卡片：展示任务名、目标、轮次、flag、创建时间，以及终止/删除按钮。
         const taskStatus = formatStatusText(task);
         const isRunningTask = taskStatus === "running";
         return h(
@@ -1159,6 +1195,7 @@
       }
 
       function renderDetailBody() {
+        // 未选任务时展示空态；选中任务后展示 ReactFlow 工作流图、日志面板和文件预览。
         if (!activeTaskId) {
           return h(
             "div",

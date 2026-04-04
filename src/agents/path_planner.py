@@ -1,4 +1,4 @@
-"""Path planning agent."""
+"""路径规划 agent 封装：基于最新 topology 输出下一步攻击路径和节点级验证建议。"""
 
 from __future__ import annotations
 
@@ -20,10 +20,12 @@ except ImportError:  # pragma: no cover - optional runtime dependency
 
 logger = logging.getLogger(__name__)
 
+# 运行前先加载 .env，优先当前仓库，兼容旧仓库目录。
 for env_file in (PROJECT_ROOT / ".env", LEGACY_PROJECT_ROOT / ".env"):
     if env_file.exists():
         load_dotenv(env_file)
 
+# 自动把 DeepSeek Key 映射成 Anthropic 兼容变量，减少部署侧配置项。
 if os.getenv("DEEPSEEK_API_KEY"):
     os.environ.setdefault("ANTHROPIC_BASE_URL", "https://api.deepseek.com/anthropic")
     os.environ.setdefault("ANTHROPIC_AUTH_TOKEN", os.environ["DEEPSEEK_API_KEY"])
@@ -57,6 +59,8 @@ PATH_PLANNER_SYSTEM_PROMPT = build_path_planner_system_prompt(DEFAULT_TOPOLOGY_F
 
 
 class PathPlannerAgent:
+    """单节点 agent：读取拓扑文本后输出全局路径规划和节点级优先级建议。"""
+
     agent_name = "path-planner"
 
     def __init__(
@@ -64,6 +68,7 @@ class PathPlannerAgent:
         cwd: str | Path,
         topology_file: str | Path = DEFAULT_TOPOLOGY_FILE,
     ) -> None:
+        """绑定运行目录、拓扑路径和模型参数。"""
         if ClaudeAgentOptions is None or query is None:
             raise RuntimeError("claude_agent_sdk is required for PathPlannerAgent")
         self.cwd = Path(cwd)
@@ -81,6 +86,7 @@ class PathPlannerAgent:
         )
 
     async def run(self, prompt: str) -> str:
+        """调用路径规划 agent，并提取最后一条非空 Assistant 文本作为阶段输出。"""
         response_text = ""
         try:
             async for message in query(prompt=prompt, options=self.options):

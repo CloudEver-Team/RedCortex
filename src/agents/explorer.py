@@ -1,4 +1,4 @@
-"""Information gathering agents."""
+"""信息收集阶段主/子 agent 封装：主 agent 负责决策，worker agent 负责执行具体侦察任务。"""
 
 from __future__ import annotations
 
@@ -21,10 +21,12 @@ except ImportError:  # pragma: no cover - optional runtime dependency
 
 logger = logging.getLogger(__name__)
 
+# 优先加载当前项目 .env，同时兼容旧仓库同级目录下的 .env，降低迁移成本。
 for env_file in (PROJECT_ROOT / ".env", LEGACY_PROJECT_ROOT / ".env"):
     if env_file.exists():
         load_dotenv(env_file)
 
+# 如果只配置了 DEEPSEEK_API_KEY，就自动补 Anthropic 兼容网关变量，减少部署侧重复配置。
 if os.getenv("DEEPSEEK_API_KEY"):
     os.environ.setdefault("ANTHROPIC_BASE_URL", "https://api.deepseek.com/anthropic")
     os.environ.setdefault("ANTHROPIC_AUTH_TOKEN", os.environ["DEEPSEEK_API_KEY"])
@@ -34,6 +36,7 @@ DEFAULT_MODEL = os.getenv("ANTHROPIC_MODEL") or "deepseek-chat"
 DEFAULT_MAX_TURNS = 50
 DEFAULT_TOPOLOGY_FILE = PROJECT_ROOT / "src" / "file" / "topology.md"
 
+# 信息收集主 agent 的系统提示词模板，topology_file 会在实例化时替换成当前任务真实路径。
 INFORMATION_GATHERING_MAIN_PROMPT_TEMPLATE = """
 你是【信息收集主agent】。
 拓扑主文件路径：{topology_file}
@@ -85,6 +88,7 @@ INFORMATION_GATHERING_MAIN_PROMPT_TEMPLATE = """
 
 
 def build_information_gathering_main_prompt(topology_file: str | Path) -> str:
+    """把 topology.md 绝对路径注入主 agent 系统提示词，避免模型读错任务目录。"""
     return INFORMATION_GATHERING_MAIN_PROMPT_TEMPLATE.replace(
         "{topology_file}",
         str(Path(topology_file).resolve()),
@@ -96,6 +100,8 @@ INFORMATION_GATHERING_MAIN_PROMPT = build_information_gathering_main_prompt(
 )
 
 class ExplorerAgent:
+    """信息收集主 agent：根据 topology 和 worker 历史结果决定“继续收集”还是“保存事实”。"""
+
     agent_name = "information-gathering-main"
 
     def __init__(
@@ -103,6 +109,7 @@ class ExplorerAgent:
         cwd: str | Path,
         topology_file: str | Path = DEFAULT_TOPOLOGY_FILE,
     ) -> None:
+        """构造 Claude SDK 调用参数；主 agent 使用当前任务专属 runtime 目录和拓扑文件路径。"""
         if ClaudeAgentOptions is None or query is None:
             raise RuntimeError("claude_agent_sdk is required for ExplorerAgent")
         self.cwd = Path(cwd)
@@ -117,9 +124,11 @@ class ExplorerAgent:
         )
 
     async def run(self, prompt: str) -> str:
+        """执行一次主 agent 推理，消费流式消息并提取最后一段非空 Assistant 文本。"""
         response_text = ""
         try:
             async for message in query(prompt=prompt, options=self.options):
+                # 每条流式消息都先进入统一日志链路，便于 Web UI 实时展示和事后审计。
                 log_agent_message(self.agent_name, message)
                 if isinstance(message, AssistantMessage):
                     text = "".join(
@@ -130,6 +139,7 @@ class ExplorerAgent:
                     if text:
                         response_text = text
                 elif isinstance(message, ResultMessage):
+                    # ResultMessage 表示本次 query 流结束，后续不再继续读取。
                     break
         except Exception:
             logger.exception("Agent %s failed while processing prompt", self.agent_name)
@@ -142,6 +152,8 @@ class ExplorerAgent:
 
 
 class ExplorerWorkerAgent:
+    """信息收集 worker agent：按子 agent 名称切换到各自 runtime 沙箱执行任务。"""
+
     agent_name = "information-gathering-worker"
 
     def __init__(
@@ -149,6 +161,7 @@ class ExplorerWorkerAgent:
         cwd: str | Path,
         cwd_by_agent_name: Dict[str, str | Path] | None = None,
     ) -> None:
+        """保存 IG 子 agent 名称到运行目录的映射，后续按 agent_name 精确派发。"""
         if ClaudeAgentOptions is None or query is None:
             raise RuntimeError("claude_agent_sdk is required for ExplorerWorkerAgent")
         self.cwd_by_agent_name = {
@@ -163,6 +176,7 @@ class ExplorerWorkerAgent:
         agent_name: str = "",
         context: Optional[Dict[str, Any]] = None,
     ) -> str:
+        """用指定 IG 子 agent 身份执行一条任务，并返回该 worker 的最终文本输出。"""
         if not agent_name:
             raise ValueError("information gathering worker task requires agent_name")
         task_cwd = self.cwd_by_agent_name.get(agent_name)
@@ -183,6 +197,7 @@ class ExplorerWorkerAgent:
         pieces.append(task_description.strip())
         if context:
             pieces.append(f"\nContext:\n{context}")
+        # prompt 显式带上子 agent 身份，避免同一 worker 封装在不同 runtime 下语境混淆。
         prompt = "\n".join(piece for piece in pieces if piece)
 
         response_text = ""

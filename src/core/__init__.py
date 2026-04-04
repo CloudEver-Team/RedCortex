@@ -1,1 +1,1 @@
-"""Core workflow helpers."""
+"""核心编排与状态管理模块包。"""

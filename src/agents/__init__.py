@@ -1,4 +1,4 @@
-"""Agent exports."""
+"""统一导出所有 agent 封装类，方便外部按模块边界直接 import。"""
 
 from src.agents.exploiter import ExploiterAgent, ExploiterWorkerAgent
 from src.agents.explorer import ExplorerAgent, ExplorerWorkerAgent
