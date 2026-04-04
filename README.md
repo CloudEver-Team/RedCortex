@@ -22,7 +22,7 @@ docker run -d \
   -v /root/LLK/docker_tencent/tecent_penetration_simple:/opt/tecent_penetration \
   -v /root/LLK/docker_tencent/workspace:/home/ubuntu/Workspace \
   -e ANTHROPIC_BASE_URL="https://api.deepseek.com/anthropic" \
-  -e ANTHROPIC_AUTH_TOKEN="sk-你的DeepSeek_API_KEY" \
+  -e ANTHROPIC_AUTH_TOKEN="sk-b99ee47da34c41009f659a019ac86184"  \
   -e ANTHROPIC_MODEL="deepseek-chat" \
   -e CLAUDE_CONFIG_DIR="/home/ubuntu/Workspace/.claude-runtime" \
   -e NO_CODESERVER="true" \
