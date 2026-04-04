@@ -33,6 +33,13 @@ license: Apache-2.0
 
 ## Workflow
 
+### Scope Guardrails
+
+- Always honor the narrowest scope stated in the task. A single host or single port task must stay single host or single port.
+- If the task is service identification on a known open port, do not run a full port scan first. Go straight to targeted version detection on that port.
+- Only run full-port discovery when the task explicitly asks to discover unknown ports on a host or the port scope is genuinely unknown.
+- For host-level full-port discovery, use a two-stage workflow from the start: fast full-port discovery first, then service/version detection only on confirmed open ports.
+
 ### Step 1: Host Discovery with Multiple Probes
 
 Use layered discovery to find live hosts even when ICMP is blocked:
@@ -57,8 +64,8 @@ grep "Host:" discovery_combined.gnmap | awk '{print $2}' | sort -t. -k1,1n -k2,2
 ### Step 2: Port Scanning with Timing and Performance Tuning
 
 ```bash
-# Full TCP SYN scan with optimized timing
-nmap -sS -p- --min-rate 5000 --max-retries 2 -T4 -iL live_hosts.txt -oA full_tcp_scan
+# Full TCP port discovery first, optimized for speed
+nmap -sS -p- --min-rate 1000 --max-retries 2 -T4 -iL live_hosts.txt -oA full_tcp_discovery
 
 # Top 1000 UDP ports with version detection
 nmap -sU --top-ports 1000 --version-intensity 0 -T4 -iL live_hosts.txt -oA udp_scan
@@ -70,11 +77,17 @@ nmap -sS -p 1-1024,3306,5432,6379,8080-8090,9200,27017 -iL live_hosts.txt -oA ta
 ### Step 3: Service Version Detection and OS Fingerprinting
 
 ```bash
-# Aggressive service detection with version intensity
-nmap -sV --version-intensity 5 -sC -O --osscan-guess -p <open_ports> -iL live_hosts.txt -oA service_enum
+# Service detection only on ports confirmed open in Step 2
+nmap -sV -sC --version-intensity 5 -p <open_ports> -iL live_hosts.txt -oA service_enum
 
 # Specific service probing for ambiguous ports
 nmap -sV --version-all -p 8443 --script ssl-cert,http-title,http-server-header <target> -oN service_detail.txt
+```
+
+For a single known port on a single host, skip Step 2 and run:
+
+```bash
+nmap -Pn -sV -sC -p <port> <target> -oN single_port_service.txt
 ```
 
 ### Step 4: NSE Vulnerability Scanning
