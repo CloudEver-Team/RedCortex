@@ -30,7 +30,7 @@ docker run -d \
   -e ANTHROPIC_BASE_URL="https://api.deepseek.com/anthropic" \
   -e ANTHROPIC_AUTH_TOKEN="sk-b99ee47da34c41009f659a019ac86184" \
   -e ANTHROPIC_MODEL="deepseek-chat" \
-  -e CLAUDE_CONFIG_DIR="/root/LLK/docker_tencent/workspace/.claude-runtime" \
+  -e CLAUDE_CONFIG_DIR="/home/ubuntu/Workspace/.claude-runtime" \
   -e NO_CODESERVER="true" \
   -p 5901:5901 \
   tinyctfer/sandbox
