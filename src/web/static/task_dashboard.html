@@ -430,6 +430,64 @@
       padding: 14px;
     }
 
+    .log-segment {
+      margin-bottom: 14px;
+    }
+
+    .log-segment-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+      padding: 10px 12px;
+      border: 1px solid rgba(15, 138, 95, 0.16);
+      border-radius: 16px;
+      background: linear-gradient(180deg, rgba(233, 244, 238, 0.96) 0%, rgba(248, 244, 234, 0.96) 100%);
+      box-shadow: 0 8px 18px rgba(19, 35, 31, 0.06);
+    }
+
+    .log-segment-main {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .log-segment-label {
+      flex-shrink: 0;
+      border-radius: 999px;
+      padding: 4px 10px;
+      background: #13231f;
+      color: #fdfbf6;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+
+    .log-segment-title {
+      min-width: 0;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 1.35;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .log-segment-count {
+      flex-shrink: 0;
+      border-radius: 999px;
+      padding: 4px 10px;
+      background: #eef0f5;
+      color: #4b5c7b;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
     .agent-log-card {
       border: 1px solid var(--line);
       border-radius: 16px;
@@ -509,6 +567,26 @@
     }
 
     .log-type-pill {
+      border-radius: 999px;
+      padding: 2px 7px;
+      background: #eef0f5;
+      color: #4b5c7b;
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .log-message-index {
+      border-radius: 999px;
+      padding: 2px 8px;
+      background: #e7f0ea;
+      color: var(--running);
+      font-size: 10px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .log-agent-pill {
       border-radius: 999px;
       padding: 2px 7px;
       background: #eef0f5;
@@ -1697,19 +1775,6 @@
             : logScopeMode === "global"
               ? "当前任务暂时还没有任何日志输出。"
               : "这个 agent 暂时还没有输出。";
-      const selectedLogGroups = useMemo(() => {
-        const groups = [];
-        selectedLogs.forEach((item) => {
-          const currentSequenceId = item.sequence_id || 0;
-          const lastGroup = groups[groups.length - 1];
-          if (!lastGroup || lastGroup.sequence_id !== currentSequenceId) {
-            groups.push({ sequence_id: currentSequenceId, agent_name: item.agent_name, logs: [item] });
-            return;
-          }
-          lastGroup.logs.push(item);
-        });
-        return groups;
-      }, [selectedLogs]);
       const contentGridStyle = isNarrowLayout
         ? undefined
         : {
@@ -2055,63 +2120,49 @@
 	              h(
 	                "div",
 	                { className: "agent-log-list" },
-	                selectedLogs.length
-	                  ? selectedLogGroups.map((group) =>
-	                      h(
-	                        "section",
-	                        { className: "log-segment", key: `${logScopeMode}-${group.agent_name}-${group.sequence_id}` },
-	                        h(
-	                          "div",
-	                          { className: "log-segment-head" },
-	                          h("span", { className: "log-segment-label" }, `序号 ${group.sequence_id}`),
-	                          logScopeMode === "global"
-	                            ? h("span", { className: "log-agent-pill" }, formatAgentDisplayName(group.agent_name))
-	                            : null,
-	                          h("span", null, `${group.logs.length} 条输出`),
-	                        ),
-	                        group.logs.map((item, index) =>
-	                          h(
-	                            "details",
-	                            { className: "agent-log-card", key: `${item.event_id || item.timestamp}-${index}` },
-	                            h(
-	                              "summary",
-	                              { className: "agent-log-summary" },
-	                              h(
-	                                "div",
-	                                { className: "log-meta-row" },
-	                                h(
-	                                  "div",
-	                                  { className: "log-meta-left" },
-	                                  logScopeMode === "global"
-	                                    ? h("span", { className: "log-agent-pill" }, formatAgentDisplayName(item.agent_name))
-	                                    : null,
-	                                  h("span", null, `round ${item.round_index}`),
-	                                  getLogMessageType(item.message)
-	                                    ? h("span", { className: "log-type-pill" }, getLogMessageType(item.message))
-	                                    : null,
-	                                ),
-	                                h("span", null, item.timestamp),
-	                              ),
-	                              h(
-	                                "div",
-	                                { className: "log-simple-row" },
-	                                h("div", { className: "log-simple-text" }, buildLogSummary(item.message)),
-	                                h("span", { className: "log-mode-pill" }, "点开原始版"),
-	                              ),
-	                            ),
-	                            h(
-	                              "div",
-	                              { className: "log-raw-wrap" },
-	                              h("div", { className: "log-raw-label" }, "原始版"),
-	                              h("pre", null, item.message),
-	                            ),
-	                          ),
-	                        ),
-	                      ),
-	                    )
-	                  : h(
-	                      "p",
-	                      { className: "empty-detail" },
+		                selectedLogs.length
+		                  ? selectedLogs.map((item, index) =>
+		                      h(
+		                        "details",
+		                        { className: "agent-log-card", key: `${logScopeMode}-${item.event_id || item.timestamp}-${index}` },
+		                        h(
+		                          "summary",
+		                          { className: "agent-log-summary" },
+		                          h(
+		                            "div",
+		                            { className: "log-meta-row" },
+		                            h(
+		                              "div",
+		                              { className: "log-meta-left" },
+		                              h("span", { className: "log-message-index" }, `序号 ${item.sequence_id || 0}`),
+		                              logScopeMode === "global"
+		                                ? h("span", { className: "log-agent-pill" }, formatAgentDisplayName(item.agent_name))
+		                                : null,
+		                              h("span", null, `round ${item.round_index}`),
+		                              getLogMessageType(item.message)
+		                                ? h("span", { className: "log-type-pill" }, getLogMessageType(item.message))
+		                                : null,
+		                            ),
+		                            h("span", null, item.timestamp),
+		                          ),
+		                          h(
+		                            "div",
+		                            { className: "log-simple-row" },
+		                            h("div", { className: "log-simple-text" }, buildLogSummary(item.message)),
+		                            h("span", { className: "log-mode-pill" }, "点开原始版"),
+		                          ),
+		                        ),
+		                        h(
+		                          "div",
+		                          { className: "log-raw-wrap" },
+		                          h("div", { className: "log-raw-label" }, "原始版"),
+		                          h("pre", null, item.message),
+		                        ),
+		                      ),
+		                    )
+		                  : h(
+		                      "p",
+		                      { className: "empty-detail" },
 	                      emptyLogFilterText,
 	                    ),
 	              ),
