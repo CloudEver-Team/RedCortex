@@ -119,10 +119,11 @@ async def run_information_gathering_group(
         save_payload = normalize_save_payload(main_response)
         worker_agent_names = _to_string_list(
             main_response.get("worker_agent_names") or main_response.get("subagent_names")
-        )
+        )[:1]
+        # 当前主/子协作约束为“每轮只派 1 个子agent + 1 条任务”，多余返回项直接截断。
         worker_task_descriptions = _to_string_list(
             main_response.get("worker_task_descriptions") or main_response.get("task_descriptions")
-        )
+        )[:1]
         has_save_content = bool(
             save_payload.get("topology_updates", []) or save_payload.get("node_updates", [])
         )
@@ -204,10 +205,11 @@ async def run_exploitation_group(
         )
         main_response = parse_json_response(await exploiter.run(prompt))
         save_payload = normalize_save_payload(main_response)
-        worker_agent_names = _to_string_list(main_response.get("worker_agent_names") or main_response.get("subagent_names"))
+        worker_agent_names = _to_string_list(main_response.get("worker_agent_names") or main_response.get("subagent_names"))[:1]
+        # 当前主/子协作约束为“每轮只派 1 个子agent + 1 条任务”，多余返回项直接截断。
         worker_task_descriptions = _to_string_list(
             main_response.get("worker_task_descriptions") or main_response.get("task_descriptions")
-        )
+        )[:1]
         has_save_content = bool(
             save_payload.get("topology_updates", []) or save_payload.get("node_updates", [])
         )
