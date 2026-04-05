@@ -29,11 +29,13 @@ from src.core.run_events import (
     RUN_RESULTS,
     RUN_SUBSCRIBERS,
     emit_workflow_progress,
+    export_run_result,
     init_run_state,
     persist_run_state,
     restore_run_state,
     set_run_context,
     snapshot_run,
+    task_status_from_result,
 )
 from src.core.task_store import delete_task, get_task, list_tasks, upsert_task
 
@@ -100,28 +102,14 @@ agent_handler.setFormatter(logging.Formatter("%(asctime)s - %(message)s"))
 agent_output_logger.addHandler(agent_handler)
 
 
-def _task_status_from_result(result: dict) -> str:
-    """把 RUN_RESULTS 里的布尔状态归一化成前端任务卡片展示用状态字符串。"""
-    if result.get("running"):
-        return "running"
-    if result.get("success"):
-        return "success"
-    if result.get("cancelled"):
-        return "stopped"
-    if result.get("error"):
-        return "failed"
-    return "stopped"
-
-
 def _sync_task_record(task_id: str) -> dict:
     """把 RUN_RESULTS 中的最新任务状态同步到 task_index.json，并返回写回后的任务记录。"""
     result = RUN_RESULTS.get(task_id, {})
     payload = {
         "task_name": str(result.get("task_name") or task_id),
         "target": str(result.get("target", "")),
-        "status": _task_status_from_result(result),
+        "status": task_status_from_result(result),
         "success": bool(result.get("success")),
-        "running": bool(result.get("running")),
         "flag": str(result.get("flag", "")).strip(),
         "round_index": int(result.get("round_index") or 0),
         "error": str(result.get("error", "")),
@@ -252,7 +240,7 @@ async def create_task(payload: dict) -> JSONResponse:
                         "success": bool(result.get("success")),
                         "flag": str(result.get("flag", "")).strip(),
                         "round_index": round_index,
-                        "result": result,
+                        "result": export_run_result(result),
                     }
                 )
                 persist_run_state(run_id)
