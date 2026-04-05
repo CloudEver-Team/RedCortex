@@ -55,8 +55,51 @@
 
 ---
 
+## 沙箱环境可用工具清单
+
+以下工具已预装在当前沙箱容器中，可直接在终端调用，优先使用这些工具而非自己写脚本实现同等功能：
+
+### 云安全审计
+| 工具 | 路径/命令 | 用途 |
+|------|-----------|------|
+| prowler | `prowler` | AWS/Azure/GCP多云安全基线审计 |
+| scout (ScoutSuite) | `scout` | 多云配置安全评估 |
+| cloudsplaining | `cloudsplaining` | AWS IAM策略过度授权分析 |
+| aws CLI | `aws` | AWS资源/IAM/S3配置查询 |
+| gcloud / gsutil | `gcloud` / `gsutil` | GCP资源/IAM/GCS配置查询 |
+
+### Kubernetes 审计
+| 工具 | 路径/命令 | 用途 |
+|------|-----------|------|
+| kube-bench | `kube-bench` | K8s CIS安全基线检测 |
+| trivy | `trivy` | 容器镜像/K8s配置漏洞扫描 |
+| grype | `grype` | 容器镜像漏洞扫描 |
+
+### SSL/TLS 配置检查
+| 工具 | 路径/命令 | 用途 |
+|------|-----------|------|
+| sslyze | `sslyze` | SSL/TLS配置、证书、密码套件分析 |
+
+### Web 安全头/配置
+| 工具 | 路径/命令 | 用途 |
+|------|-----------|------|
+| httpx | `httpx` | HTTP响应头/安全头快速检查 |
+| nuclei | `nuclei` | 基于模板的配置安全检查 |
+
+### AD/LDAP 配置
+| 工具 | 路径/命令 | 用途 |
+|------|-----------|------|
+| ldapsearch | `ldapsearch` | LDAP配置/策略查询 |
+| netexec/nxc | `netexec` 或 `nxc` | SMB/LDAP配置枚举 |
+
+### 通用
+| 工具 | 路径/命令 | 用途 |
+|------|-----------|------|
+| python3 + requests | `python3` | HTTP请求/API配置查询 |
+| curl | `curl` | HTTP请求 |
+
 ## 工具约束
-- 使用当前环境可用工具完成任务。
+- 优先使用上方清单中的内置工具，而非自己实现同等功能
 - 发起 HTTP 请求优先使用 Python（如 `requests`），不是 `curl`。
 - 避免大脚本；优先小步执行并保留可复现证据。
 

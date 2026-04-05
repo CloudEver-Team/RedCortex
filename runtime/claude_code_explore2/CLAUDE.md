@@ -49,8 +49,43 @@
 
 ---
 
+## 沙箱环境可用工具清单
+
+以下工具已预装在当前沙箱容器中，可直接在终端调用，优先使用这些工具而非自己写脚本实现同等功能：
+
+### 流量抓取与协议分析
+| 工具 | 路径/命令 | 用途 |
+|------|-----------|------|
+| tshark | `tshark` | 命令行Wireshark，协议统计/会话跟踪/对象提取 |
+| tcpdump | `tcpdump` | 轻量级网络包捕获与过滤 |
+| scapy | `python3 -c "from scapy.all import *"` | Python包构造、解析与协议分析 |
+
+### Web/API 探测与目录发现
+| 工具 | 路径/命令 | 用途 |
+|------|-----------|------|
+| httpx | `httpx` | HTTP探测、状态码/标题/技术栈快速识别 |
+| ffuf | `ffuf` | 高速Web模糊测试/目录爆破/参数发现 |
+| gobuster | `gobuster` | 目录/DNS/vhost爆破 |
+| dirsearch | `dirsearch` | 目录/文件扫描 |
+| feroxbuster | `feroxbuster` | 递归目录爆破 |
+| wfuzz | `wfuzz` | Web应用模糊测试/参数枚举 |
+| nuclei | `nuclei` | 基于模板的漏洞/指纹扫描 |
+
+### SSL/TLS 分析
+| 工具 | 路径/命令 | 用途 |
+|------|-----------|------|
+| sslyze | `sslyze` | SSL/TLS配置、证书、密码套件分析 |
+
+### 通用
+| 工具 | 路径/命令 | 用途 |
+|------|-----------|------|
+| python3 + requests | `python3` | HTTP请求/脚本（推荐） |
+| python3 + beautifulsoup4 | `python3` | HTML解析 |
+| curl | `curl` | HTTP请求 |
+| nc/netcat | `nc` | TCP/UDP连接测试 |
+
 ## 工具约束
-- 使用当前环境可用工具完成任务。
+- 优先使用上方清单中的内置工具，而非自己实现同等功能
 - 发起 HTTP 请求优先使用 Python（如 `requests`），不是 `curl`。
 - 避免大脚本；优先小步执行并保留可复现证据。
 

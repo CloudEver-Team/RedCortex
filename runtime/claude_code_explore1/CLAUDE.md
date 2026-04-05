@@ -58,8 +58,58 @@
 - 如果任务已转向漏洞验证、利用、提权、登录后分析，则停止在资产发现结果，不越界执行
 ---
 
+## 沙箱环境可用工具清单
+
+以下工具已预装在当前沙箱容器中，可直接在终端调用，优先使用这些工具而非自己写脚本实现同等功能：
+
+### 网络扫描与端口发现
+| 工具 | 路径/命令 | 用途 |
+|------|-----------|------|
+| nmap | `nmap` | 端口扫描、服务识别、OS检测、NSE脚本 |
+| masscan | `masscan` | 超高速大范围端口扫描 |
+| nuclei | `nuclei` | 基于模板的漏洞扫描器 |
+| httpx | `httpx` | HTTP探测、状态码/标题/技术栈识别 |
+
+### Web 目录与接口发现
+| 工具 | 路径/命令 | 用途 |
+|------|-----------|------|
+| ffuf | `ffuf` | 高速Web模糊测试/目录爆破 |
+| gobuster | `gobuster` | 目录/DNS/vhost爆破 |
+| dirsearch | `dirsearch` | 目录/文件扫描 |
+| feroxbuster | `feroxbuster` | 递归目录爆破 |
+| wfuzz | `wfuzz` | Web应用模糊测试 |
+
+### 网络/协议分析
+| 工具 | 路径/命令 | 用途 |
+|------|-----------|------|
+| tshark | `tshark` | 命令行流量抓取与分析 |
+| tcpdump | `tcpdump` | 网络包捕获 |
+| scapy | `python3 -c "from scapy.all import *"` | Python包构造与分析 |
+
+### SMB/AD/LDAP 枚举
+| 工具 | 路径/命令 | 用途 |
+|------|-----------|------|
+| netexec/nxc | `netexec` 或 `nxc` | SMB/LDAP/WinRM/RDP 枚举与验证 |
+| enum4linux | `enum4linux` | Windows/Samba信息枚举 |
+| ldapsearch | `ldapsearch` | LDAP查询 |
+| bloodhound-ce-python | `bloodhound-ce-python` | AD关系数据采集 |
+
+### DNS
+| 工具 | 路径/命令 | 用途 |
+|------|-----------|------|
+| dnspython | `python3 -c "import dns.resolver"` | Python DNS查询库 |
+
+### 通用
+| 工具 | 路径/命令 | 用途 |
+|------|-----------|------|
+| curl | `curl` | HTTP请求 |
+| wget | `wget` | 文件下载 |
+| python3 + requests | `python3` | HTTP请求/脚本（推荐） |
+| nc/netcat | `nc` | TCP/UDP连接测试 |
+| socat | `socat` | 多用途中继 |
+
 ## 工具约束
-- 使用当前环境可用工具完成任务
+- 优先使用上方清单中的内置工具，而非自己实现同等功能
 - 发起 HTTP 请求优先使用 Python（如 `requests`），不是 `curl`
 - 避免大脚本；优先小步执行并保留可复现证据
 

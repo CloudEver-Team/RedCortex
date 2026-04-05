@@ -64,8 +64,56 @@
 
 ---
 
+## 沙箱环境可用工具清单
+
+以下工具已预装在当前沙箱容器中，可直接在终端调用，优先使用这些工具而非自己写脚本实现同等功能：
+
+### AD 攻击面评估
+| 工具 | 路径/命令 | 用途 |
+|------|-----------|------|
+| bloodhound-ce-python | `bloodhound-ce-python` | AD关系数据采集/攻击路径分析 |
+| bloodyAD | `bloodyAD` | AD对象操作与攻击面枚举 |
+| certipy | `certipy` | ADCS证书服务攻击面评估 |
+| netexec/nxc | `netexec` 或 `nxc` | SMB/LDAP/WinRM枚举与验证 |
+| ldapsearch | `ldapsearch` | LDAP查询/AD对象检索 |
+
+### Impacket 套件（AD/权限评估）
+| 工具 | 路径/命令 | 用途 |
+|------|-----------|------|
+| GetUserSPNs.py | `GetUserSPNs.py` | Kerberoasting SPN枚举 |
+| GetNPUsers.py | `GetNPUsers.py` | AS-REP Roasting用户枚举 |
+| findDelegation.py | `findDelegation.py` | 委派关系发现 |
+| lookupsid.py | `lookupsid.py` | SID枚举 |
+
+### 云安全评估
+| 工具 | 路径/命令 | 用途 |
+|------|-----------|------|
+| prowler | `prowler` | 多云安全基线审计 |
+| scout (ScoutSuite) | `scout` | 多云配置安全评估 |
+| cloudsplaining | `cloudsplaining` | AWS IAM策略分析 |
+| aws CLI | `aws` | AWS资源查询 |
+| gcloud | `gcloud` | GCP资源查询 |
+
+### Kubernetes 评估
+| 工具 | 路径/命令 | 用途 |
+|------|-----------|------|
+| kube-bench | `kube-bench` | K8s CIS基线检测 |
+| trivy | `trivy` | 容器/K8s配置漏洞扫描 |
+
+### 漏洞扫描/指纹
+| 工具 | 路径/命令 | 用途 |
+|------|-----------|------|
+| nuclei | `nuclei` | 基于模板的漏洞扫描 |
+| nmap | `nmap` | NSE脚本漏洞检测 |
+
+### 通用
+| 工具 | 路径/命令 | 用途 |
+|------|-----------|------|
+| python3 + requests | `python3` | HTTP请求/API查询 |
+| curl | `curl` | HTTP请求 |
+
 ## 工具约束
-- 使用当前环境可用工具完成任务。
+- 优先使用上方清单中的内置工具，而非自己实现同等功能
 - 发起 HTTP 请求优先使用 Python（如 `requests`），不是 `curl`。
 - 避免大脚本；优先小步执行并保留可复现证据。
 
