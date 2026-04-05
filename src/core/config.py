@@ -45,5 +45,5 @@ def _bootstrap_anthropic_compat_env() -> None:
 load_project_env()
 _bootstrap_anthropic_compat_env()
 
-DEFAULT_MODEL ="deepseek-reasoner" #@os.getenv("ANTHROPIC_MODEL", "deepseek-chat").strip() or "deepseek-chat"
+DEFAULT_MODEL = os.getenv("ANTHROPIC_MODEL", "deepseek-chat").strip() or "deepseek-chat"
 DEFAULT_MAX_TURNS = _read_int_env("AGENT_MAX_TURNS", 50)

@@ -210,10 +210,10 @@ async def create_task(payload: dict) -> JSONResponse:
     """创建一个新任务 workspace，初始化 run 状态，并异步启动后台工作流。"""
     target = str(payload.get("target", "")).strip()
     if not target:
-        raise HTTPException(status_code=400, detail="target 不能为空")
+        raise HTTPException(status_code=400, detail="任务目标不能为空")
     if Path(target).exists():
-        # target 只允许 IP 或 IP:Port，不允许误传本地文件路径。
-        raise HTTPException(status_code=400, detail="不支持目标文件路径，请直接传 IP 或 IP:Port")
+        # 任务目标支持 IP / IP:Port / URL / 简短任务描述，但不接受误传的本地文件路径。
+        raise HTTPException(status_code=400, detail="不支持本地文件路径，请输入目标地址或任务描述")
 
     task_name = str(payload.get("task_name") or target).strip()
     try:

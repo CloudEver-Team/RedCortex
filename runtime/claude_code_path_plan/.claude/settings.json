@@ -3,10 +3,36 @@
     "allow": [
       "Glob",
       "Grep",
-      "Read",
-      "Edit",
-      "Write",
-      "TodoWrite"
+      "Read"
+    ],
+      "deny": [
+      "Agent(general-purpose)",
+      "Agent(statusline-setup)",
+      "Agent(Explore)",
+      "Agent(Plan)"
     ]
-  }
+  },
+   "disallowedTools": [
+    "Task",
+    "AskUserQuestion",
+    "Bash",
+    "CronCreate",
+    "CronDelete",
+    "CronList",
+    "Edit",
+    "EnterPlanMode",
+    "EnterWorktree",
+    "ExitPlanMode",
+    "ExitWorktree",
+    "NotebookEdit",
+    "TaskOutput",
+    "TaskStop",
+    "WebFetch",
+    "WebSearch",
+    "Write",
+    "Agent(general-purpose)",
+    "Agent(statusline-setup)",
+    "Agent(Explore)",
+    "Agent(Plan)"
+  ]
 }

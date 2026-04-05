@@ -790,7 +790,7 @@
     import ReactFlow, { Background, Controls, Handle, Position } from "https://esm.sh/reactflow@11.11.4?deps=react@18.3.1,react-dom@18.3.1";
 
     const h = React.createElement;
-    const defaultTarget = "http://10.50.1.182:40291/";
+    const defaultTarget = "";
     const defaultTaskName = "新建渗透任务";
     const arenaOptions = [
       { id: "arena-1", name: "第一赛区 · 识器·明理" },
@@ -2183,7 +2183,7 @@
             "div",
             { className: "sidebar-head" },
             h("h1", null, "任务管理"),
-            h("p", null, "新建任务后会立即启动一个工作流；点击历史任务即可查看该任务自己的可视化详情。"),
+            h("p", null, "新建任务后会立即启动一个工作流；任务目标优先填写 IP、IP:Port 或 URL，也支持简短任务描述。"),
           ),
           h(
             "div",
@@ -2198,7 +2198,7 @@
               className: "text-input",
               value: target,
               onChange: (event) => setTarget(event.target.value),
-              placeholder: "输入目标 IP 或 IP:Port",
+              placeholder: "优先输入 IP / IP:Port / URL，也可输入任务描述",
             }),
             h(
               "select",
@@ -2226,7 +2226,7 @@
             { className: "task-list" },
             tasks.length
               ? tasks.map((task) => renderTaskCard(task))
-              : h("p", { className: "task-empty" }, "暂无任务。先在上方输入任务名称和目标，然后创建第一个任务。"),
+              : h("p", { className: "task-empty" }, "暂无任务。先在上方输入任务名称和任务目标，然后创建第一个任务。"),
           ),
         ),
         h(
