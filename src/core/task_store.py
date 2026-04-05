@@ -45,6 +45,8 @@ def upsert_task(task_id: str, task_payload: Dict[str, Any]) -> Dict[str, Any]:
     with _TASK_STORE_LOCK:
         task_index = _read_task_index()
         current = task_index.get(task_id, {})
+        # 兼容旧版本残留字段：graphs/ 目录已经删除，这里顺手清理老元数据。
+        current.pop("graph_dir", None)
         now_text = datetime.now().isoformat()
         # 保留旧字段，再用本次 payload 覆盖；created_at 优先沿用原记录，避免每次更新都重置创建时间。
         task_record = {
@@ -58,10 +60,13 @@ def upsert_task(task_id: str, task_payload: Dict[str, Any]) -> Dict[str, Any]:
                 or now_text
             ),
         }
+<<<<<<< HEAD
         # 清理旧版本残留字段，避免已废弃元数据重新写回索引。
         task_record.pop("graph_dir", None)
         task_record.pop("input_dir", None)
         task_record.pop("running", None)
+=======
+>>>>>>> parent of 7896489 (Merge branch 'main' of https://github.com/Y0uYuGe/tecent_penetration)
         task_index[task_id] = task_record
         _write_task_index(task_index)
         return task_record

@@ -323,15 +323,26 @@
     }
 
     .detail-shell {
+<<<<<<< HEAD
       height: 100%;
+=======
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: 14px;
+>>>>>>> parent of 7896489 (Merge branch 'main' of https://github.com/Y0uYuGe/tecent_penetration)
       min-height: 0;
     }
 
     .content-grid {
       display: grid;
+<<<<<<< HEAD
       grid-template-columns: 760px 12px minmax(420px, 1fr);
       gap: 12px;
       height: 100%;
+=======
+      grid-template-rows: 360px minmax(0, 1fr);
+      gap: 14px;
+>>>>>>> parent of 7896489 (Merge branch 'main' of https://github.com/Y0uYuGe/tecent_penetration)
       min-height: 0;
     }
 
@@ -380,7 +391,13 @@
     }
 
     .detail-panel {
+<<<<<<< HEAD
       height: 100%;
+=======
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      gap: 14px;
+>>>>>>> parent of 7896489 (Merge branch 'main' of https://github.com/Y0uYuGe/tecent_penetration)
       min-height: 0;
       background: transparent;
       border: none;
@@ -394,7 +411,6 @@
     .file-viewer-panel {
       display: grid;
       grid-template-rows: auto minmax(0, 1fr);
-      height: 100%;
       min-height: 0;
       background: rgba(255, 253, 248, 0.88);
       border: 1px solid var(--line);
@@ -406,6 +422,7 @@
 
     .agent-log-list,
     .file-section {
+<<<<<<< HEAD
       min-height: 0;
       padding: 12px;
     }
@@ -449,6 +466,10 @@
     .file-section {
       overflow: hidden;
       padding: 10px;
+=======
+      overflow: auto;
+      padding: 14px;
+>>>>>>> parent of 7896489 (Merge branch 'main' of https://github.com/Y0uYuGe/tecent_penetration)
     }
 
     .agent-log-card {
@@ -711,6 +732,7 @@
       }
 
       .content-grid {
+<<<<<<< HEAD
         grid-template-columns: 1fr;
         grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
       }
@@ -726,10 +748,18 @@
 
       .detail-panel {
         min-height: 520px;
+=======
+        grid-template-rows: 520px auto;
       }
 
-      .agent-output-panel {
-        min-height: 0;
+      .graph-panel {
+        min-height: 520px;
+      }
+
+      .detail-panel {
+        grid-template-columns: 1fr;
+        min-height: 780px;
+>>>>>>> parent of 7896489 (Merge branch 'main' of https://github.com/Y0uYuGe/tecent_penetration)
       }
     }
   </style>
@@ -817,16 +847,16 @@
       if (!task) {
         return "idle";
       }
-      if (task.status) {
-        return task.status;
+      if (task.running || task.status === "running") {
+        return "running";
       }
-      if (task.success) {
+      if (task.success || task.status === "success") {
         return "success";
       }
-      if (task.error) {
+      if (task.status === "failed" || task.error) {
         return "failed";
       }
-      return "stopped";
+      return task.status || "stopped";
     }
 
     function formatShortTime(text) {
@@ -1249,10 +1279,14 @@
       const [files, setFiles] = useState([]);
       const [selectedFilePath, setSelectedFilePath] = useState("");
       const [selectedFileContent, setSelectedFileContent] = useState("");
+<<<<<<< HEAD
       const [taskResult, setTaskResult] = useState({ status: "stopped", success: false, flag: "", round_index: 0 });
       const [workspacePanelWidth, setWorkspacePanelWidth] = useState(defaultWorkspacePanelWidth);
       const [isNarrowLayout, setIsNarrowLayout] = useState(() => window.innerWidth <= narrowLayoutMaxWidth);
       const [isResizingPanels, setIsResizingPanels] = useState(false);
+=======
+      const [taskResult, setTaskResult] = useState({ running: false, success: false, flag: "", round_index: 0 });
+>>>>>>> parent of 7896489 (Merge branch 'main' of https://github.com/Y0uYuGe/tecent_penetration)
       const [submitting, setSubmitting] = useState(false);
       // 保存当前 SSE 连接实例，便于任务切换或组件卸载时主动关闭旧连接。
       const eventSourceRef = useRef(null);
@@ -1497,7 +1531,7 @@
           setFiles([]);
           setSelectedFilePath("");
           setSelectedFileContent("");
-          setTaskResult({ status: "stopped", success: false, flag: "", round_index: 0 });
+          setTaskResult({ running: false, success: false, flag: "", round_index: 0 });
           if (eventSourceRef.current) {
             eventSourceRef.current.close();
             eventSourceRef.current = null;
@@ -1522,7 +1556,7 @@
             setAgentStatus({ ...buildIdleAgentStatus(), ...(snapshot.agent_status || {}) });
             setAgentOutputs({ ...buildEmptyAgentOutputs(), ...(snapshot.agent_outputs || {}) });
             setFiles(snapshot.files || []);
-            setTaskResult(snapshot.result || { status: "stopped", success: false, flag: "", round_index: 0 });
+            setTaskResult(snapshot.result || { running: false, success: false, flag: "", round_index: 0 });
 
             if (eventSourceRef.current) {
               eventSourceRef.current.close();
@@ -1594,7 +1628,7 @@
                   // 任务成功结束 -> 更新 flag/状态，刷新左侧任务卡片，并关闭 SSE。
                   setTaskResult((current) => ({
                     ...current,
-                    status: "success",
+                    running: false,
                     success: true,
                     flag: payload.data?.flag || current.flag || "",
                     round_index: payload.round_index,
@@ -1605,7 +1639,7 @@
                   // 任务异常结束 -> 保存错误信息，刷新任务列表，并关闭 SSE。
                   setTaskResult((current) => ({
                     ...current,
-                    status: "failed",
+                    running: false,
                     success: false,
                     error: payload.data?.error || "workflow failed",
                     round_index: payload.round_index,
@@ -1624,7 +1658,7 @@
                   );
                   setTaskResult((current) => ({
                     ...current,
-                    status: "stopped",
+                    running: false,
                     success: false,
                     error: "",
                     round_index: payload.round_index,

@@ -36,6 +36,7 @@ WORKFLOW_AGENT_NAMES = [
 ]
 
 
+<<<<<<< HEAD
 def task_status_from_result(result: Dict[str, Any]) -> str:
     """把内部运行态归一化成对外输出和落盘统一使用的 status 字符串。"""
     if result.get("running"):
@@ -64,6 +65,8 @@ def export_run_result(result: Dict[str, Any]) -> Dict[str, Any]:
     return exported
 
 
+=======
+>>>>>>> parent of 7896489 (Merge branch 'main' of https://github.com/Y0uYuGe/tecent_penetration)
 def init_run_state(run_id: str) -> None:
     """初始化一个新 run 的内存状态，并立即尝试落第一版 run_state.json。"""
     RUN_EVENTS[run_id] = []
@@ -250,7 +253,7 @@ def snapshot_run(run_id: str) -> Dict[str, Any]:
         "agent_status": RUN_AGENT_STATUS.get(run_id, {}),
         "agent_outputs": RUN_AGENT_OUTPUTS.get(run_id, {}),
         "files": RUN_FILES.get(run_id, []),
-        "result": export_run_result(RUN_RESULTS.get(run_id, {})),
+        "result": RUN_RESULTS.get(run_id, {}),
     }
 
 
@@ -268,7 +271,7 @@ def persist_run_state(run_id: str) -> None:
         "agent_outputs": RUN_AGENT_OUTPUTS.get(run_id, {}),
         "agent_status": RUN_AGENT_STATUS.get(run_id, {}),
         "files": RUN_FILES.get(run_id, []),
-        "result": export_run_result(RUN_RESULTS.get(run_id, {})),
+        "result": RUN_RESULTS.get(run_id, {}),
     }
     state_path.write_text(
         json.dumps(payload, ensure_ascii=False, indent=2, default=str),
@@ -316,10 +319,14 @@ def restore_run_state(run_id: str, workspace_dir: str | Path) -> None:
     RUN_PAUSE_GATES[run_id] = asyncio.Event()
     RUN_PAUSE_GATES[run_id].set()
     result = payload.get("result", {}) if isinstance(payload.get("result"), dict) else {}
+<<<<<<< HEAD
     files_dir = str(result.pop("files_dir", "") or result.pop("input_dir", "")).strip()
     result.pop("running", None)
     status_text = str(result.pop("status", "")).strip()
+=======
+>>>>>>> parent of 7896489 (Merge branch 'main' of https://github.com/Y0uYuGe/tecent_penetration)
     # 服务重启后历史任务一律视为非 running，避免 UI 误以为后台协程还活着。
+    result["running"] = False
     RUN_RESULTS[run_id] = {
         "run_id": run_id,
         "running": False,
