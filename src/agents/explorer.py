@@ -8,6 +8,10 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from src.core.config import DEFAULT_MAX_TURNS, DEFAULT_MODEL
+from src.core.knowledge_tool import (
+    build_knowledge_tool_guidance,
+    get_knowledge_mcp_server,
+)
 from src.core.project_paths import DEFAULT_RUNTIME_DIR, PROJECT_ROOT
 from src.core.query_runner import log_agent_message
 from src.core.run_events import emit_agent_output, emit_workflow_progress
@@ -129,12 +133,14 @@ class ExplorerWorkerAgent:
             model=DEFAULT_MODEL,
             max_turns=DEFAULT_MAX_TURNS,
             permission_mode="bypassPermissions",
+            mcp_servers={"knowledge": get_knowledge_mcp_server()},
             setting_sources=["project"],
             thinking={"type": "disabled"},
         )
 
         pieces = []
         pieces.append(f"子agent身份: {agent_name}")
+        pieces.append(build_knowledge_tool_guidance())
         pieces.append(task_description.strip())
         if context:
             pieces.append(f"\nContext:\n{context}")
