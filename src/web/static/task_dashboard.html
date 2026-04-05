@@ -1321,6 +1321,7 @@
 
       const sequencedAgentOutputs = useMemo(() => {
         const combinedLogs = [];
+        const globalLogs = [];
         const sequenceIdsByAgent = Object.fromEntries(
           graphNodes.map(([agentName]) => [agentName, []]),
         );
@@ -1381,6 +1382,7 @@
             sequenceIdsByAgent[item.agent_name] = [];
           }
           const sequencedItem = { ...item, sequence_id: sequenceId };
+          globalLogs.push(sequencedItem);
           logsByAgent[item.agent_name].push(sequencedItem);
           const agentSequenceIds = sequenceIdsByAgent[item.agent_name];
           if (agentSequenceIds[agentSequenceIds.length - 1] !== sequenceId) {
@@ -1388,7 +1390,7 @@
           }
         });
 
-        return { globalLogs: combinedLogs, logsByAgent, sequenceIdsByAgent };
+        return { globalLogs, logsByAgent, sequenceIdsByAgent };
       }, [agentOutputs]);
 
       const nodes = useMemo(
