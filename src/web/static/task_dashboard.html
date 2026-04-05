@@ -89,6 +89,14 @@
       flex: 1;
     }
 
+    .panel-head-actions {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
     .sidebar-head h1,
     .panel-head h2 {
       margin: 0;
@@ -239,6 +247,10 @@
       background: var(--running);
     }
 
+    .task-status.paused {
+      background: #b6791f;
+    }
+
     .task-status.success {
       background: var(--done);
     }
@@ -287,6 +299,13 @@
       border-color: #d19a44;
       color: #9a6218;
       background: #fff4df;
+    }
+
+    .task-action-button.pause,
+    .task-action-button.resume {
+      border-color: #b9a572;
+      color: #7a5a17;
+      background: #fff8e6;
     }
 
     .task-action-button.delete {
@@ -415,6 +434,16 @@
       padding: 3px 8px;
       background: #e7f0ea;
       color: var(--running);
+    }
+
+    .log-agent-pill {
+      border-radius: 999px;
+      padding: 3px 8px;
+      background: #eef0f5;
+      color: #4b5c7b;
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
     }
 
     .file-section {
@@ -715,6 +744,13 @@
     const h = React.createElement;
     const defaultTarget = "http://10.50.1.182:40291/";
     const defaultTaskName = "新建渗透任务";
+    const arenaOptions = [
+      { id: "arena-1", name: "第一赛区 · 识器·明理" },
+      { id: "arena-2", name: "第二赛区 · 洞见·虚实" },
+      { id: "arena-3", name: "第三赛区 · 执刃·循迹" },
+      { id: "arena-4", name: "第四赛区 · 铸剑·止戈" },
+    ];
+    const arenaNameById = Object.fromEntries(arenaOptions.map((item) => [item.id, item.name]));
     const narrowLayoutMaxWidth = 1280;
     const dividerWidth = 12;
     const workspacePanelMinWidth = 660;
@@ -761,6 +797,9 @@
       ["EX-04-ad-lateral-privesc", "context-summarizer"],
       ["EX-05-redteam-initialaccess-c2", "context-summarizer"],
     ];
+    const graphNodeLabelById = Object.fromEntries(
+      graphNodes.map(([agentName, label]) => [agentName, label]),
+    );
 
     function buildIdleAgentStatus() {
       return Object.fromEntries(graphNodes.map(([agentName]) => [agentName, "idle"]));
@@ -768,6 +807,10 @@
 
     function buildEmptyAgentOutputs() {
       return Object.fromEntries(graphNodes.map(([agentName]) => [agentName, []]));
+    }
+
+    function formatAgentDisplayName(agentName) {
+      return graphNodeLabelById[agentName] || String(agentName || "");
     }
 
     function formatStatusText(task) {
@@ -1195,11 +1238,13 @@
       // 任务表单、任务列表、当前任务详情、节点状态、日志桶、文件预览和 SSE 连接状态。
       const [taskName, setTaskName] = useState(defaultTaskName);
       const [target, setTarget] = useState(defaultTarget);
+      const [arenaId, setArenaId] = useState(arenaOptions[0].id);
       const [tasks, setTasks] = useState([]);
       const [activeTaskId, setActiveTaskId] = useState("");
       const [agentStatus, setAgentStatus] = useState(buildIdleAgentStatus);
       const [agentOutputs, setAgentOutputs] = useState(buildEmptyAgentOutputs);
       const [selectedAgentName, setSelectedAgentName] = useState("information-gathering-main");
+      const [logScopeMode, setLogScopeMode] = useState("selected");
       const [logFilterMode, setLogFilterMode] = useState("effective");
       const [files, setFiles] = useState([]);
       const [selectedFilePath, setSelectedFilePath] = useState("");
@@ -1288,7 +1333,7 @@
           }
         });
 
-        return { logsByAgent, sequenceIdsByAgent };
+        return { globalLogs: combinedLogs, logsByAgent, sequenceIdsByAgent };
       }, [agentOutputs]);
 
       const nodes = useMemo(
@@ -1586,6 +1631,24 @@
                   }));
                   refreshTasks(activeTaskIdRef.current).catch((error) => console.error(error));
                   source.close();
+                } else if (payload.event_name === "run_paused") {
+                  // 到达安全点后真正进入 paused；SSE 保持不断开，等待恢复后继续收增量日志。
+                  setTaskResult((current) => ({
+                    ...current,
+                    status: "paused",
+                    success: false,
+                    round_index: payload.round_index,
+                  }));
+                  refreshTasks(activeTaskIdRef.current).catch((error) => console.error(error));
+                } else if (payload.event_name === "run_resumed") {
+                  // 从安全点恢复执行后，把任务状态切回 running。
+                  setTaskResult((current) => ({
+                    ...current,
+                    status: "running",
+                    success: false,
+                    round_index: payload.round_index,
+                  }));
+                  refreshTasks(activeTaskIdRef.current).catch((error) => console.error(error));
                 }
               }
 
@@ -1623,37 +1686,44 @@
       }, [activeTaskId, refreshTasks]);
 
       const allSelectedLogs = sequencedAgentOutputs.logsByAgent[selectedAgentName] || [];
-      const effectiveSelectedLogs = allSelectedLogs.filter((item) => isEffectiveLog(item.message));
-      const toolSelectedLogs = allSelectedLogs.filter((item) => isToolInteractionLog(item.message));
-      const resultSelectedLogs = allSelectedLogs.filter((item) => isResultLog(item.message));
+      const allGlobalLogs = sequencedAgentOutputs.globalLogs || [];
+      const baseLogs = logScopeMode === "global" ? allGlobalLogs : allSelectedLogs;
+      const effectiveSelectedLogs = baseLogs.filter((item) => isEffectiveLog(item.message));
+      const toolSelectedLogs = baseLogs.filter((item) => isToolInteractionLog(item.message));
+      const resultSelectedLogs = baseLogs.filter((item) => isResultLog(item.message));
       const selectedLogs = logFilterMode === "all"
-        ? allSelectedLogs
+        ? baseLogs
         : logFilterMode === "tool"
           ? toolSelectedLogs
           : logFilterMode === "result"
             ? resultSelectedLogs
             : effectiveSelectedLogs;
+      const logScopeTitle = logScopeMode === "global"
+        ? "全局消息"
+        : formatAgentDisplayName(selectedAgentName);
       const logFilterSummaryText = logFilterMode === "all"
-        ? `当前显示全部 ${selectedLogs.length} 条`
+        ? `当前显示${logScopeMode === "global" ? "全局" : "当前节点"}全部 ${selectedLogs.length} 条`
         : logFilterMode === "tool"
-          ? `当前显示工具调用 ${selectedLogs.length} 条，共 ${allSelectedLogs.length} 条`
+          ? `当前显示工具调用 ${selectedLogs.length} 条，共 ${baseLogs.length} 条`
           : logFilterMode === "result"
-            ? `当前显示最终结果 ${selectedLogs.length} 条，共 ${allSelectedLogs.length} 条`
-            : `当前显示有效 ${selectedLogs.length} 条，共 ${allSelectedLogs.length} 条`;
-      const emptyLogFilterText = logFilterMode === "effective" && allSelectedLogs.length
-        ? "当前 agent 暂无有效消息，可切换其他筛选查看完整日志。"
-        : logFilterMode === "tool" && allSelectedLogs.length
-          ? "当前 agent 暂无工具调用消息，可切换其他筛选查看完整日志。"
-          : logFilterMode === "result" && allSelectedLogs.length
-            ? "当前 agent 暂无最终结果消息，可切换其他筛选查看完整日志。"
-            : "这个 agent 暂时还没有输出。";
+            ? `当前显示最终结果 ${selectedLogs.length} 条，共 ${baseLogs.length} 条`
+            : `当前显示有效 ${selectedLogs.length} 条，共 ${baseLogs.length} 条`;
+      const emptyLogFilterText = logFilterMode === "effective" && baseLogs.length
+        ? `当前${logScopeMode === "global" ? "范围" : "节点"}暂无有效消息，可切换其他筛选查看完整日志。`
+        : logFilterMode === "tool" && baseLogs.length
+          ? `当前${logScopeMode === "global" ? "范围" : "节点"}暂无工具调用消息，可切换其他筛选查看完整日志。`
+          : logFilterMode === "result" && baseLogs.length
+            ? `当前${logScopeMode === "global" ? "范围" : "节点"}暂无最终结果消息，可切换其他筛选查看完整日志。`
+            : logScopeMode === "global"
+              ? "当前任务暂时还没有任何日志输出。"
+              : "这个 agent 暂时还没有输出。";
       const selectedLogGroups = useMemo(() => {
         const groups = [];
         selectedLogs.forEach((item) => {
           const currentSequenceId = item.sequence_id || 0;
           const lastGroup = groups[groups.length - 1];
           if (!lastGroup || lastGroup.sequence_id !== currentSequenceId) {
-            groups.push({ sequence_id: currentSequenceId, logs: [item] });
+            groups.push({ sequence_id: currentSequenceId, agent_name: item.agent_name, logs: [item] });
             return;
           }
           lastGroup.logs.push(item);
@@ -1676,6 +1746,7 @@
             body: JSON.stringify({
               task_name: taskName.trim() || target.trim() || defaultTaskName,
               target,
+              arena: arenaId,
             }),
           });
           const payload = await response.json();
@@ -1709,6 +1780,26 @@
         await refreshTasks(activeTaskIdRef.current || taskId);
       }
 
+      async function pauseTask(taskId) {
+        // 请求任务在下一个安全点暂停，不会粗暴打断当前正在执行的 agent。
+        const response = await fetch(`/api/tasks/${taskId}/pause`, { method: "POST" });
+        const payload = await response.json();
+        if (!response.ok) {
+          throw new Error(payload.detail || "暂停任务失败");
+        }
+        await refreshTasks(activeTaskIdRef.current || taskId);
+      }
+
+      async function resumeTask(taskId) {
+        // 恢复一个已暂停任务，让后台协程从安全点继续往下执行。
+        const response = await fetch(`/api/tasks/${taskId}/resume`, { method: "POST" });
+        const payload = await response.json();
+        if (!response.ok) {
+          throw new Error(payload.detail || "恢复任务失败");
+        }
+        await refreshTasks(activeTaskIdRef.current || taskId);
+      }
+
       async function deleteTask(taskId) {
         // 删除任务前先确认；后端会清理任务索引、内存状态和 workspace 目录。
         if (!window.confirm("确定删除这个任务及其运行文件吗？")) {
@@ -1729,6 +1820,8 @@
         // 左侧任务卡片：展示任务名、目标、轮次、flag、创建时间，以及终止/删除按钮。
         const taskStatus = formatStatusText(task);
         const isRunningTask = taskStatus === "running";
+        const isPausedTask = taskStatus === "paused";
+        const arenaName = task.arena_name || arenaNameById[task.arena] || "未指定赛区";
         return h(
           "div",
           {
@@ -1746,24 +1839,41 @@
           h(
             "div",
             { className: "task-meta" },
-            `round ${task.round_index || 0} · flag ${task.flag || "-"}\n创建 ${formatShortTime(task.created_at)}\n${task.task_id}`,
+            `赛区 ${arenaName}\nround ${task.round_index || 0} · flag ${task.flag || "-"}\n创建 ${formatShortTime(task.created_at)}\n${task.task_id}`,
           ),
           h(
             "div",
             { className: "task-actions" },
-            isRunningTask
-              ? h(
-                  "button",
-                  {
-                    type: "button",
-                    className: "task-action-button stop",
-                    onClick: (event) => {
-                      event.stopPropagation();
-                      stopTask(task.task_id).catch((error) => alert(error.message || String(error)));
+            isRunningTask || isPausedTask
+              ? [
+                  h(
+                    "button",
+                    {
+                      key: `${task.task_id}-pause-toggle`,
+                      type: "button",
+                      className: `task-action-button ${isPausedTask ? "resume" : "pause"}`,
+                      onClick: (event) => {
+                        event.stopPropagation();
+                        (isPausedTask ? resumeTask(task.task_id) : pauseTask(task.task_id))
+                          .catch((error) => alert(error.message || String(error)));
+                      },
                     },
-                  },
-                  "终止",
-                )
+                    isPausedTask ? "恢复" : "暂停",
+                  ),
+                  h(
+                    "button",
+                    {
+                      key: `${task.task_id}-stop`,
+                      type: "button",
+                      className: "task-action-button stop",
+                      onClick: (event) => {
+                        event.stopPropagation();
+                        stopTask(task.task_id).catch((error) => alert(error.message || String(error)));
+                      },
+                    },
+                    "终止",
+                  ),
+                ]
               : h(
                   "button",
                   {
@@ -1891,47 +2001,73 @@
 	                  h(
 	                    "div",
 	                    { className: "panel-head-copy" },
-	                    h("h2", null, selectedAgentName),
+	                    h("h2", null, logScopeTitle),
 	                    h("p", null, logFilterSummaryText),
 	                  ),
 	                  h(
 	                    "div",
-	                    { className: "log-filter-toggle" },
+	                    { className: "panel-head-actions" },
 	                    h(
-	                      "button",
-	                      {
-	                        type: "button",
-	                        className: `log-filter-button ${logFilterMode === "effective" ? "is-active" : ""}`,
-	                        onClick: () => setLogFilterMode("effective"),
-	                      },
-	                      `有效消息 ${effectiveSelectedLogs.length}`,
+	                      "div",
+	                      { className: "log-filter-toggle" },
+	                      h(
+	                        "button",
+	                        {
+	                          type: "button",
+	                          className: `log-filter-button ${logScopeMode === "selected" ? "is-active" : ""}`,
+	                          onClick: () => setLogScopeMode("selected"),
+	                        },
+	                        "当前节点",
+	                      ),
+	                      h(
+	                        "button",
+	                        {
+	                          type: "button",
+	                          className: `log-filter-button ${logScopeMode === "global" ? "is-active" : ""}`,
+	                          onClick: () => setLogScopeMode("global"),
+	                        },
+	                        "全局消息",
+	                      ),
 	                    ),
 	                    h(
-	                      "button",
-	                      {
-	                        type: "button",
-	                        className: `log-filter-button ${logFilterMode === "tool" ? "is-active" : ""}`,
-	                        onClick: () => setLogFilterMode("tool"),
-	                      },
-	                      `工具调用 ${toolSelectedLogs.length}`,
-	                    ),
-	                    h(
-	                      "button",
-	                      {
-	                        type: "button",
-	                        className: `log-filter-button ${logFilterMode === "result" ? "is-active" : ""}`,
-	                        onClick: () => setLogFilterMode("result"),
-	                      },
-	                      `最终结果 ${resultSelectedLogs.length}`,
-	                    ),
-	                    h(
-	                      "button",
-	                      {
-	                        type: "button",
-	                        className: `log-filter-button ${logFilterMode === "all" ? "is-active" : ""}`,
-	                        onClick: () => setLogFilterMode("all"),
-	                      },
-	                      `所有消息 ${allSelectedLogs.length}`,
+	                      "div",
+	                      { className: "log-filter-toggle" },
+	                      h(
+	                        "button",
+	                        {
+	                          type: "button",
+	                          className: `log-filter-button ${logFilterMode === "effective" ? "is-active" : ""}`,
+	                          onClick: () => setLogFilterMode("effective"),
+	                        },
+	                        `有效消息 ${effectiveSelectedLogs.length}`,
+	                      ),
+	                      h(
+	                        "button",
+	                        {
+	                          type: "button",
+	                          className: `log-filter-button ${logFilterMode === "tool" ? "is-active" : ""}`,
+	                          onClick: () => setLogFilterMode("tool"),
+	                        },
+	                        `工具调用 ${toolSelectedLogs.length}`,
+	                      ),
+	                      h(
+	                        "button",
+	                        {
+	                          type: "button",
+	                          className: `log-filter-button ${logFilterMode === "result" ? "is-active" : ""}`,
+	                          onClick: () => setLogFilterMode("result"),
+	                        },
+	                        `最终结果 ${resultSelectedLogs.length}`,
+	                      ),
+	                      h(
+	                        "button",
+	                        {
+	                          type: "button",
+	                          className: `log-filter-button ${logFilterMode === "all" ? "is-active" : ""}`,
+	                          onClick: () => setLogFilterMode("all"),
+	                        },
+	                        `所有消息 ${baseLogs.length}`,
+	                      ),
 	                    ),
 	                  ),
 	                ),
@@ -1943,11 +2079,14 @@
 	                  ? selectedLogGroups.map((group) =>
 	                      h(
 	                        "section",
-	                        { className: "log-segment", key: `${selectedAgentName}-segment-${group.sequence_id}` },
+	                        { className: "log-segment", key: `${logScopeMode}-${group.agent_name}-${group.sequence_id}` },
 	                        h(
 	                          "div",
 	                          { className: "log-segment-head" },
 	                          h("span", { className: "log-segment-label" }, `序号 ${group.sequence_id}`),
+	                          logScopeMode === "global"
+	                            ? h("span", { className: "log-agent-pill" }, formatAgentDisplayName(group.agent_name))
+	                            : null,
 	                          h("span", null, `${group.logs.length} 条输出`),
 	                        ),
 	                        group.logs.map((item, index) =>
@@ -1963,6 +2102,9 @@
 	                                h(
 	                                  "div",
 	                                  { className: "log-meta-left" },
+	                                  logScopeMode === "global"
+	                                    ? h("span", { className: "log-agent-pill" }, formatAgentDisplayName(item.agent_name))
+	                                    : null,
 	                                  h("span", null, `round ${item.round_index}`),
 	                                  getLogMessageType(item.message)
 	                                    ? h("span", { className: "log-type-pill" }, getLogMessageType(item.message))
@@ -2025,6 +2167,17 @@
               onChange: (event) => setTarget(event.target.value),
               placeholder: "输入目标 IP 或 IP:Port",
             }),
+            h(
+              "select",
+              {
+                className: "text-input",
+                value: arenaId,
+                onChange: (event) => setArenaId(event.target.value),
+              },
+              arenaOptions.map((arena) =>
+                h("option", { key: arena.id, value: arena.id }, arena.name),
+              ),
+            ),
             h(
               "button",
               {

@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from typing import Any, Dict, List
 
+from src.core.run_events import wait_if_run_paused
+
 
 def parse_json_response(response_text: str) -> Dict[str, Any]:
     """尽量从 agent 文本输出里解析 JSON 对象；解析失败返回空 dict 交给上层兜底。"""
@@ -103,6 +105,7 @@ async def run_information_gathering_group(
     worker_results: List[Dict[str, Any]] = []
 
     for _ in range(max_rounds):
+        await wait_if_run_paused()
         # 主 agent 每轮都同时看到最新 topology 快照和历史 worker 结果，用于决定继续派发还是保存。
         prompt = "\n\n".join(
             [
@@ -144,6 +147,7 @@ async def run_information_gathering_group(
             return result
 
         for agent_name, task_description in zip(planned_agent_names, worker_task_descriptions):
+            await wait_if_run_paused()
             # worker 结果结构化后累计起来，下一轮再回灌给主 agent 做归纳和决策。
             raw_result = await explorer_worker.run_named_task(task_description, agent_name=agent_name)
             result_payload = parse_json_response(raw_result) or raw_result
@@ -188,6 +192,7 @@ async def run_exploitation_group(
     worker_results: List[Dict[str, Any]] = []
 
     for _ in range(max_rounds):
+        await wait_if_run_paused()
         # 和信息收集阶段类似，主 agent 每轮读取 topology + 历史 worker 结果再拆下一轮任务。
         prompt = "\n\n".join(
             [
@@ -236,6 +241,7 @@ async def run_exploitation_group(
             result["worker_agent_names"],
             result["worker_task_descriptions"],
         ):
+            await wait_if_run_paused()
             # 本轮每个 worker 的原始任务和结构化结果都保留下来，方便下一轮主 agent 复盘。
             raw_result = await exploiter_worker.run_named_task(task_description, agent_name=agent_name)
             result_payload = parse_json_response(raw_result) or raw_result

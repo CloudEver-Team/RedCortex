@@ -21,6 +21,7 @@ RUN_EVENTS: Dict[str, list[Dict[str, Any]]] = {}
 RUN_AGENT_OUTPUTS: Dict[str, Dict[str, list[Dict[str, Any]]]] = {}
 RUN_AGENT_STATUS: Dict[str, Dict[str, str]] = {}
 RUN_FILES: Dict[str, list[Dict[str, str]]] = {}
+RUN_PAUSE_GATES: Dict[str, asyncio.Event] = {}
 RUN_SUBSCRIBERS: Dict[str, list[asyncio.Queue]] = {}
 RUN_RESULTS: Dict[str, Dict[str, Any]] = {}
 RUN_STATE_FILE_NAME = "run_state.json"
@@ -39,6 +40,8 @@ def task_status_from_result(result: Dict[str, Any]) -> str:
     """把内部运行态归一化成对外输出和落盘统一使用的 status 字符串。"""
     if result.get("running"):
         return "running"
+    if result.get("paused"):
+        return "paused"
     if result.get("success"):
         return "success"
     if result.get("cancelled"):
@@ -53,6 +56,8 @@ def export_run_result(result: Dict[str, Any]) -> Dict[str, Any]:
     exported = dict(result)
     files_dir = str(exported.pop("files_dir", "") or exported.pop("input_dir", "")).strip()
     exported.pop("running", None)
+    exported.pop("paused", None)
+    exported.pop("pause_requested", None)
     if files_dir:
         exported["files_dir"] = files_dir
     exported["status"] = task_status_from_result(result)
@@ -65,15 +70,71 @@ def init_run_state(run_id: str) -> None:
     RUN_AGENT_OUTPUTS[run_id] = {agent_name: [] for agent_name in WORKFLOW_AGENT_NAMES}
     RUN_AGENT_STATUS[run_id] = {agent_name: "idle" for agent_name in WORKFLOW_AGENT_NAMES}
     RUN_FILES[run_id] = []
+    RUN_PAUSE_GATES[run_id] = asyncio.Event()
+    RUN_PAUSE_GATES[run_id].set()
     RUN_SUBSCRIBERS[run_id] = []
     RUN_RESULTS[run_id] = {
         "run_id": run_id,
         "running": True,
+        "paused": False,
+        "pause_requested": False,
         "success": False,
         "flag": "",
         "round_index": 0,
     }
     persist_run_state(run_id)
+
+
+def _ensure_pause_gate(run_id: str) -> asyncio.Event:
+    """返回 run 对应的暂停闸门；默认 set 表示允许运行。"""
+    gate = RUN_PAUSE_GATES.get(run_id)
+    if gate is None:
+        gate = asyncio.Event()
+        gate.set()
+        RUN_PAUSE_GATES[run_id] = gate
+    return gate
+
+
+def request_run_pause(run_id: str) -> None:
+    """请求在下一个安全点暂停任务，不会强行打断当前正在执行的 agent。"""
+    if not run_id:
+        return
+    RUN_RESULTS.setdefault(run_id, {})
+    RUN_RESULTS[run_id]["pause_requested"] = True
+    _ensure_pause_gate(run_id).clear()
+    persist_run_state(run_id)
+
+
+def resume_run(run_id: str) -> bool:
+    """恢复一个已暂停或待暂停的任务；返回恢复前是否已处于 paused。"""
+    if not run_id:
+        return False
+    RUN_RESULTS.setdefault(run_id, {})
+    was_paused = bool(RUN_RESULTS[run_id].get("paused"))
+    RUN_RESULTS[run_id]["pause_requested"] = False
+    RUN_RESULTS[run_id]["paused"] = False
+    if not RUN_RESULTS[run_id].get("success") and not RUN_RESULTS[run_id].get("cancelled") and not RUN_RESULTS[run_id].get("error"):
+        RUN_RESULTS[run_id]["running"] = True
+    _ensure_pause_gate(run_id).set()
+    persist_run_state(run_id)
+    return was_paused
+
+
+async def wait_if_run_paused() -> None:
+    """在安全点检查当前 run 是否应暂停；若已请求暂停，则挂起到恢复。"""
+    run_id = CURRENT_RUN_ID.get().strip()
+    if not run_id:
+        return
+    gate = _ensure_pause_gate(run_id)
+    if gate.is_set():
+        return
+
+    result = RUN_RESULTS.setdefault(run_id, {})
+    if not result.get("paused"):
+        result["paused"] = True
+        result["running"] = False
+        emit_workflow_progress("run_paused", data={"status": "paused"})
+    await gate.wait()
 
 
 def set_run_context(run_id: str, round_index: int) -> None:
@@ -224,6 +285,8 @@ def restore_run_state(run_id: str, workspace_dir: str | Path) -> None:
         init_run_state(run_id)
         RUN_RESULTS[run_id]["workspace_dir"] = str(workspace_dir)
         RUN_RESULTS[run_id]["running"] = False
+        RUN_RESULTS[run_id]["paused"] = False
+        RUN_RESULTS[run_id]["pause_requested"] = False
         persist_run_state(run_id)
         return
 
@@ -250,14 +313,18 @@ def restore_run_state(run_id: str, workspace_dir: str | Path) -> None:
         if isinstance(payload.get("files"), list)
         else []
     )
+    RUN_PAUSE_GATES[run_id] = asyncio.Event()
+    RUN_PAUSE_GATES[run_id].set()
     result = payload.get("result", {}) if isinstance(payload.get("result"), dict) else {}
     files_dir = str(result.pop("files_dir", "") or result.pop("input_dir", "")).strip()
     result.pop("running", None)
-    result.pop("status", None)
+    status_text = str(result.pop("status", "")).strip()
     # 服务重启后历史任务一律视为非 running，避免 UI 误以为后台协程还活着。
     RUN_RESULTS[run_id] = {
         "run_id": run_id,
         "running": False,
+        "paused": False,
+        "pause_requested": False,
         "success": False,
         "flag": "",
         "round_index": 0,
@@ -265,4 +332,10 @@ def restore_run_state(run_id: str, workspace_dir: str | Path) -> None:
         "workspace_dir": str(workspace_dir),
         "files_dir": files_dir,
     }
+    if status_text == "success":
+        RUN_RESULTS[run_id]["success"] = True
+    elif status_text == "failed":
+        RUN_RESULTS[run_id]["error"] = str(result.get("error", "")).strip() or "restored failed task"
+    elif status_text == "stopped":
+        RUN_RESULTS[run_id]["cancelled"] = True
     RUN_SUBSCRIBERS.setdefault(run_id, [])

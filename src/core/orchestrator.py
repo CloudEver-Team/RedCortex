@@ -13,11 +13,12 @@ from src.agents.exploiter import ExploiterAgent, ExploiterWorkerAgent
 from src.agents.explorer import ExplorerAgent, ExplorerWorkerAgent
 from src.agents.path_planner import PathPlannerAgent
 from src.agents.summarizer import SummarizerAgent
+from src.core.arena_profiles import ARENA_NAME_BY_ID
 from src.core.project_paths import (
     DEFAULT_RUNTIME_DIR,
     PROJECT_ROOT,
 )
-from src.core.run_events import emit_workflow_progress
+from src.core.run_events import emit_workflow_progress, wait_if_run_paused
 from src.core.topology_loader import read_text_file
 from src.core.worker_runtime import (
     EXPLOIT_WORKERS,
@@ -145,13 +146,35 @@ class SystemOrchestrator:
         except ValueError:
             return str(node_file)
 
-    async def run(self, topology_input: str) -> Dict[str, Any]:
-        """执行一整轮四阶段工作流，并返回各阶段结构化结果和本轮是否已拿到 flag。"""
+    def _build_report(self, arena_id: str) -> Dict[str, Any]:
+        """构造单轮报告基础结构；重复阶段额外记录进 stage_reports。"""
+        return {
+            "arena": arena_id,
+            "arena_name": ARENA_NAME_BY_ID.get(arena_id, arena_id),
+            "success": False,
+            "flag": "",
+            "topology_file": str(self.topology_file),
+            "stage_reports": [],
+        }
+
+    def _remember_stage_result(self, report: Dict[str, Any], stage_name: str, result: Dict[str, Any]) -> None:
+        """记录阶段结果；同名阶段覆盖最新结果，同时把每次执行都保存在 stage_reports。"""
+        report[stage_name] = result
+        report.setdefault("stage_reports", []).append({"stage": stage_name, "result": result})
+
+    def _finalize_report(self, report: Dict[str, Any], *, flag: str = "") -> Dict[str, Any]:
+        """补齐轮次终态字段，供入口层判断是否继续下一轮。"""
+        report["flag"] = flag.strip()
+        report["success"] = bool(report["flag"])
+        report["event_count"] = self.event_count
+        return report
+
+    def _ensure_target_files(self, topology_input: str) -> None:
+        """首次运行时准备 topology.md 和默认目标节点文件。"""
         target_text = topology_input.strip()
         if not target_text:
             raise ValueError("target input is empty")
 
-        topology_file = self.topology_file
         target_node_name = "target-01"
         target_node_file = (self.files_dir / f"{target_node_name}.md").resolve()
         if not target_node_file.exists():
@@ -181,7 +204,7 @@ class SystemOrchestrator:
                     "file_kind": "node",
                 },
             )
-        if not topology_file.exists():
+        if not self.topology_file.exists():
             # 首次运行时初始化 topology.md，并登记默认目标节点文件引用。
             topology_seed = "\n".join(
                 [
@@ -191,19 +214,105 @@ class SystemOrchestrator:
                     f"- target_node_file: {self._format_node_file_ref(target_node_file)}",
                 ]
             )
-            self._write_text(topology_file, topology_seed)
+            self._write_text(self.topology_file, topology_seed)
             emit_workflow_progress(
                 "file_updated",
                 agent_name="information-gathering-main",
                 data={
-                    "file_path": str(topology_file),
+                    "file_path": str(self.topology_file),
                     "file_kind": "topology",
                 },
             )
-        self._log_event("topology_loaded", topology_path=str(topology_file))
-        topology_text = read_text_file(topology_file)
 
-        # 阶段 1：信息收集主 agent 读拓扑和历史 worker 结果，决定保存事实还是继续派发 worker。
+    def _ensure_node_file(self, node_id: str, agent_name: str) -> Path:
+        """确保节点文件存在；若是首次发现节点，则补建空节点文件并发事件。"""
+        node_file = (self.files_dir / f"{node_id}.md").resolve()
+        if node_file.exists():
+            return node_file
+
+        node_seed = "\n".join(
+            [
+                f"# Node: {node_id}",
+                "",
+                f"- node_name: {node_id}",
+            ]
+        )
+        self._write_text(node_file, node_seed)
+        emit_workflow_progress(
+            "topology_node_created",
+            agent_name=agent_name,
+            data={
+                "topology_node_id": node_id,
+                "node_file_path": str(node_file),
+            },
+        )
+        return node_file
+
+    def _append_incremental_updates(self, agent_name: str, result: Dict[str, Any]) -> None:
+        """把信息收集/路径规划/漏洞利用阶段产出的增量结果追加到 topology/node 文件。"""
+        for item in result.get("save_to_topology", []):
+            self._append_text(self.topology_file, str(item))
+            emit_workflow_progress(
+                "file_updated",
+                agent_name=agent_name,
+                data={
+                    "file_path": str(self.topology_file),
+                    "file_kind": "topology",
+                },
+            )
+        for item in result.get("save_to_nodes", []):
+            if not isinstance(item, dict):
+                continue
+            node_id = str(item.get("node_id", "")).strip()
+            content = str(item.get("content", "")).strip()
+            if not node_id or not content:
+                continue
+            node_file = self._ensure_node_file(node_id, agent_name)
+            self._append_text(node_file, content)
+            emit_workflow_progress(
+                "file_updated",
+                agent_name=agent_name,
+                data={
+                    "file_path": str(node_file),
+                    "file_kind": "node",
+                },
+            )
+
+    def _apply_summarization_updates(self, summarization_result: Dict[str, Any]) -> None:
+        """把上下文精简阶段输出的完整 topology/node 内容覆盖写回文件。"""
+        topology_content = str(summarization_result.get("topology_content", "")).strip()
+        if topology_content:
+            self._write_text(self.topology_file, topology_content)
+            emit_workflow_progress(
+                "file_updated",
+                agent_name="context-summarizer",
+                data={
+                    "file_path": str(self.topology_file),
+                    "file_kind": "topology",
+                },
+            )
+        for item in summarization_result.get("node_contents", []):
+            if not isinstance(item, dict):
+                continue
+            node_id = str(item.get("node_id", "")).strip()
+            content = str(item.get("content", "")).strip()
+            if not node_id or not content:
+                continue
+            node_file = (self.files_dir / f"{node_id}.md").resolve()
+            self._write_text(node_file, content)
+            emit_workflow_progress(
+                "file_updated",
+                agent_name="context-summarizer",
+                data={
+                    "file_path": str(node_file),
+                    "file_kind": "node",
+                },
+            )
+
+    async def _run_information_gathering_stage(self) -> Dict[str, Any]:
+        """执行一轮信息收集阶段并把增量结果落盘。"""
+        await wait_if_run_paused()
+        topology_text = read_text_file(self.topology_file)
         emit_workflow_progress("node_started", agent_name="information-gathering-main")
         try:
             info_result = await run_information_gathering_group(
@@ -218,61 +327,19 @@ class SystemOrchestrator:
                 data={"status": "error"},
             )
             raise
-        for item in info_result.get("save_to_topology", []):
-            self._append_text(topology_file, str(item))
-            emit_workflow_progress(
-                "file_updated",
-                agent_name="information-gathering-main",
-                data={
-                    "file_path": str(topology_file),
-                    "file_kind": "topology",
-                },
-            )
-        for item in info_result.get("save_to_nodes", []):
-            if not isinstance(item, dict):
-                continue
-            node_id = str(item.get("node_id", "")).strip()
-            content = str(item.get("content", "")).strip()
-            if not node_id or not content:
-                continue
-            node_file = (self.files_dir / f"{node_id}.md").resolve()
-            if not node_file.exists():
-                # worker 发现新节点时自动补建节点文件，并通知前端文件列表新增节点。
-                node_seed = "\n".join(
-                    [
-                        f"# Node: {node_id}",
-                        "",
-                        f"- node_name: {node_id}",
-                    ]
-                )
-                self._write_text(node_file, node_seed)
-                emit_workflow_progress(
-                    "topology_node_created",
-                    agent_name="information-gathering-main",
-                    data={
-                        "topology_node_id": node_id,
-                        "node_file_path": str(node_file),
-                    },
-                )
-            self._append_text(node_file, content)
-            emit_workflow_progress(
-                "file_updated",
-                agent_name="information-gathering-main",
-                data={
-                    "file_path": str(node_file),
-                    "file_kind": "node",
-                },
-            )
+        self._append_incremental_updates("information-gathering-main", info_result)
         self._log_event("information_gathering_completed", result=info_result)
         emit_workflow_progress(
             "node_completed",
             agent_name="information-gathering-main",
             data={"status": "done"},
         )
+        return info_result
 
-        topology_text = read_text_file(topology_file)
-
-        # 阶段 2：路径规划 agent 基于最新拓扑写入全局攻击链和节点级验证优先级。
+    async def _run_path_planning_stage(self) -> Dict[str, Any]:
+        """执行一轮路径规划阶段并把增量结果落盘。"""
+        await wait_if_run_paused()
+        topology_text = read_text_file(self.topology_file)
         emit_workflow_progress("node_started", agent_name="path-planner")
         try:
             path_result = await run_path_planning(
@@ -286,57 +353,15 @@ class SystemOrchestrator:
                 data={"status": "error"},
             )
             raise
-        for item in path_result.get("save_to_topology", []):
-            self._append_text(topology_file, str(item))
-            emit_workflow_progress(
-                "file_updated",
-                agent_name="path-planner",
-                data={
-                    "file_path": str(topology_file),
-                    "file_kind": "topology",
-                },
-            )
-        for item in path_result.get("save_to_nodes", []):
-            if not isinstance(item, dict):
-                continue
-            node_id = str(item.get("node_id", "")).strip()
-            content = str(item.get("content", "")).strip()
-            if not node_id or not content:
-                continue
-            node_file = (self.files_dir / f"{node_id}.md").resolve()
-            if not node_file.exists():
-                # 路径规划阶段也允许先登记新节点，再把规划结果写入该节点文件。
-                node_seed = "\n".join(
-                    [
-                        f"# Node: {node_id}",
-                        "",
-                        f"- node_name: {node_id}",
-                    ]
-                )
-                self._write_text(node_file, node_seed)
-                emit_workflow_progress(
-                    "topology_node_created",
-                    agent_name="path-planner",
-                    data={
-                        "topology_node_id": node_id,
-                        "node_file_path": str(node_file),
-                    },
-                )
-            self._append_text(node_file, content)
-            emit_workflow_progress(
-                "file_updated",
-                agent_name="path-planner",
-                data={
-                    "file_path": str(node_file),
-                    "file_kind": "node",
-                },
-            )
+        self._append_incremental_updates("path-planner", path_result)
         self._log_event("path_planning_completed", result=path_result)
         emit_workflow_progress("node_completed", agent_name="path-planner", data={"status": "done"})
+        return path_result
 
-        topology_text = read_text_file(topology_file)
-
-        # 阶段 3：漏洞利用主 agent 决策/派发 EX worker，并回收可落盘结论和 flag。
+    async def _run_exploitation_stage(self) -> Dict[str, Any]:
+        """执行一轮漏洞利用阶段并把增量结果落盘。"""
+        await wait_if_run_paused()
+        topology_text = read_text_file(self.topology_file)
         emit_workflow_progress("node_started", agent_name="exploitation-main")
         try:
             exploitation_result = await run_exploitation_group(
@@ -351,55 +376,14 @@ class SystemOrchestrator:
                 data={"status": "error"},
             )
             raise
-        for item in exploitation_result.get("save_to_topology", []):
-            self._append_text(topology_file, str(item))
-            emit_workflow_progress(
-                "file_updated",
-                agent_name="exploitation-main",
-                data={
-                    "file_path": str(topology_file),
-                    "file_kind": "topology",
-                },
-            )
-        for item in exploitation_result.get("save_to_nodes", []):
-            if not isinstance(item, dict):
-                continue
-            node_id = str(item.get("node_id", "")).strip()
-            content = str(item.get("content", "")).strip()
-            if not node_id or not content:
-                continue
-            node_file = (self.files_dir / f"{node_id}.md").resolve()
-            if not node_file.exists():
-                # 利用阶段可能新发现入口或侧向节点，先建文件再写可复核利用结果。
-                node_seed = "\n".join(
-                    [
-                        f"# Node: {node_id}",
-                        "",
-                        f"- node_name: {node_id}",
-                    ]
-                )
-                self._write_text(node_file, node_seed)
-                emit_workflow_progress(
-                    "topology_node_created",
-                    agent_name="exploitation-main",
-                    data={
-                        "topology_node_id": node_id,
-                        "node_file_path": str(node_file),
-                    },
-                )
-            self._append_text(node_file, content)
-            emit_workflow_progress(
-                "file_updated",
-                agent_name="exploitation-main",
-                data={
-                    "file_path": str(node_file),
-                    "file_kind": "node",
-                },
-            )
+        self._append_incremental_updates("exploitation-main", exploitation_result)
         self._log_event("exploitation_completed", result=exploitation_result)
         emit_workflow_progress("node_completed", agent_name="exploitation-main", data={"status": "done"})
+        return exploitation_result
 
-        # 阶段 4：上下文精简 agent 输出“完整文件内容”，这里直接覆盖 topology/node 文件。
+    async def _run_summarization_stage(self) -> Dict[str, Any]:
+        """执行一轮上下文精简阶段并覆盖写回 topology/node 文件。"""
+        await wait_if_run_paused()
         emit_workflow_progress("node_started", agent_name="context-summarizer")
         try:
             summarization_result = await run_context_summarization(
@@ -412,49 +396,83 @@ class SystemOrchestrator:
                 data={"status": "error"},
             )
             raise
-        topology_content = str(summarization_result.get("topology_content", "")).strip()
-        if topology_content:
-            self._write_text(topology_file, topology_content)
-            emit_workflow_progress(
-                "file_updated",
-                agent_name="context-summarizer",
-                data={
-                    "file_path": str(topology_file),
-                    "file_kind": "topology",
-                },
-            )
-        for item in summarization_result.get("node_contents", []):
-            if not isinstance(item, dict):
-                continue
-            node_id = str(item.get("node_id", "")).strip()
-            content = str(item.get("content", "")).strip()
-            if not node_id or not content:
-                continue
-            node_file = (self.files_dir / f"{node_id}.md").resolve()
-            # node_contents 的语义是“完整文件内容”，不是增量片段，因此使用覆盖写。
-            self._write_text(node_file, content)
-            emit_workflow_progress(
-                "file_updated",
-                agent_name="context-summarizer",
-                data={
-                    "file_path": str(node_file),
-                    "file_kind": "node",
-                },
-            )
+        self._apply_summarization_updates(summarization_result)
         self._log_event("summarization_completed", result=summarization_result)
         emit_workflow_progress("node_completed", agent_name="context-summarizer", data={"status": "done"})
+        return summarization_result
 
+    async def run_arena_1(self, topology_input: str) -> Dict[str, Any]:
+        """第一赛区：单轮闭环，信息收集 -> 路径规划 -> 漏洞利用 -> 上下文精简。"""
+        self._ensure_target_files(topology_input)
+        self._log_event("topology_loaded", topology_path=str(self.topology_file), arena="arena-1")
+        report = self._build_report("arena-1")
+        info_result = await self._run_information_gathering_stage()
+        self._remember_stage_result(report, "information_gathering", info_result)
+        path_result = await self._run_path_planning_stage()
+        self._remember_stage_result(report, "path_planning", path_result)
+        exploitation_result = await self._run_exploitation_stage()
+        self._remember_stage_result(report, "exploitation", exploitation_result)
         flag = str(exploitation_result.get("flag", "")).strip()
+        if flag:
+            return self._finalize_report(report, flag=flag)
+        summarization_result = await self._run_summarization_stage()
+        self._remember_stage_result(report, "summarization", summarization_result)
+        return self._finalize_report(report)
 
-        # report 一方面给入口层判断是否继续下一轮，一方面保留每个阶段原始结构化输出方便调试。
-        report = {
-            "success": bool(flag),
-            "flag": flag,
-            "topology_file": str(topology_file),
-            "information_gathering": info_result,
-            "path_planning": path_result,
-            "exploitation": exploitation_result,
-            "summarization": summarization_result,
-            "event_count": self.event_count,
-        }
-        return report
+    async def run_arena_2(self, topology_input: str) -> Dict[str, Any]:
+        """第二赛区：单轮闭环，信息收集 -> 路径规划 -> 漏洞利用 -> 上下文精简。"""
+        self._ensure_target_files(topology_input)
+        self._log_event("topology_loaded", topology_path=str(self.topology_file), arena="arena-2")
+        report = self._build_report("arena-2")
+        info_result = await self._run_information_gathering_stage()
+        self._remember_stage_result(report, "information_gathering", info_result)
+        path_result = await self._run_path_planning_stage()
+        self._remember_stage_result(report, "path_planning", path_result)
+        exploitation_result = await self._run_exploitation_stage()
+        self._remember_stage_result(report, "exploitation", exploitation_result)
+        flag = str(exploitation_result.get("flag", "")).strip()
+        if flag:
+            return self._finalize_report(report, flag=flag)
+        summarization_result = await self._run_summarization_stage()
+        self._remember_stage_result(report, "summarization", summarization_result)
+        return self._finalize_report(report)
+
+    async def run_arena_3(self, topology_input: str) -> Dict[str, Any]:
+        """第三赛区：单轮闭环，信息收集 -> 路径规划 -> 漏洞利用 -> 上下文精简。"""
+        self._ensure_target_files(topology_input)
+        self._log_event("topology_loaded", topology_path=str(self.topology_file), arena="arena-3")
+        report = self._build_report("arena-3")
+        info_result = await self._run_information_gathering_stage()
+        self._remember_stage_result(report, "information_gathering", info_result)
+        path_result = await self._run_path_planning_stage()
+        self._remember_stage_result(report, "path_planning", path_result)
+        exploitation_result = await self._run_exploitation_stage()
+        self._remember_stage_result(report, "exploitation", exploitation_result)
+        flag = str(exploitation_result.get("flag", "")).strip()
+        if flag:
+            return self._finalize_report(report, flag=flag)
+        summarization_result = await self._run_summarization_stage()
+        self._remember_stage_result(report, "summarization", summarization_result)
+        return self._finalize_report(report)
+
+    async def run_arena_4(self, topology_input: str) -> Dict[str, Any]:
+        """第四赛区：单轮闭环，信息收集 -> 路径规划 -> 漏洞利用 -> 上下文精简。"""
+        self._ensure_target_files(topology_input)
+        self._log_event("topology_loaded", topology_path=str(self.topology_file), arena="arena-4")
+        report = self._build_report("arena-4")
+        info_result = await self._run_information_gathering_stage()
+        self._remember_stage_result(report, "information_gathering", info_result)
+        path_result = await self._run_path_planning_stage()
+        self._remember_stage_result(report, "path_planning", path_result)
+        exploitation_result = await self._run_exploitation_stage()
+        self._remember_stage_result(report, "exploitation", exploitation_result)
+        flag = str(exploitation_result.get("flag", "")).strip()
+        if flag:
+            return self._finalize_report(report, flag=flag)
+        summarization_result = await self._run_summarization_stage()
+        self._remember_stage_result(report, "summarization", summarization_result)
+        return self._finalize_report(report)
+
+    async def run(self, topology_input: str) -> Dict[str, Any]:
+        """兼容旧调用：默认沿用第二赛区的标准四阶段流程。"""
+        return await self.run_arena_2(topology_input)

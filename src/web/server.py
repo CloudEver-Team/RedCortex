@@ -15,6 +15,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
 from src.core.orchestrator import SystemOrchestrator
+from src.core.arena_profiles import ARENA_NAME_BY_ID, normalize_arena_id
 from src.core.project_paths import (
     DEFAULT_RUNTIME_DIR,
     DEFAULT_TASK_DATA_ROOT,
@@ -26,12 +27,15 @@ from src.core.run_events import (
     RUN_AGENT_STATUS,
     RUN_EVENTS,
     RUN_FILES,
+    RUN_PAUSE_GATES,
     RUN_RESULTS,
     RUN_SUBSCRIBERS,
     emit_workflow_progress,
     export_run_result,
     init_run_state,
     persist_run_state,
+    request_run_pause,
+    resume_run,
     restore_run_state,
     set_run_context,
     snapshot_run,
@@ -113,6 +117,8 @@ def _sync_task_record(task_id: str) -> dict:
     payload = {
         "task_name": str(result.get("task_name") or task_id),
         "target": str(result.get("target", "")),
+        "arena": str(result.get("arena", "")),
+        "arena_name": str(result.get("arena_name", "")),
         "status": task_status_from_result(result),
         "success": bool(result.get("success")),
         "flag": str(result.get("flag", "")).strip(),
@@ -139,7 +145,11 @@ def _restore_persisted_tasks() -> None:
             {
                 "task_name": str(task.get("task_name") or task_id),
                 "target": str(task.get("target", "")),
+                "arena": str(task.get("arena") or ""),
+                "arena_name": str(task.get("arena_name") or ""),
                 "running": False,
+                "paused": False,
+                "pause_requested": False,
                 "workspace_dir": workspace_dir,
                 "files_dir": _files_dir_from_record(task),
                 "runtime_dir": str(task.get("runtime_dir", "")),
@@ -162,6 +172,10 @@ def _ensure_task_state(task_id: str) -> None:
         {
             "task_name": str(task.get("task_name") or task_id),
             "target": str(task.get("target", "")),
+            "arena": str(task.get("arena") or ""),
+            "arena_name": str(task.get("arena_name") or ""),
+            "paused": False,
+            "pause_requested": False,
             "workspace_dir": workspace_dir,
             "files_dir": _files_dir_from_record(task),
             "runtime_dir": str(task.get("runtime_dir", "")),
@@ -176,6 +190,7 @@ def _drop_task_runtime_state(task_id: str) -> None:
     RUN_AGENT_OUTPUTS.pop(task_id, None)
     RUN_AGENT_STATUS.pop(task_id, None)
     RUN_FILES.pop(task_id, None)
+    RUN_PAUSE_GATES.pop(task_id, None)
     RUN_SUBSCRIBERS.pop(task_id, None)
     RUN_RESULTS.pop(task_id, None)
     RUN_TASKS.pop(task_id, None)
@@ -201,6 +216,11 @@ async def create_task(payload: dict) -> JSONResponse:
         raise HTTPException(status_code=400, detail="不支持目标文件路径，请直接传 IP 或 IP:Port")
 
     task_name = str(payload.get("task_name") or target).strip()
+    try:
+        arena = normalize_arena_id(payload.get("arena"))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    arena_name = ARENA_NAME_BY_ID[arena]
     run_id = f"task-{datetime.now().strftime('%Y%m%d-%H%M%S')}-{uuid4().hex[:8]}"
     run_workspace_dir = TASK_DATA_ROOT / run_id
     # files/ 是 topology.md 和 node_id.md 的主数据目录；runtime/ 是该任务独立 Claude 沙箱目录。
@@ -211,6 +231,8 @@ async def create_task(payload: dict) -> JSONResponse:
         {
             "task_name": task_name,
             "target": target,
+            "arena": arena,
+            "arena_name": arena_name,
             "workspace_dir": str(run_workspace_dir),
             "files_dir": str(run_files_dir),
             "runtime_dir": str(run_runtime_dir),
@@ -233,15 +255,28 @@ async def create_task(payload: dict) -> JSONResponse:
                 # 先绑定 run 上下文，再执行 orchestrator.run()，这样后续日志/事件都会自动归属到该 run。
                 set_run_context(run_id, round_index)
                 logger.info("workflow_round_started=%s run_id=%s", round_index, run_id)
-                result = await orchestrator.run(target)
+                if arena == "arena-1":
+                    result = await orchestrator.run_arena_1(target)
+                elif arena == "arena-2":
+                    result = await orchestrator.run_arena_2(target)
+                elif arena == "arena-3":
+                    result = await orchestrator.run_arena_3(target)
+                elif arena == "arena-4":
+                    result = await orchestrator.run_arena_4(target)
+                else:
+                    raise RuntimeError(f"unsupported arena: {arena}")
                 RUN_RESULTS[run_id].update(
                     {
                         "task_name": task_name,
                         "target": target,
+                        "arena": arena,
+                        "arena_name": arena_name,
                         "workspace_dir": str(run_workspace_dir),
                         "files_dir": str(run_files_dir),
                         "runtime_dir": str(run_runtime_dir),
                         "running": not bool(result.get("success")),
+                        "paused": False,
+                        "pause_requested": False,
                         "success": bool(result.get("success")),
                         "flag": str(result.get("flag", "")).strip(),
                         "round_index": round_index,
@@ -266,10 +301,14 @@ async def create_task(payload: dict) -> JSONResponse:
                 {
                     "task_name": task_name,
                     "target": target,
+                    "arena": arena,
+                    "arena_name": arena_name,
                     "workspace_dir": str(run_workspace_dir),
                     "files_dir": str(run_files_dir),
                     "runtime_dir": str(run_runtime_dir),
                     "running": False,
+                    "paused": False,
+                    "pause_requested": False,
                     "success": False,
                     "cancelled": True,
                     "flag": "",
@@ -288,10 +327,14 @@ async def create_task(payload: dict) -> JSONResponse:
                 {
                     "task_name": task_name,
                     "target": target,
+                    "arena": arena,
+                    "arena_name": arena_name,
                     "workspace_dir": str(run_workspace_dir),
                     "files_dir": str(run_files_dir),
                     "runtime_dir": str(run_runtime_dir),
                     "running": False,
+                    "paused": False,
+                    "pause_requested": False,
                     "success": False,
                     "cancelled": False,
                     "flag": "",
@@ -307,6 +350,8 @@ async def create_task(payload: dict) -> JSONResponse:
             # 正常退出说明已拿到 flag，补发终态事件并把 running/cancelled 状态冻结下来。
             set_run_context(run_id, max(round_index, 1))
             RUN_RESULTS[run_id]["running"] = False
+            RUN_RESULTS[run_id]["paused"] = False
+            RUN_RESULTS[run_id]["pause_requested"] = False
             RUN_RESULTS[run_id]["cancelled"] = False
             persist_run_state(run_id)
             _sync_task_record(run_id)
@@ -361,9 +406,42 @@ async def stop_task(task_id: str) -> JSONResponse:
         # 极端情况下后台协程已退出但还没写 cancelled，这里做一次幂等兜底。
         set_run_context(task_id, int(RUN_RESULTS[task_id].get("round_index") or 1))
         RUN_RESULTS[task_id]["cancelled"] = True
+        RUN_RESULTS[task_id]["paused"] = False
+        RUN_RESULTS[task_id]["pause_requested"] = False
         emit_workflow_progress("run_cancelled", data={"status": "stopped"})
     RUN_RESULTS[task_id]["running"] = False
+    RUN_RESULTS[task_id]["paused"] = False
+    RUN_RESULTS[task_id]["pause_requested"] = False
     persist_run_state(task_id)
+    return JSONResponse({"task": _sync_task_record(task_id)})
+
+
+@app.post("/api/tasks/{task_id}/pause")
+async def pause_task(task_id: str) -> JSONResponse:
+    """请求任务在下一个安全点暂停；不会强行中断当前正在执行的 agent。"""
+    _ensure_task_state(task_id)
+    task = RUN_TASKS.get(task_id)
+    if task is None or task.done():
+        raise HTTPException(status_code=409, detail="任务未在运行，无法暂停")
+    if RUN_RESULTS.get(task_id, {}).get("success") or RUN_RESULTS.get(task_id, {}).get("error"):
+        raise HTTPException(status_code=409, detail="任务已结束，无法暂停")
+
+    request_run_pause(task_id)
+    return JSONResponse({"task": _sync_task_record(task_id)})
+
+
+@app.post("/api/tasks/{task_id}/resume")
+async def resume_task(task_id: str) -> JSONResponse:
+    """恢复一个已暂停或待暂停的任务，让后台协程从安全点继续执行。"""
+    _ensure_task_state(task_id)
+    task = RUN_TASKS.get(task_id)
+    if task is None or task.done():
+        raise HTTPException(status_code=409, detail="任务未在当前进程内运行，无法恢复")
+
+    was_paused = resume_run(task_id)
+    if was_paused:
+        set_run_context(task_id, int(RUN_RESULTS[task_id].get("round_index") or 1))
+        emit_workflow_progress("run_resumed", data={"status": "running"})
     return JSONResponse({"task": _sync_task_record(task_id)})
 
 
