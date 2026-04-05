@@ -36,37 +36,35 @@ WORKFLOW_AGENT_NAMES = [
 ]
 
 
-<<<<<<< HEAD
 def task_status_from_result(result: Dict[str, Any]) -> str:
     """把内部运行态归一化成对外输出和落盘统一使用的 status 字符串。"""
-    if result.get("running"):
+    status_text = str(result.get("status", "")).strip()
+    if result.get("running") or status_text == "running":
         return "running"
-    if result.get("paused"):
+    if result.get("paused") or status_text == "paused":
         return "paused"
-    if result.get("success"):
+    if result.get("success") or status_text == "success":
         return "success"
-    if result.get("cancelled"):
+    if result.get("cancelled") or status_text == "stopped":
         return "stopped"
-    if result.get("error"):
+    if result.get("error") or status_text == "failed":
         return "failed"
     return "stopped"
 
 
 def export_run_result(result: Dict[str, Any]) -> Dict[str, Any]:
-    """导出给 API/磁盘的结果快照：隐藏内部 running 字段，只暴露 status。"""
+    """导出给 API/磁盘的结果快照：隐藏内部运行字段，只暴露 status。"""
     exported = dict(result)
     files_dir = str(exported.pop("files_dir", "") or exported.pop("input_dir", "")).strip()
     exported.pop("running", None)
     exported.pop("paused", None)
     exported.pop("pause_requested", None)
+    exported["status"] = task_status_from_result(result)
     if files_dir:
         exported["files_dir"] = files_dir
-    exported["status"] = task_status_from_result(result)
     return exported
 
 
-=======
->>>>>>> parent of 7896489 (Merge branch 'main' of https://github.com/Y0uYuGe/tecent_penetration)
 def init_run_state(run_id: str) -> None:
     """初始化一个新 run 的内存状态，并立即尝试落第一版 run_state.json。"""
     RUN_EVENTS[run_id] = []
@@ -253,7 +251,7 @@ def snapshot_run(run_id: str) -> Dict[str, Any]:
         "agent_status": RUN_AGENT_STATUS.get(run_id, {}),
         "agent_outputs": RUN_AGENT_OUTPUTS.get(run_id, {}),
         "files": RUN_FILES.get(run_id, []),
-        "result": RUN_RESULTS.get(run_id, {}),
+        "result": export_run_result(RUN_RESULTS.get(run_id, {})),
     }
 
 
@@ -271,7 +269,7 @@ def persist_run_state(run_id: str) -> None:
         "agent_outputs": RUN_AGENT_OUTPUTS.get(run_id, {}),
         "agent_status": RUN_AGENT_STATUS.get(run_id, {}),
         "files": RUN_FILES.get(run_id, []),
-        "result": RUN_RESULTS.get(run_id, {}),
+        "result": export_run_result(RUN_RESULTS.get(run_id, {})),
     }
     state_path.write_text(
         json.dumps(payload, ensure_ascii=False, indent=2, default=str),
@@ -319,14 +317,14 @@ def restore_run_state(run_id: str, workspace_dir: str | Path) -> None:
     RUN_PAUSE_GATES[run_id] = asyncio.Event()
     RUN_PAUSE_GATES[run_id].set()
     result = payload.get("result", {}) if isinstance(payload.get("result"), dict) else {}
-<<<<<<< HEAD
     files_dir = str(result.pop("files_dir", "") or result.pop("input_dir", "")).strip()
-    result.pop("running", None)
     status_text = str(result.pop("status", "")).strip()
-=======
->>>>>>> parent of 7896489 (Merge branch 'main' of https://github.com/Y0uYuGe/tecent_penetration)
+    if not files_dir:
+        files_dir = str((workspace_dir / "files").resolve())
     # 服务重启后历史任务一律视为非 running，避免 UI 误以为后台协程还活着。
     result["running"] = False
+    result["paused"] = False
+    result["pause_requested"] = False
     RUN_RESULTS[run_id] = {
         "run_id": run_id,
         "running": False,
@@ -339,10 +337,14 @@ def restore_run_state(run_id: str, workspace_dir: str | Path) -> None:
         "workspace_dir": str(workspace_dir),
         "files_dir": files_dir,
     }
-    if status_text == "success":
+    if status_text == "success" and not RUN_RESULTS[run_id].get("success"):
         RUN_RESULTS[run_id]["success"] = True
-    elif status_text == "failed":
+    elif status_text == "failed" and not str(RUN_RESULTS[run_id].get("error", "")).strip():
         RUN_RESULTS[run_id]["error"] = str(result.get("error", "")).strip() or "restored failed task"
-    elif status_text == "stopped":
+    elif (
+        status_text == "stopped"
+        and not RUN_RESULTS[run_id].get("success")
+        and not str(RUN_RESULTS[run_id].get("error", "")).strip()
+    ):
         RUN_RESULTS[run_id]["cancelled"] = True
     RUN_SUBSCRIBERS.setdefault(run_id, [])

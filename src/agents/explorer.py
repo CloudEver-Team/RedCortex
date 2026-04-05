@@ -135,7 +135,7 @@ class ExplorerWorkerAgent:
             permission_mode="bypassPermissions",
             mcp_servers={"knowledge": get_knowledge_mcp_server()},
             setting_sources=["project"],
-            thinking={"type": "disabled"},
+           # thinking={"type": "disabled"},
         )
 
         pieces = []

@@ -38,6 +38,7 @@ from src.core.run_events import (
     restore_run_state,
     set_run_context,
     snapshot_run,
+    task_status_from_result,
 )
 from src.core.task_store import delete_task, get_task, list_tasks, upsert_task
 
@@ -104,23 +105,9 @@ agent_handler.setFormatter(logging.Formatter("%(asctime)s - %(message)s"))
 agent_output_logger.addHandler(agent_handler)
 
 
-<<<<<<< HEAD
 def _files_dir_from_record(record: dict) -> str:
     """兼容历史 input_dir 字段，统一返回任务文件目录。"""
     return str(record.get("files_dir") or record.get("input_dir") or "")
-=======
-def _task_status_from_result(result: dict) -> str:
-    """把 RUN_RESULTS 里的布尔状态归一化成前端任务卡片展示用状态字符串。"""
-    if result.get("running"):
-        return "running"
-    if result.get("success"):
-        return "success"
-    if result.get("cancelled"):
-        return "stopped"
-    if result.get("error"):
-        return "failed"
-    return "stopped"
->>>>>>> parent of 7896489 (Merge branch 'main' of https://github.com/Y0uYuGe/tecent_penetration)
 
 
 def _sync_task_record(task_id: str) -> dict:
@@ -129,20 +116,16 @@ def _sync_task_record(task_id: str) -> dict:
     payload = {
         "task_name": str(result.get("task_name") or task_id),
         "target": str(result.get("target", "")),
-<<<<<<< HEAD
         "arena": str(result.get("arena", "")),
         "arena_name": str(result.get("arena_name", "")),
         "status": task_status_from_result(result),
-=======
-        "status": _task_status_from_result(result),
->>>>>>> parent of 7896489 (Merge branch 'main' of https://github.com/Y0uYuGe/tecent_penetration)
         "success": bool(result.get("success")),
         "running": bool(result.get("running")),
         "flag": str(result.get("flag", "")).strip(),
         "round_index": int(result.get("round_index") or 0),
         "error": str(result.get("error", "")),
         "workspace_dir": str(result.get("workspace_dir", "")),
-        "files_dir": str(result.get("files_dir", "")),
+        "files_dir": _files_dir_from_record(result),
         "runtime_dir": str(result.get("runtime_dir", "")),
         "created_at": str(result.get("created_at", "")),
     }
