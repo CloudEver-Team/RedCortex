@@ -4,6 +4,12 @@
 
 主流程是：读取 `topology.md` 和节点 Markdown -> 调用多个 Claude/Anthropic 兼容 agent -> 将有效信息回写到拓扑文件或节点文件 -> 在 Web UI 里实时查看节点状态、日志和文件内容。
 
+## 一条命令启动
+
+```bash
+python3 -m uvicorn src.web.server:app --host 0.0.0.0 --port 8088
+```
+
 ## 工作流概览
 
 - `information-gathering-main`：信息收集主 agent，负责判断“继续派发子任务”还是“保存已有发现”。
@@ -30,7 +36,7 @@ docker run -d \
   -e ANTHROPIC_BASE_URL="https://api.deepseek.com/anthropic" \
   -e ANTHROPIC_AUTH_TOKEN="sk-b99ee47da34c41009f659a019ac86184" \
   -e ANTHROPIC_MODEL="deepseek-chat" \
-  -e CLAUDE_CONFIG_DIR="/root/LLK/docker_tencent/workspace/.claude-runtime" \
+  -e CLAUDE_CONFIG_DIR="/home/ubuntu/Workspace/.claude-runtime" \
   -e NO_CODESERVER="true" \
   -p 5901:5901 \
   tinyctfer/sandbox
