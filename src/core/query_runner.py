@@ -11,6 +11,8 @@ from src.core.run_events import emit_agent_output
 agent_output_logger = logging.getLogger("agent_output")
 # 这些字段通常包含命令、脚本或多行输出，日志里强制按块状格式展开更容易读。
 BLOCK_STYLE_FIELDS = {"code", "script", "command", "stdout", "stderr", "output"}
+# 这些字段是 agent 原始文本，尽量原样保留，避免把 JSON 字符串意外展开成字段格式。
+RAW_STRING_FIELDS = {"text", "thinking", "content", "message"}
 
 
 def _indent_text(text: str, indent: int) -> str:
@@ -100,7 +102,10 @@ def _object_fields(obj: Any) -> list[tuple[str, Any]]:
 
 def _format_field_line(field_name: str, value: Any, indent: int = 0) -> str:
     """把一个字段渲染成单行 `name=value` 或多行缩进块。"""
-    rendered = pretty(value, indent=indent + 2)
+    if field_name in RAW_STRING_FIELDS and isinstance(value, str):
+        rendered = value
+    else:
+        rendered = pretty(value, indent=indent + 2)
     prefix = " " * indent
     if "\n" in rendered or field_name in BLOCK_STYLE_FIELDS:
         return f"{prefix}[{field_name}] =\n{_indent_text(rendered, indent + 2)}"

@@ -102,6 +102,11 @@ agent_handler.setFormatter(logging.Formatter("%(asctime)s - %(message)s"))
 agent_output_logger.addHandler(agent_handler)
 
 
+def _files_dir_from_record(record: dict) -> str:
+    """兼容历史 input_dir 字段，统一返回任务文件目录。"""
+    return str(record.get("files_dir") or record.get("input_dir") or "")
+
+
 def _sync_task_record(task_id: str) -> dict:
     """把 RUN_RESULTS 中的最新任务状态同步到 task_index.json，并返回写回后的任务记录。"""
     result = RUN_RESULTS.get(task_id, {})
@@ -114,7 +119,7 @@ def _sync_task_record(task_id: str) -> dict:
         "round_index": int(result.get("round_index") or 0),
         "error": str(result.get("error", "")),
         "workspace_dir": str(result.get("workspace_dir", "")),
-        "input_dir": str(result.get("input_dir", "")),
+        "files_dir": str(result.get("files_dir", "")),
         "runtime_dir": str(result.get("runtime_dir", "")),
         "created_at": str(result.get("created_at", "")),
     }
@@ -136,7 +141,7 @@ def _restore_persisted_tasks() -> None:
                 "target": str(task.get("target", "")),
                 "running": False,
                 "workspace_dir": workspace_dir,
-                "input_dir": str(task.get("input_dir", "")),
+                "files_dir": _files_dir_from_record(task),
                 "runtime_dir": str(task.get("runtime_dir", "")),
                 "created_at": str(task.get("created_at", "")),
             }
@@ -158,7 +163,7 @@ def _ensure_task_state(task_id: str) -> None:
             "task_name": str(task.get("task_name") or task_id),
             "target": str(task.get("target", "")),
             "workspace_dir": workspace_dir,
-            "input_dir": str(task.get("input_dir", "")),
+            "files_dir": _files_dir_from_record(task),
             "runtime_dir": str(task.get("runtime_dir", "")),
             "created_at": str(task.get("created_at", "")),
         }
@@ -199,7 +204,7 @@ async def create_task(payload: dict) -> JSONResponse:
     run_id = f"task-{datetime.now().strftime('%Y%m%d-%H%M%S')}-{uuid4().hex[:8]}"
     run_workspace_dir = TASK_DATA_ROOT / run_id
     # files/ 是 topology.md 和 node_id.md 的主数据目录；runtime/ 是该任务独立 Claude 沙箱目录。
-    run_input_dir = run_workspace_dir / "files"
+    run_files_dir = run_workspace_dir / "files"
     run_runtime_dir = run_workspace_dir / "runtime"
     init_run_state(run_id)
     RUN_RESULTS[run_id].update(
@@ -207,7 +212,7 @@ async def create_task(payload: dict) -> JSONResponse:
             "task_name": task_name,
             "target": target,
             "workspace_dir": str(run_workspace_dir),
-            "input_dir": str(run_input_dir),
+            "files_dir": str(run_files_dir),
             "runtime_dir": str(run_runtime_dir),
             "created_at": datetime.now().isoformat(),
         }
@@ -220,7 +225,7 @@ async def create_task(payload: dict) -> JSONResponse:
         round_index = 0
         try:
             orchestrator = SystemOrchestrator(
-                input_dir=run_input_dir,
+                files_dir=run_files_dir,
                 runtime_dir=run_runtime_dir,
             )
             while True:
@@ -234,7 +239,7 @@ async def create_task(payload: dict) -> JSONResponse:
                         "task_name": task_name,
                         "target": target,
                         "workspace_dir": str(run_workspace_dir),
-                        "input_dir": str(run_input_dir),
+                        "files_dir": str(run_files_dir),
                         "runtime_dir": str(run_runtime_dir),
                         "running": not bool(result.get("success")),
                         "success": bool(result.get("success")),
@@ -262,7 +267,7 @@ async def create_task(payload: dict) -> JSONResponse:
                     "task_name": task_name,
                     "target": target,
                     "workspace_dir": str(run_workspace_dir),
-                    "input_dir": str(run_input_dir),
+                    "files_dir": str(run_files_dir),
                     "runtime_dir": str(run_runtime_dir),
                     "running": False,
                     "success": False,
@@ -284,7 +289,7 @@ async def create_task(payload: dict) -> JSONResponse:
                     "task_name": task_name,
                     "target": target,
                     "workspace_dir": str(run_workspace_dir),
-                    "input_dir": str(run_input_dir),
+                    "files_dir": str(run_files_dir),
                     "runtime_dir": str(run_runtime_dir),
                     "running": False,
                     "success": False,

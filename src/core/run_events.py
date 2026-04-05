@@ -51,7 +51,10 @@ def task_status_from_result(result: Dict[str, Any]) -> str:
 def export_run_result(result: Dict[str, Any]) -> Dict[str, Any]:
     """导出给 API/磁盘的结果快照：隐藏内部 running 字段，只暴露 status。"""
     exported = dict(result)
+    files_dir = str(exported.pop("files_dir", "") or exported.pop("input_dir", "")).strip()
     exported.pop("running", None)
+    if files_dir:
+        exported["files_dir"] = files_dir
     exported["status"] = task_status_from_result(result)
     return exported
 
@@ -162,6 +165,7 @@ def emit_agent_output(agent_name: str, message: str) -> None:
     # agent_outputs 是按 agent_name 分桶的历史日志，前端切换节点时直接取当前桶。
     RUN_AGENT_OUTPUTS.setdefault(run_id, {}).setdefault(agent_name, []).append(
         {
+            "event_id": event["event_id"],
             "round_index": event["round_index"],
             "timestamp": event["timestamp"],
             "message": message,
@@ -247,6 +251,7 @@ def restore_run_state(run_id: str, workspace_dir: str | Path) -> None:
         else []
     )
     result = payload.get("result", {}) if isinstance(payload.get("result"), dict) else {}
+    files_dir = str(result.pop("files_dir", "") or result.pop("input_dir", "")).strip()
     result.pop("running", None)
     result.pop("status", None)
     # 服务重启后历史任务一律视为非 running，避免 UI 误以为后台协程还活着。
@@ -258,5 +263,6 @@ def restore_run_state(run_id: str, workspace_dir: str | Path) -> None:
         "round_index": 0,
         **result,
         "workspace_dir": str(workspace_dir),
+        "files_dir": files_dir,
     }
     RUN_SUBSCRIBERS.setdefault(run_id, [])

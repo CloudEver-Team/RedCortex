@@ -38,14 +38,14 @@ class SystemOrchestrator:
 
     def __init__(
         self,
-        input_dir: str | Path | None = None,
+        files_dir: str | Path | None = None,
         runtime_dir: str | Path = DEFAULT_RUNTIME_DIR,
     ) -> None:
         """初始化本轮工作目录、runtime 沙箱目录，以及各阶段主/子 agent 实例。"""
         self.project_root = PROJECT_ROOT
-        self.input_dir = Path(input_dir or (self.project_root / "src" / "file")).resolve()
-        # topology.md 是主事实文件；每个节点明细都放在 input_dir 下的 {node_id}.md。
-        self.topology_file = (self.input_dir / "topology.md").resolve()
+        self.files_dir = Path(files_dir or (self.project_root / "src" / "file")).resolve()
+        # topology.md 是主事实文件；每个节点明细都放在 files_dir 下的 {node_id}.md。
+        self.topology_file = (self.files_dir / "topology.md").resolve()
         self.runtime_dir = Path(runtime_dir).resolve()
         if (
             self.runtime_dir != DEFAULT_RUNTIME_DIR.resolve()
@@ -68,7 +68,7 @@ class SystemOrchestrator:
         }
 
         for path in (
-            self.input_dir,
+            self.files_dir,
             self.runtime_dir,
             self.explore_runtime_dir,
             self.path_plan_runtime_dir,
@@ -153,7 +153,7 @@ class SystemOrchestrator:
 
         topology_file = self.topology_file
         target_node_name = "target-01"
-        target_node_file = (self.input_dir / f"{target_node_name}.md").resolve()
+        target_node_file = (self.files_dir / f"{target_node_name}.md").resolve()
         if not target_node_file.exists():
             # 首次运行时先创建默认目标节点文件，后续所有 agent 都有稳定的写入落点。
             node_seed = "\n".join(
@@ -235,7 +235,7 @@ class SystemOrchestrator:
             content = str(item.get("content", "")).strip()
             if not node_id or not content:
                 continue
-            node_file = (self.input_dir / f"{node_id}.md").resolve()
+            node_file = (self.files_dir / f"{node_id}.md").resolve()
             if not node_file.exists():
                 # worker 发现新节点时自动补建节点文件，并通知前端文件列表新增节点。
                 node_seed = "\n".join(
@@ -303,7 +303,7 @@ class SystemOrchestrator:
             content = str(item.get("content", "")).strip()
             if not node_id or not content:
                 continue
-            node_file = (self.input_dir / f"{node_id}.md").resolve()
+            node_file = (self.files_dir / f"{node_id}.md").resolve()
             if not node_file.exists():
                 # 路径规划阶段也允许先登记新节点，再把规划结果写入该节点文件。
                 node_seed = "\n".join(
@@ -368,7 +368,7 @@ class SystemOrchestrator:
             content = str(item.get("content", "")).strip()
             if not node_id or not content:
                 continue
-            node_file = (self.input_dir / f"{node_id}.md").resolve()
+            node_file = (self.files_dir / f"{node_id}.md").resolve()
             if not node_file.exists():
                 # 利用阶段可能新发现入口或侧向节点，先建文件再写可复核利用结果。
                 node_seed = "\n".join(
@@ -430,7 +430,7 @@ class SystemOrchestrator:
             content = str(item.get("content", "")).strip()
             if not node_id or not content:
                 continue
-            node_file = (self.input_dir / f"{node_id}.md").resolve()
+            node_file = (self.files_dir / f"{node_id}.md").resolve()
             # node_contents 的语义是“完整文件内容”，不是增量片段，因此使用覆盖写。
             self._write_text(node_file, content)
             emit_workflow_progress(

@@ -47,14 +47,13 @@
 
     .app-shell {
       display: grid;
-      grid-template-columns: 380px minmax(0, 1fr);
+      grid-template-columns: 260px minmax(0, 1fr);
       height: 100%;
-      padding: 18px;
-      gap: 14px;
+      padding: 14px;
+      gap: 12px;
     }
 
     .task-sidebar,
-    .top-bar,
     .graph-panel,
     .detail-panel {
       background: rgba(255, 253, 248, 0.88);
@@ -73,39 +72,83 @@
 
     .sidebar-head,
     .panel-head {
-      padding: 16px 18px 14px;
+      padding: 12px 14px 11px;
       border-bottom: 1px solid var(--line);
+    }
+
+    .panel-head-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .panel-head-copy {
+      min-width: 0;
+      flex: 1;
     }
 
     .sidebar-head h1,
     .panel-head h2 {
       margin: 0;
-      font-size: 20px;
+      font-size: 18px;
       letter-spacing: -0.04em;
     }
 
     .sidebar-head p,
     .panel-head p {
-      margin: 6px 0 0;
+      margin: 4px 0 0;
       color: var(--muted);
-      font-size: 13px;
-      line-height: 1.45;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .log-filter-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+      padding: 3px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: #f6f2e8;
+    }
+
+    .log-filter-button {
+      border: none;
+      border-radius: 999px;
+      padding: 6px 10px;
+      font: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      background: transparent;
+      cursor: pointer;
+      transition: background 180ms ease, color 180ms ease;
+      white-space: nowrap;
+    }
+
+    .log-filter-button.is-active {
+      background: #13231f;
+      color: #fdfbf6;
     }
 
     .task-form {
-      padding: 14px;
+      padding: 12px;
       display: grid;
-      gap: 10px;
+      gap: 8px;
       border-bottom: 1px solid var(--line);
     }
 
     .text-input {
       width: 100%;
       border: 1px solid var(--line);
-      border-radius: 16px;
-      padding: 12px 14px;
+      border-radius: 14px;
+      padding: 10px 12px;
       font: inherit;
-      font-size: 14px;
+      font-size: 13px;
       background: #fdfbf6;
       color: var(--ink);
       outline: none;
@@ -118,10 +161,10 @@
 
     .run-button {
       border: none;
-      border-radius: 16px;
-      padding: 13px 18px;
+      border-radius: 14px;
+      padding: 11px 14px;
       font: inherit;
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 700;
       background: #13231f;
       color: #fdfbf6;
@@ -140,18 +183,18 @@
     }
 
     .task-list {
-      padding: 14px;
+      padding: 10px;
       overflow: auto;
       min-height: 0;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
     }
 
     .task-card {
       border: 1px solid var(--line);
-      border-radius: 20px;
-      padding: 14px;
+      border-radius: 18px;
+      padding: 11px;
       background: #fdfbf6;
       text-align: left;
       cursor: pointer;
@@ -170,13 +213,13 @@
     .task-title-row {
       display: flex;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
       align-items: flex-start;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
     }
 
     .task-name {
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 700;
       color: var(--ink);
       line-height: 1.35;
@@ -184,9 +227,9 @@
 
     .task-status {
       border-radius: 999px;
-      padding: 5px 10px;
+      padding: 4px 8px;
       color: #fff;
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 700;
       white-space: nowrap;
       background: var(--idle);
@@ -206,29 +249,29 @@
 
     .task-target,
     .task-meta {
-      font-size: 12px;
+      font-size: 11px;
       color: var(--muted);
-      line-height: 1.5;
+      line-height: 1.45;
       word-break: break-word;
     }
 
     .task-meta {
-      margin-top: 8px;
+      margin-top: 6px;
     }
 
     .task-actions {
       display: flex;
       justify-content: flex-end;
-      gap: 8px;
-      margin-top: 12px;
+      gap: 6px;
+      margin-top: 10px;
     }
 
     .task-action-button {
       border: 1px solid var(--line);
-      border-radius: 12px;
-      padding: 8px 12px;
+      border-radius: 10px;
+      padding: 7px 10px;
       font: inherit;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 700;
       background: #f8f5ee;
       color: var(--ink);
@@ -261,71 +304,63 @@
     }
 
     .detail-shell {
-      display: grid;
-      grid-template-rows: auto minmax(0, 1fr);
-      gap: 14px;
       height: 100%;
       min-height: 0;
     }
 
-    .top-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      align-items: center;
-      justify-content: space-between;
-      padding: 14px 16px;
-    }
-
-    .title-block h2 {
-      margin: 0;
-      font-size: 24px;
-      letter-spacing: -0.04em;
-    }
-
-    .title-block p {
-      margin: 4px 0 0;
-      color: var(--muted);
-      font-size: 13px;
-      line-height: 1.45;
-      word-break: break-word;
-    }
-
-    .run-meta {
-      display: flex;
-      gap: 10px;
-      align-items: center;
-      flex-wrap: wrap;
-      font-size: 13px;
-      color: var(--muted);
-    }
-
-    .meta-pill {
-      border: 1px solid var(--line);
-      border-radius: 999px;
-      padding: 8px 12px;
-      background: #fdfbf6;
-      color: var(--ink);
-    }
-
     .content-grid {
       display: grid;
-      grid-template-rows: 220px minmax(0, 1fr);
-      gap: 14px;
+      grid-template-columns: 760px 12px minmax(420px, 1fr);
+      gap: 12px;
       height: 100%;
+      min-height: 0;
+    }
+
+    .panel-divider {
+      position: relative;
+      min-width: 12px;
+      cursor: col-resize;
+      touch-action: none;
+    }
+
+    .panel-divider::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 4px;
+      height: 88px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #bfd1c8 0%, #8aa69a 100%);
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 0 1px rgba(19, 35, 31, 0.06);
+      transition: transform 180ms ease, background 180ms ease;
+    }
+
+    .panel-divider:hover::before,
+    .panel-divider.is-active::before {
+      transform: translate(-50%, -50%) scaleX(1.2);
+      background: linear-gradient(180deg, #6dbb97 0%, #0f8a5f 100%);
+    }
+
+    .workspace-panel {
+      display: grid;
+      grid-template-rows: minmax(0, 1fr) minmax(170px, 26%);
+      gap: 12px;
       min-height: 0;
     }
 
     .graph-panel {
       position: relative;
       min-height: 0;
+      height: 100%;
+    }
+
+    .graph-panel .react-flow {
+      height: 100%;
     }
 
     .detail-panel {
-      display: grid;
-      grid-template-columns: minmax(0, 1.5fr) minmax(360px, 1fr);
-      grid-template-rows: minmax(0, 1fr);
-      gap: 14px;
       height: 100%;
       min-height: 0;
       background: transparent;
@@ -352,23 +387,53 @@
 
     .agent-log-list,
     .file-section {
-      overflow: auto;
       min-height: 0;
-      padding: 14px;
+      padding: 12px;
+    }
+
+    .agent-log-list {
+      overflow: auto;
+      padding: 10px;
+    }
+
+    .log-segment {
+      margin-bottom: 12px;
+    }
+
+    .log-segment-head {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .log-segment-label {
+      border-radius: 999px;
+      padding: 3px 8px;
+      background: #e7f0ea;
+      color: var(--running);
+    }
+
+    .file-section {
+      overflow: hidden;
+      padding: 10px;
     }
 
     .agent-log-card {
       border: 1px solid var(--line);
-      border-radius: 18px;
+      border-radius: 16px;
       background: #fdfbf6;
-      margin-bottom: 10px;
+      margin-bottom: 6px;
       overflow: hidden;
     }
 
     .agent-log-summary {
       list-style: none;
       cursor: pointer;
-      padding: 12px;
+      padding: 9px 10px;
     }
 
     .agent-log-summary::-webkit-details-marker {
@@ -377,40 +442,44 @@
 
     .log-simple-row {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 8px;
     }
 
     .log-simple-text {
       flex: 1;
       color: var(--ink);
-      font-size: 13px;
-      line-height: 1.7;
-      white-space: pre-wrap;
+      font-size: 12px;
+      line-height: 1.45;
+      white-space: normal;
       word-break: break-word;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
     }
 
     .log-mode-pill {
       flex-shrink: 0;
       border-radius: 999px;
-      padding: 4px 10px;
+      padding: 3px 8px;
       background: #eef7f1;
       color: var(--done);
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 700;
     }
 
     .log-raw-wrap {
       border-top: 1px dashed var(--line);
-      padding: 12px;
+      padding: 10px;
       background: #fbf8f1;
     }
 
     .log-raw-label {
-      margin-bottom: 10px;
+      margin-bottom: 8px;
       color: var(--muted);
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 700;
     }
 
@@ -418,9 +487,27 @@
       display: flex;
       justify-content: space-between;
       gap: 10px;
-      margin-bottom: 10px;
+      margin-bottom: 6px;
       color: var(--muted);
-      font-size: 12px;
+      font-size: 11px;
+      line-height: 1.3;
+    }
+
+    .log-meta-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .log-type-pill {
+      border-radius: 999px;
+      padding: 2px 7px;
+      background: #eef0f5;
+      color: #4b5c7b;
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
     }
 
     pre {
@@ -435,9 +522,10 @@
 
     .file-layout {
       display: grid;
-      grid-template-columns: minmax(160px, 0.8fr) minmax(200px, 1.2fr);
+      grid-template-columns: 160px minmax(0, 1fr);
       gap: 10px;
       min-height: 0;
+      height: 100%;
     }
 
     .file-list {
@@ -445,15 +533,17 @@
       flex-direction: column;
       gap: 8px;
       min-height: 0;
+      overflow: auto;
+      padding-right: 4px;
     }
 
     .file-item {
       border: 1px solid var(--line);
-      border-radius: 14px;
-      padding: 10px 12px;
+      border-radius: 12px;
+      padding: 8px 10px;
       background: #f8f5ee;
       cursor: pointer;
-      font-size: 12px;
+      font-size: 11px;
       color: var(--ink);
       text-align: left;
       transition: border 180ms ease, background 180ms ease;
@@ -468,8 +558,8 @@
 
     .file-content {
       border: 1px solid var(--line);
-      border-radius: 18px;
-      padding: 12px;
+      border-radius: 16px;
+      padding: 10px;
       background: #fdfbf6;
       overflow: auto;
       min-height: 0;
@@ -491,6 +581,26 @@
       font-weight: 700;
       color: var(--ink);
       margin-bottom: 6px;
+    }
+
+    .workflow-node .sequence-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .workflow-node .sequence-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      border-radius: 999px;
+      padding: 2px 7px;
+      background: #eef7f1;
+      color: var(--running);
+      font-size: 10px;
+      font-weight: 700;
     }
 
     .workflow-node .status {
@@ -564,7 +674,7 @@
       }
 
       .task-sidebar {
-        min-height: 680px;
+        min-height: 560px;
       }
 
       .detail-shell {
@@ -572,17 +682,21 @@
       }
 
       .content-grid {
-        grid-template-rows: 220px minmax(0, 1fr);
+        grid-template-columns: 1fr;
+        grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
       }
 
-      .graph-panel {
-        min-height: 220px;
+      .panel-divider {
+        display: none;
+      }
+
+      .workspace-panel {
+        grid-template-rows: 320px minmax(180px, 220px);
+        min-height: 560px;
       }
 
       .detail-panel {
-        grid-template-columns: minmax(0, 1.45fr) minmax(340px, 1fr);
-        grid-template-rows: minmax(0, 1fr);
-        min-height: 780px;
+        min-height: 520px;
       }
 
       .agent-output-panel {
@@ -601,21 +715,27 @@
     const h = React.createElement;
     const defaultTarget = "http://10.50.1.182:40291/";
     const defaultTaskName = "新建渗透任务";
+    const narrowLayoutMaxWidth = 1280;
+    const dividerWidth = 12;
+    const workspacePanelMinWidth = 660;
+    const workspacePanelMaxWidth = 920;
+    const defaultWorkspacePanelWidth = 760;
+    const detailPanelMinWidth = 420;
     const graphNodes = [
-      ["information-gathering-main", "信息收集主agent", 40, 280],
-      ["IG-01-asset-recon-discovery", "IG-01 资产发现", 340, 40],
-      ["IG-02-traffic-protocol-analysis", "IG-02 流量协议分析", 340, 160],
-      ["IG-03-log-forensics-hunting", "IG-03 日志取证", 340, 280],
-      ["IG-04-config-baseline-audit", "IG-04 配置基线", 340, 400],
-      ["IG-05-threat-modeling-intel", "IG-05 威胁情报", 340, 520],
-      ["path-planner", "路径规划", 700, 280],
-      ["exploitation-main", "漏洞利用主agent", 980, 280],
-      ["EX-01-web-api-exploitation", "EX-01 Web/API", 1280, 40],
-      ["EX-02-authz-session-bypass", "EX-02 认证绕过", 1280, 160],
-      ["EX-03-cloud-container-exploitation", "EX-03 云容器", 1280, 280],
-      ["EX-04-ad-lateral-privesc", "EX-04 横向提权", 1280, 400],
-      ["EX-05-redteam-initialaccess-c2", "EX-05 初始访问", 1280, 520],
-      ["context-summarizer", "上下文精简", 1640, 280],
+      ["information-gathering-main", "信息收集主agent", 420, 20],
+      ["IG-01-asset-recon-discovery", "IG-01 资产发现", 30, 190],
+      ["IG-02-traffic-protocol-analysis", "IG-02 流量协议分析", 225, 190],
+      ["IG-03-log-forensics-hunting", "IG-03 日志取证", 420, 190],
+      ["IG-04-config-baseline-audit", "IG-04 配置基线", 615, 190],
+      ["IG-05-threat-modeling-intel", "IG-05 威胁情报", 810, 190],
+      ["path-planner", "路径规划", 420, 390],
+      ["exploitation-main", "漏洞利用主agent", 420, 560],
+      ["EX-01-web-api-exploitation", "EX-01 Web/API", 30, 730],
+      ["EX-02-authz-session-bypass", "EX-02 认证绕过", 225, 730],
+      ["EX-03-cloud-container-exploitation", "EX-03 云容器", 420, 730],
+      ["EX-04-ad-lateral-privesc", "EX-04 横向提权", 615, 730],
+      ["EX-05-redteam-initialaccess-c2", "EX-05 初始访问", 810, 730],
+      ["context-summarizer", "上下文精简", 420, 930],
     ];
 
     const graphEdges = [
@@ -730,32 +850,6 @@
       return truncateText(normalizedLines.join(" / "));
     }
 
-    function summarizeCodeAction(codeText) {
-      const lines = String(codeText || "")
-        .replace(/\r\n/g, "\n")
-        .split("\n")
-        .map((line) => line.trim())
-        .filter(Boolean);
-
-      for (const line of lines) {
-        if (line.startsWith("#")) {
-          return truncateText(line.replace(/^#+\s*/, ""));
-        }
-        const printMatch = line.match(/^print\((?:f)?["'`](.+?)["'`]\)?$/);
-        if (printMatch && printMatch[1]) {
-          return truncateText(printMatch[1].replace(/^\\n+/, ""));
-        }
-        if (
-          /^(import\s+|from\s+|session_id\s*=|out_put\s*=|output\s*=|time\.sleep\(|try:|except\b|return\b)/.test(line)
-        ) {
-          continue;
-        }
-        return truncateText(line);
-      }
-
-      return "";
-    }
-
     function formatToolName(toolName) {
       const toolNameMap = {
         mcp__sandbox__execute_code: "执行沙箱代码",
@@ -766,29 +860,297 @@
       return String(toolName || "").replace(/^mcp__/, "").replace(/__/g, " / ").replace(/_/g, " ");
     }
 
+    function getLogMessageType(message) {
+      return extractLogFieldValue(message, "message_type") || "";
+    }
+
+    function getLogContentBlock(message) {
+      return extractLogFieldValue(message, "content") || "";
+    }
+
+    function stripCodeFence(text) {
+      const trimmed = String(text || "").trim();
+      const match = trimmed.match(/^```(?:[a-zA-Z0-9_-]+)?\s*([\s\S]*?)\s*```$/);
+      return match ? match[1].trim() : trimmed;
+    }
+
+    function parseJsonObject(text) {
+      const normalized = stripCodeFence(text);
+      if (!normalized || normalized[0] !== "{") {
+        return null;
+      }
+      try {
+        const parsed = JSON.parse(normalized);
+        return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function parseIndexedValueList(text) {
+      const raw = String(text || "").trim();
+      if (!raw || raw === "[]") {
+        return [];
+      }
+      const matches = Array.from(raw.matchAll(/\[#\d+\]\s*=\s*(.+)/g));
+      if (matches.length) {
+        return matches.map((match) => match[1].trim()).filter(Boolean);
+      }
+      return [raw];
+    }
+
+    function buildDecisionSummary(text) {
+      const rawText = String(text || "").trim();
+      if (!rawText) {
+        return "";
+      }
+
+      const jsonPayload = parseJsonObject(rawText);
+      if (jsonPayload) {
+        const decision = String(jsonPayload.decision || "").trim();
+        const workers = Array.isArray(jsonPayload.worker_agent_names)
+          ? jsonPayload.worker_agent_names.map((item) => String(item || "").trim()).filter(Boolean)
+          : [];
+        if (decision || workers.length) {
+          return truncateText(`决策 ${decision || "-"} / 执行 ${workers.join(", ") || "-"}`, 200);
+        }
+      }
+
+      const normalized = stripCodeFence(rawText);
+      const decision = extractLogFieldValue(normalized, "decision");
+      const workers = parseIndexedValueList(extractLogFieldValue(normalized, "worker_agent_names"));
+      if (decision || workers.length) {
+        return truncateText(`决策 ${decision || "-"} / 执行 ${workers.join(", ") || "-"}`, 200);
+      }
+
+      return "";
+    }
+
+    function buildResultPayloadSummary(text) {
+      const rawText = String(text || "").trim();
+      if (!rawText) {
+        return "";
+      }
+
+      const jsonPayload = parseJsonObject(rawText);
+      if (jsonPayload) {
+        const decision = String(jsonPayload.decision || "").trim();
+        const workers = Array.isArray(jsonPayload.worker_agent_names)
+          ? jsonPayload.worker_agent_names.map((item) => String(item || "").trim()).filter(Boolean)
+          : [];
+        const flag = String(jsonPayload.flag || "").trim();
+        const parts = [
+          decision ? `decision=${decision}` : "",
+          workers.length ? `worker=${workers.join(", ")}` : "",
+          flag ? `flag=${truncateText(flag, 80)}` : "",
+        ].filter(Boolean);
+        return parts.join(" / ");
+      }
+
+      const normalized = stripCodeFence(rawText);
+      const decision = extractLogFieldValue(normalized, "decision");
+      const workers = parseIndexedValueList(extractLogFieldValue(normalized, "worker_agent_names"));
+      const flag = extractLogFieldValue(normalized, "flag");
+      const parts = [
+        decision ? `decision=${decision}` : "",
+        workers.length ? `worker=${workers.join(", ")}` : "",
+        flag ? `flag=${truncateText(flag, 80)}` : "",
+      ].filter(Boolean);
+      if (parts.length) {
+        return parts.join(" / ");
+      }
+
+      return pickReadableSnippet(normalized) || truncateText(normalized, 200);
+    }
+
+    function buildContentFieldSummary(contentBlock, fieldName) {
+      const fieldValue = extractLogFieldValue(contentBlock, fieldName);
+      if (!fieldValue) {
+        return "";
+      }
+      return pickReadableSnippet(fieldValue) || truncateText(fieldValue);
+    }
+
+    function buildToolInputSummary(inputBlock) {
+      const summaryFields = [
+        ["file_path", "file"],
+        ["path", "path"],
+        ["command", "command"],
+        ["url", "url"],
+        ["query", "query"],
+        ["target", "target"],
+        ["description", "desc"],
+      ];
+      const parts = [];
+      for (const [fieldName, label] of summaryFields) {
+        const value = buildContentFieldSummary(inputBlock, fieldName);
+        if (!value) {
+          continue;
+        }
+        parts.push(`${label}=${value}`);
+        if (parts.length >= 2) {
+          break;
+        }
+      }
+      return parts.join(" / ");
+    }
+
+    function buildAssistantSummaryFromContent(contentBlock) {
+      const textField = extractLogFieldValue(contentBlock, "text");
+      const decisionSummary = buildDecisionSummary(textField);
+      if (decisionSummary) {
+        return decisionSummary;
+      }
+
+      const textSummary = buildContentFieldSummary(contentBlock, "text");
+      if (textSummary) {
+        return textSummary;
+      }
+
+      const toolName = extractLogFieldValue(contentBlock, "name");
+      const inputBlock = extractLogFieldValue(contentBlock, "input");
+      if (toolName) {
+        const inputSummary = buildToolInputSummary(inputBlock);
+        return `${formatToolName(toolName)}：${inputSummary || "执行工具调用"}`;
+      }
+
+      const thinkingSummary = buildContentFieldSummary(contentBlock, "thinking");
+      if (thinkingSummary) {
+        return `思考块：${thinkingSummary}`;
+      }
+
+      const contentSummary = buildContentFieldSummary(contentBlock, "content");
+      if (contentSummary) {
+        return contentSummary;
+      }
+
+      return "结构化消息，点开查看原始版";
+    }
+
+    function buildUserSummaryFromContent(contentBlock) {
+      const contentSummary = buildContentFieldSummary(contentBlock, "content");
+      if (contentSummary) {
+        return `工具返回：${contentSummary}`;
+      }
+
+      const textSummary = buildContentFieldSummary(contentBlock, "text");
+      if (textSummary) {
+        return textSummary;
+      }
+
+      return "结构化消息，点开查看原始版";
+    }
+
+    function isEffectiveLog(message) {
+      const messageType = getLogMessageType(message);
+      return messageType === "AssistantMessage" || messageType === "UserMessage";
+    }
+
+    function isResultLog(message) {
+      return getLogMessageType(message) === "ResultMessage";
+    }
+
+    function isToolInteractionLog(message) {
+      const messageType = getLogMessageType(message);
+      const contentBlock = getLogContentBlock(message);
+      if (messageType === "AssistantMessage") {
+        return Boolean(
+          extractLogFieldValue(contentBlock, "name")
+          || extractLogFieldValue(contentBlock, "input")
+          || extractLogFieldValue(contentBlock, "id"),
+        );
+      }
+      if (messageType === "UserMessage") {
+        return Boolean(
+          extractLogFieldValue(contentBlock, "tool_use_id")
+          || extractLogFieldValue(message, "tool_use_result"),
+        );
+      }
+      return false;
+    }
+
+    function buildSystemSummary(message) {
+      const subtype = extractLogFieldValue(message, "subtype");
+      if (subtype === "init") {
+        return "Claude Code Agent 系统配置信息（init）";
+      }
+      if (subtype === "api_retry") {
+        const attempt = extractLogFieldValue(message, "attempt");
+        const maxRetries = extractLogFieldValue(message, "max_retries");
+        const retryDelayMs = extractLogFieldValue(message, "retry_delay_ms");
+        const retryDelayText = retryDelayMs && !Number.isNaN(Number(retryDelayMs))
+          ? `${Math.round(Number(retryDelayMs))}ms 后重试`
+          : "";
+        const retryInfo = [
+          attempt ? `第 ${attempt} 次` : "",
+          maxRetries ? `最多 ${maxRetries} 次` : "",
+          retryDelayText,
+        ].filter(Boolean).join(" / ");
+        return `Claude Code Agent API 重试${retryInfo ? `：${retryInfo}` : ""}`;
+      }
+      return `Claude Code Agent 系统事件${subtype ? `（${subtype}）` : ""}`;
+    }
+
+    function buildTaskStartedSummary(message) {
+      const description = extractLogFieldValue(message, "description");
+      const taskType = extractLogFieldValue(message, "task_type");
+      const taskId = extractLogFieldValue(message, "task_id");
+      const parts = [
+        description || "",
+        taskType || "",
+        taskId ? `task=${taskId}` : "",
+      ].filter(Boolean);
+      return `子任务启动：${parts.join(" / ") || "任务已开始"}`;
+    }
+
+    function buildResultSummary(message) {
+      const subtype = extractLogFieldValue(message, "subtype");
+      const numTurns = extractLogFieldValue(message, "num_turns");
+      const durationMs = extractLogFieldValue(message, "duration_ms");
+      const stopReason = extractLogFieldValue(message, "stop_reason");
+      const resultSummary = buildResultPayloadSummary(extractLogFieldValue(message, "result"));
+      const parts = [
+        resultSummary,
+        subtype || "completed",
+        numTurns ? `${numTurns} turns` : "",
+        durationMs ? `${(Number(durationMs) / 1000).toFixed(1)}s` : "",
+        stopReason ? `stop=${stopReason}` : "",
+      ].filter(Boolean);
+      return `本轮结束：${parts.join(" / ")}`;
+    }
+
     function buildLogSummary(message) {
       const rawMessage = String(message || "").trim();
       if (!rawMessage) {
         return "暂无输出内容";
       }
 
-      const messageType = extractLogFieldValue(rawMessage, "message_type");
-      const toolName = extractLogFieldValue(rawMessage, "name");
-      const codeText = extractLogFieldValue(rawMessage, "code");
-      const textValue = extractLogFieldValue(rawMessage, "text");
+      const messageType = getLogMessageType(rawMessage);
+      const contentBlock = getLogContentBlock(rawMessage);
 
-      if (messageType === "AssistantMessage" && toolName) {
-        const action = summarizeCodeAction(codeText) || "准备调用工具执行下一步操作";
-        return `${formatToolName(toolName)}：${action}`;
+      if (messageType === "AssistantMessage") {
+        return buildAssistantSummaryFromContent(contentBlock);
       }
 
       if (messageType === "UserMessage") {
-        const brief = pickReadableSnippet(textValue) || pickReadableSnippet(rawMessage);
-        return `工具返回：${brief || "收到工具执行结果"}`;
+        return buildUserSummaryFromContent(contentBlock);
       }
 
-      const fallbackBrief = pickReadableSnippet(textValue) || summarizeCodeAction(codeText) || pickReadableSnippet(rawMessage);
-      return fallbackBrief || `收到 ${messageType || "新消息"}`;
+      if (messageType === "SystemMessage") {
+        return buildSystemSummary(rawMessage);
+      }
+
+      if (messageType === "TaskStartedMessage") {
+        return buildTaskStartedSummary(rawMessage);
+      }
+
+      if (messageType === "ResultMessage") {
+        return buildResultSummary(rawMessage);
+      }
+
+      return buildContentFieldSummary(contentBlock, "text")
+        || buildContentFieldSummary(contentBlock, "content")
+        || "结构化消息，点开查看原始版";
     }
 
     function WorkflowNode({ data }) {
@@ -806,15 +1168,24 @@
         },
         h(Handle, {
           type: "target",
-          position: Position.Left,
+          position: Position.Top,
           style: { background: "#94a3b8", width: 8, height: 8 },
         }),
         h("div", { className: "name" }, data.label),
+        data.sequenceIds?.length
+          ? h(
+              "div",
+              { className: "sequence-list" },
+              data.sequenceIds.map((sequenceId) =>
+                h("span", { key: `${data.id}-seq-${sequenceId}`, className: "sequence-pill" }, sequenceId),
+              ),
+            )
+          : null,
         h("div", { className: "status" }, data.status),
         h("div", { style: { marginTop: "8px", color: "#61706a", lineHeight: 1.35 } }, data.id),
         h(Handle, {
           type: "source",
-          position: Position.Right,
+          position: Position.Bottom,
           style: { background: "#94a3b8", width: 8, height: 8 },
         }),
       );
@@ -829,10 +1200,14 @@
       const [agentStatus, setAgentStatus] = useState(buildIdleAgentStatus);
       const [agentOutputs, setAgentOutputs] = useState(buildEmptyAgentOutputs);
       const [selectedAgentName, setSelectedAgentName] = useState("information-gathering-main");
+      const [logFilterMode, setLogFilterMode] = useState("effective");
       const [files, setFiles] = useState([]);
       const [selectedFilePath, setSelectedFilePath] = useState("");
       const [selectedFileContent, setSelectedFileContent] = useState("");
       const [taskResult, setTaskResult] = useState({ status: "stopped", success: false, flag: "", round_index: 0 });
+      const [workspacePanelWidth, setWorkspacePanelWidth] = useState(defaultWorkspacePanelWidth);
+      const [isNarrowLayout, setIsNarrowLayout] = useState(() => window.innerWidth <= narrowLayoutMaxWidth);
+      const [isResizingPanels, setIsResizingPanels] = useState(false);
       const [submitting, setSubmitting] = useState(false);
       // 保存当前 SSE 连接实例，便于任务切换或组件卸载时主动关闭旧连接。
       const eventSourceRef = useRef(null);
@@ -841,12 +1216,80 @@
       // 这两个 ref 用来给异步 SSE 回调提供“最新选择状态”，避免闭包读到过期 state。
       const selectedFilePathRef = useRef("");
       const activeTaskIdRef = useRef("");
+      const contentGridRef = useRef(null);
       const nodeTypes = useMemo(() => ({ workflowNode: WorkflowNode }), []);
 
-      const activeTask = useMemo(
-        () => tasks.find((task) => task.task_id === activeTaskId) || null,
-        [tasks, activeTaskId],
-      );
+      const sequencedAgentOutputs = useMemo(() => {
+        const combinedLogs = [];
+        const sequenceIdsByAgent = Object.fromEntries(
+          graphNodes.map(([agentName]) => [agentName, []]),
+        );
+        const logsByAgent = Object.fromEntries(
+          graphNodes.map(([agentName]) => [agentName, []]),
+        );
+
+        Object.entries(agentOutputs).forEach(([agentName, items]) => {
+          (Array.isArray(items) ? items : []).forEach((item, localIndex) => {
+            const eventId = Number(item?.event_id);
+            const timestampValue = Date.parse(String(item?.timestamp || ""));
+            combinedLogs.push({
+              ...item,
+              agent_name: agentName,
+              local_index: localIndex,
+              sort_event_id: Number.isFinite(eventId) ? eventId : null,
+              sort_timestamp: Number.isFinite(timestampValue) ? timestampValue : null,
+            });
+          });
+        });
+
+        combinedLogs.sort((left, right) => {
+          if (left.sort_event_id !== null && right.sort_event_id !== null && left.sort_event_id !== right.sort_event_id) {
+            return left.sort_event_id - right.sort_event_id;
+          }
+          if (left.sort_timestamp !== null && right.sort_timestamp !== null && left.sort_timestamp !== right.sort_timestamp) {
+            return left.sort_timestamp - right.sort_timestamp;
+          }
+          if (left.sort_event_id !== null) {
+            return -1;
+          }
+          if (right.sort_event_id !== null) {
+            return 1;
+          }
+          if (left.sort_timestamp !== null) {
+            return -1;
+          }
+          if (right.sort_timestamp !== null) {
+            return 1;
+          }
+          if (left.agent_name !== right.agent_name) {
+            return left.agent_name.localeCompare(right.agent_name);
+          }
+          return left.local_index - right.local_index;
+        });
+
+        let previousAgentName = "";
+        let sequenceId = 0;
+        combinedLogs.forEach((item) => {
+          if (item.agent_name !== previousAgentName) {
+            sequenceId += 1;
+            previousAgentName = item.agent_name;
+          }
+          if (!logsByAgent[item.agent_name]) {
+            logsByAgent[item.agent_name] = [];
+          }
+          if (!sequenceIdsByAgent[item.agent_name]) {
+            sequenceIdsByAgent[item.agent_name] = [];
+          }
+          const sequencedItem = { ...item, sequence_id: sequenceId };
+          logsByAgent[item.agent_name].push(sequencedItem);
+          const agentSequenceIds = sequenceIdsByAgent[item.agent_name];
+          if (agentSequenceIds[agentSequenceIds.length - 1] !== sequenceId) {
+            agentSequenceIds.push(sequenceId);
+          }
+        });
+
+        return { logsByAgent, sequenceIdsByAgent };
+      }, [agentOutputs]);
 
       const nodes = useMemo(
         // 基于固定节点模板 + 当前节点运行态/选中态，生成 ReactFlow 节点数组。
@@ -859,12 +1302,13 @@
               id: agentName,
               label,
               status: agentStatus[agentName] || "idle",
+              sequenceIds: sequencedAgentOutputs.sequenceIdsByAgent[agentName] || [],
               selected: selectedAgentName === agentName,
               onSelect: () => setSelectedAgentName(agentName),
             },
             draggable: false,
           })),
-        [agentStatus, selectedAgentName],
+        [agentStatus, selectedAgentName, sequencedAgentOutputs],
       );
 
       const edges = useMemo(
@@ -885,6 +1329,51 @@
           }),
         [agentStatus],
       );
+
+      const clampWorkspacePanelWidth = useCallback((nextWidth) => {
+        const gridWidth = contentGridRef.current?.getBoundingClientRect().width || 0;
+        if (!gridWidth) {
+          return Math.min(Math.max(nextWidth, workspacePanelMinWidth), workspacePanelMaxWidth);
+        }
+        const maxWorkspaceWidth = Math.min(
+          workspacePanelMaxWidth,
+          Math.max(
+            workspacePanelMinWidth,
+            gridWidth - detailPanelMinWidth - dividerWidth,
+          ),
+        );
+        return Math.min(Math.max(nextWidth, workspacePanelMinWidth), maxWorkspaceWidth);
+      }, []);
+
+      const startPanelResize = useCallback((event) => {
+        if (isNarrowLayout) {
+          return;
+        }
+        event.preventDefault();
+        const startX = event.clientX;
+        const startWidth = clampWorkspacePanelWidth(workspacePanelWidth);
+        setIsResizingPanels(true);
+        document.body.style.cursor = "col-resize";
+        document.body.style.userSelect = "none";
+
+        function handlePointerMove(moveEvent) {
+          const nextWidth = startWidth + (moveEvent.clientX - startX);
+          setWorkspacePanelWidth(clampWorkspacePanelWidth(nextWidth));
+        }
+
+        function stopResize() {
+          setIsResizingPanels(false);
+          document.body.style.cursor = "";
+          document.body.style.userSelect = "";
+          window.removeEventListener("pointermove", handlePointerMove);
+          window.removeEventListener("pointerup", stopResize);
+          window.removeEventListener("pointercancel", stopResize);
+        }
+
+        window.addEventListener("pointermove", handlePointerMove);
+        window.addEventListener("pointerup", stopResize);
+        window.addEventListener("pointercancel", stopResize);
+      }, [clampWorkspacePanelWidth, isNarrowLayout, workspacePanelWidth]);
 
       const refreshTasks = useCallback(async (preferredTaskId = "") => {
         // 拉最新任务列表；尽量保持当前选中任务不变，必要时切到新建任务或第一条任务。
@@ -918,8 +1407,31 @@
           if (eventSourceRef.current) {
             eventSourceRef.current.close();
           }
+          document.body.style.cursor = "";
+          document.body.style.userSelect = "";
         };
       }, []);
+
+      useEffect(() => {
+        function handleResize() {
+          const narrow = window.innerWidth <= narrowLayoutMaxWidth;
+          setIsNarrowLayout(narrow);
+          if (!narrow) {
+            setWorkspacePanelWidth((current) => clampWorkspacePanelWidth(current));
+          }
+        }
+
+        handleResize();
+        window.addEventListener("resize", handleResize);
+        return () => window.removeEventListener("resize", handleResize);
+      }, [clampWorkspacePanelWidth]);
+
+      useEffect(() => {
+        if (!activeTaskId || isNarrowLayout) {
+          return;
+        }
+        setWorkspacePanelWidth((current) => clampWorkspacePanelWidth(current));
+      }, [activeTaskId, clampWorkspacePanelWidth, isNarrowLayout]);
 
       useEffect(() => {
         // 同步最新选中文件路径给 SSE 回调使用。
@@ -1084,6 +1596,7 @@
                   next[payload.agent_name] = [
                     ...(next[payload.agent_name] || []),
                     {
+                      event_id: payload.event_id,
                       round_index: payload.round_index,
                       timestamp: payload.timestamp,
                       message: payload.message || "",
@@ -1109,8 +1622,49 @@
         };
       }, [activeTaskId, refreshTasks]);
 
-      const selectedLogs = agentOutputs[selectedAgentName] || [];
-      const statusText = formatStatusText(activeTask || taskResult);
+      const allSelectedLogs = sequencedAgentOutputs.logsByAgent[selectedAgentName] || [];
+      const effectiveSelectedLogs = allSelectedLogs.filter((item) => isEffectiveLog(item.message));
+      const toolSelectedLogs = allSelectedLogs.filter((item) => isToolInteractionLog(item.message));
+      const resultSelectedLogs = allSelectedLogs.filter((item) => isResultLog(item.message));
+      const selectedLogs = logFilterMode === "all"
+        ? allSelectedLogs
+        : logFilterMode === "tool"
+          ? toolSelectedLogs
+          : logFilterMode === "result"
+            ? resultSelectedLogs
+            : effectiveSelectedLogs;
+      const logFilterSummaryText = logFilterMode === "all"
+        ? `当前显示全部 ${selectedLogs.length} 条`
+        : logFilterMode === "tool"
+          ? `当前显示工具调用 ${selectedLogs.length} 条，共 ${allSelectedLogs.length} 条`
+          : logFilterMode === "result"
+            ? `当前显示最终结果 ${selectedLogs.length} 条，共 ${allSelectedLogs.length} 条`
+            : `当前显示有效 ${selectedLogs.length} 条，共 ${allSelectedLogs.length} 条`;
+      const emptyLogFilterText = logFilterMode === "effective" && allSelectedLogs.length
+        ? "当前 agent 暂无有效消息，可切换其他筛选查看完整日志。"
+        : logFilterMode === "tool" && allSelectedLogs.length
+          ? "当前 agent 暂无工具调用消息，可切换其他筛选查看完整日志。"
+          : logFilterMode === "result" && allSelectedLogs.length
+            ? "当前 agent 暂无最终结果消息，可切换其他筛选查看完整日志。"
+            : "这个 agent 暂时还没有输出。";
+      const selectedLogGroups = useMemo(() => {
+        const groups = [];
+        selectedLogs.forEach((item) => {
+          const currentSequenceId = item.sequence_id || 0;
+          const lastGroup = groups[groups.length - 1];
+          if (!lastGroup || lastGroup.sequence_id !== currentSequenceId) {
+            groups.push({ sequence_id: currentSequenceId, logs: [item] });
+            return;
+          }
+          lastGroup.logs.push(item);
+        });
+        return groups;
+      }, [selectedLogs]);
+      const contentGridStyle = isNarrowLayout
+        ? undefined
+        : {
+            gridTemplateColumns: `${workspacePanelWidth}px ${dividerWidth}px minmax(${detailPanelMinWidth}px, 1fr)`,
+          };
 
       async function submitTask() {
         // 提交新任务：调用 /api/tasks 创建后台 run，然后刷新任务列表并自动切到新任务。
@@ -1238,77 +1792,37 @@
 
         return h(
           "main",
-          { className: "content-grid" },
+          {
+            className: "content-grid",
+            ref: contentGridRef,
+            style: contentGridStyle,
+          },
           h(
             "section",
-            { className: "graph-panel" },
-            h(
-              ReactFlow,
-              {
-                nodes,
-                edges,
-                nodeTypes,
-                onNodeClick: (event, node) => {
-                  event.stopPropagation();
-                  setSelectedAgentName(node.id);
-                },
-                nodesDraggable: false,
-                nodesConnectable: false,
-                panOnDrag: [1, 2],
-                panOnScroll: true,
-                fitView: true,
-                minZoom: 0.3,
-                maxZoom: 1.4,
-              },
-              h(Background, { color: "#b7c5bf", gap: 28 }),
-              h(Controls, null),
-            ),
-          ),
-          h(
-            "aside",
-            { className: "detail-panel" },
+            { className: "workspace-panel" },
             h(
               "section",
-              { className: "agent-output-panel" },
+              { className: "graph-panel" },
               h(
-                "div",
-                { className: "panel-head" },
-                h("h2", null, selectedAgentName),
-                h("p", null, `当前节点输出 ${selectedLogs.length} 条`),
-              ),
-              h(
-                "div",
-                { className: "agent-log-list" },
-                selectedLogs.length
-                  ? selectedLogs.map((item, index) =>
-                      h(
-                        "details",
-                        { className: "agent-log-card", key: `${item.timestamp}-${index}` },
-                        h(
-                          "summary",
-                          { className: "agent-log-summary" },
-                          h(
-                            "div",
-                            { className: "log-meta-row" },
-                            h("span", null, `round ${item.round_index}`),
-                            h("span", null, item.timestamp),
-                          ),
-                          h(
-                            "div",
-                            { className: "log-simple-row" },
-                            h("div", { className: "log-simple-text" }, buildLogSummary(item.message)),
-                            h("span", { className: "log-mode-pill" }, "简易版 / 点开原始版"),
-                          ),
-                        ),
-                        h(
-                          "div",
-                          { className: "log-raw-wrap" },
-                          h("div", { className: "log-raw-label" }, "原始版"),
-                          h("pre", null, item.message),
-                        ),
-                      ),
-                    )
-                  : h("p", { className: "empty-detail" }, "这个 agent 暂时还没有输出。"),
+                ReactFlow,
+                {
+                  nodes,
+                  edges,
+                  nodeTypes,
+                  onNodeClick: (event, node) => {
+                    event.stopPropagation();
+                    setSelectedAgentName(node.id);
+                  },
+                  nodesDraggable: false,
+                  nodesConnectable: false,
+                  panOnDrag: [1, 2],
+                  panOnScroll: true,
+                  fitView: true,
+                  minZoom: 0.3,
+                  maxZoom: 1.4,
+                },
+                h(Background, { color: "#b7c5bf", gap: 28 }),
+                h(Controls, null),
               ),
             ),
             h(
@@ -1318,7 +1832,7 @@
                 "div",
                 { className: "panel-head" },
                 h("h2", null, "拓扑/节点文件"),
-                h("p", null, "点击文件查看当前内容"),
+                h("p", null, "底部小面板，滚动左侧文件列表即可快速切换"),
               ),
               h(
                 "div",
@@ -1352,6 +1866,134 @@
                 ),
               ),
             ),
+          ),
+          !isNarrowLayout
+            ? h("div", {
+                className: `panel-divider ${isResizingPanels ? "is-active" : ""}`,
+                onPointerDown: startPanelResize,
+                role: "separator",
+                title: "左右拖动调整工作区和日志区宽度",
+                "aria-orientation": "vertical",
+              })
+            : null,
+          h(
+            "aside",
+            { className: "detail-panel" },
+	            h(
+	              "section",
+	              { className: "agent-output-panel" },
+	              h(
+	                "div",
+	                { className: "panel-head" },
+	                h(
+	                  "div",
+	                  { className: "panel-head-row" },
+	                  h(
+	                    "div",
+	                    { className: "panel-head-copy" },
+	                    h("h2", null, selectedAgentName),
+	                    h("p", null, logFilterSummaryText),
+	                  ),
+	                  h(
+	                    "div",
+	                    { className: "log-filter-toggle" },
+	                    h(
+	                      "button",
+	                      {
+	                        type: "button",
+	                        className: `log-filter-button ${logFilterMode === "effective" ? "is-active" : ""}`,
+	                        onClick: () => setLogFilterMode("effective"),
+	                      },
+	                      `有效消息 ${effectiveSelectedLogs.length}`,
+	                    ),
+	                    h(
+	                      "button",
+	                      {
+	                        type: "button",
+	                        className: `log-filter-button ${logFilterMode === "tool" ? "is-active" : ""}`,
+	                        onClick: () => setLogFilterMode("tool"),
+	                      },
+	                      `工具调用 ${toolSelectedLogs.length}`,
+	                    ),
+	                    h(
+	                      "button",
+	                      {
+	                        type: "button",
+	                        className: `log-filter-button ${logFilterMode === "result" ? "is-active" : ""}`,
+	                        onClick: () => setLogFilterMode("result"),
+	                      },
+	                      `最终结果 ${resultSelectedLogs.length}`,
+	                    ),
+	                    h(
+	                      "button",
+	                      {
+	                        type: "button",
+	                        className: `log-filter-button ${logFilterMode === "all" ? "is-active" : ""}`,
+	                        onClick: () => setLogFilterMode("all"),
+	                      },
+	                      `所有消息 ${allSelectedLogs.length}`,
+	                    ),
+	                  ),
+	                ),
+	              ),
+	              h(
+	                "div",
+	                { className: "agent-log-list" },
+	                selectedLogs.length
+	                  ? selectedLogGroups.map((group) =>
+	                      h(
+	                        "section",
+	                        { className: "log-segment", key: `${selectedAgentName}-segment-${group.sequence_id}` },
+	                        h(
+	                          "div",
+	                          { className: "log-segment-head" },
+	                          h("span", { className: "log-segment-label" }, `序号 ${group.sequence_id}`),
+	                          h("span", null, `${group.logs.length} 条输出`),
+	                        ),
+	                        group.logs.map((item, index) =>
+	                          h(
+	                            "details",
+	                            { className: "agent-log-card", key: `${item.event_id || item.timestamp}-${index}` },
+	                            h(
+	                              "summary",
+	                              { className: "agent-log-summary" },
+	                              h(
+	                                "div",
+	                                { className: "log-meta-row" },
+	                                h(
+	                                  "div",
+	                                  { className: "log-meta-left" },
+	                                  h("span", null, `round ${item.round_index}`),
+	                                  getLogMessageType(item.message)
+	                                    ? h("span", { className: "log-type-pill" }, getLogMessageType(item.message))
+	                                    : null,
+	                                ),
+	                                h("span", null, item.timestamp),
+	                              ),
+	                              h(
+	                                "div",
+	                                { className: "log-simple-row" },
+	                                h("div", { className: "log-simple-text" }, buildLogSummary(item.message)),
+	                                h("span", { className: "log-mode-pill" }, "点开原始版"),
+	                              ),
+	                            ),
+	                            h(
+	                              "div",
+	                              { className: "log-raw-wrap" },
+	                              h("div", { className: "log-raw-label" }, "原始版"),
+	                              h("pre", null, item.message),
+	                            ),
+	                          ),
+	                        ),
+	                      ),
+	                    )
+	                  : h(
+	                      "p",
+	                      { className: "empty-detail" },
+	                      emptyLogFilterText,
+	                    ),
+	              ),
+	            ),
           ),
         );
       }
@@ -1404,24 +2046,6 @@
         h(
           "section",
           { className: "detail-shell" },
-          h(
-            "header",
-            { className: "top-bar" },
-            h(
-              "div",
-              { className: "title-block" },
-              h("h2", null, activeTask?.task_name || "多智能体渗透工作流可视化"),
-              h("p", null, activeTask?.target || "左侧选择一个任务后，这里会显示该任务目标与运行状态。"),
-            ),
-            h(
-              "div",
-              { className: "run-meta" },
-              h("div", { className: "meta-pill" }, `task_id: ${activeTaskId || "-"}`),
-              h("div", { className: "meta-pill" }, `round: ${taskResult.round_index || 0}`),
-              h("div", { className: "meta-pill" }, `status: ${statusText}`),
-              h("div", { className: "meta-pill" }, `flag: ${taskResult.flag || activeTask?.flag || "-"}`),
-            ),
-          ),
           renderDetailBody(),
         ),
       );

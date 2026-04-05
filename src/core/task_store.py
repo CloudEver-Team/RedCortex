@@ -60,6 +60,7 @@ def upsert_task(task_id: str, task_payload: Dict[str, Any]) -> Dict[str, Any]:
         }
         # 清理旧版本残留字段，避免已废弃元数据重新写回索引。
         task_record.pop("graph_dir", None)
+        task_record.pop("input_dir", None)
         task_record.pop("running", None)
         task_index[task_id] = task_record
         _write_task_index(task_index)
