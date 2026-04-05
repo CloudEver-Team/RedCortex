@@ -7,6 +7,7 @@ import traceback
 from pathlib import Path
 
 from src.core.config import DEFAULT_MAX_TURNS, DEFAULT_MODEL
+from src.agents.prompt_loader import render_runtime_prompt
 from src.core.project_paths import DEFAULT_RUNTIME_DIR, PROJECT_ROOT
 from src.core.query_runner import log_agent_message
 from src.core.run_events import emit_agent_output
@@ -47,9 +48,10 @@ class SummarizerAgent:
             max_turns=DEFAULT_MAX_TURNS,
             permission_mode="bypassPermissions",
             setting_sources=["project"],
-            system_prompt=prompt_file.read_text(encoding="utf-8")
-            .replace("{{topology_file}}", str(self.topology_file))
-            .strip(),
+            system_prompt=render_runtime_prompt(
+                prompt_file,
+                {"topology_file": str(self.topology_file)},
+            ),
             tools={"type": "preset", "preset": "claude_code"},
            # thinking={"type": "disabled"},
         )
