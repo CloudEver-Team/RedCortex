@@ -130,16 +130,16 @@ AGENT_MAX_TURNS=50
 多个子 agent 的 `runtime/claude_code_*/.mcp.json` 默认都指向：
 
 ```text
-http://127.0.0.1:8888/mcp
+http://127.0.0.1:8000/mcp
 ```
 
-这意味着：如果你要让子 agent 正常调用 sandbox/浏览器/终端等 MCP 工具，需要先保证这个 MCP 服务已经在本机 8888 端口启动；如果你的 MCP 服务不是这个地址，就修改对应的 `runtime/claude_code_*/.mcp.json`。
+这意味着：如果你要让子 agent 正常调用 sandbox/浏览器/终端等 MCP 工具，需要先保证这个 MCP 服务已经在本机 8000 端口启动；如果你的 MCP 服务不是这个地址，就修改对应的 `runtime/claude_code_*/.mcp.json`。
 
 如果你只是先看 Web UI 和历史任务，不立刻跑新任务，可以先不启动 MCP；但一旦新建任务，子 agent 调工具时连不上 MCP 就会报错。
 
 ### 4. 启动 Web UI
 
-建议 Web UI 不要占用 8888 端口，因为 8888 默认留给 MCP 服务；可以用 8088：
+建议 Web UI 不要占用 8000 端口，因为 8000 默认留给 MCP 服务；可以用 8088：
 
 ```bash
 cd <项目根目录>
@@ -220,7 +220,7 @@ pip install -r requirements.txt
 
 ### 3. 子 agent 调工具时报 MCP 连接失败
 
-检查 `runtime/claude_code_*/.mcp.json` 指向的 `http://127.0.0.1:8888/mcp` 是否真的有服务在跑；如果没有，要么启动对应 MCP 服务，要么把 `.mcp.json` 改成你自己的地址。
+检查 `runtime/claude_code_*/.mcp.json` 指向的 `http://127.0.0.1:8000/mcp` 是否真的有服务在跑；如果没有，要么启动对应 MCP 服务，要么把 `.mcp.json` 改成你自己的地址。
 
 ### 4. Web UI 能打开，但新任务一直失败
 
@@ -233,9 +233,9 @@ tail -f data/tasks/{task_id}/logs/agent_output.log
 
 `system.log` 更适合看工作流阶段、异常堆栈；`agent_output.log` 更适合看某个 agent 实际收到了什么消息、工具调用返回了什么。
 
-### 5. 端口 8888 冲突
+### 5. 端口 8000 冲突
 
-不要把 Web UI 也开在 8888 上，因为默认 `runtime/claude_code_*/.mcp.json` 已经把 8888 当 MCP 服务地址了。Web UI 建议用 8088 或其它空闲端口。
+不要把 Web UI 也开在 8000 上，因为默认 `runtime/claude_code_*/.mcp.json` 已经把 8000 当 MCP 服务地址了。Web UI 建议用 8088 或其它空闲端口。
 
 ## Markdown 输入格式
 
