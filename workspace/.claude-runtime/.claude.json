@@ -1,0 +1,13 @@
+{
+  "firstStartTime": "2026-04-05T03:34:18.222Z",
+  "opusProMigrationComplete": true,
+  "sonnet1m45MigrationComplete": true,
+  "migrationVersion": 11,
+  "userID": "7ddae5edf3bec3da75be5ca14163aa5e73bdecd2fc32f80d8fb91efb15260cd0",
+  "skillUsage": {
+    "scanning-network-with-nmap-advanced": {
+      "usageCount": 1,
+      "lastUsedAt": 1775360109328
+    }
+  }
+}
