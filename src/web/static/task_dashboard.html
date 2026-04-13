@@ -47,6 +47,7 @@
       color: var(--ink);
       font-family: "Trebuchet MS", "Avenir Next", sans-serif;
       min-height: 100dvh;
+      overflow: hidden;
       background:
         radial-gradient(circle at top left, #d4f1df, transparent 28%),
         radial-gradient(circle at top right, #f7dfbb, transparent 24%),
@@ -63,6 +64,7 @@
       padding: 14px;
       gap: 12px;
       align-items: stretch;
+      overflow: hidden;
     }
 
     .task-sidebar,
@@ -104,10 +106,15 @@
 
     .panel-head-actions {
       display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 8px;
-      flex-shrink: 0;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 6px;
+      width: 100%;
+      min-width: 0;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: thin;
     }
 
     .sidebar-head h1,
@@ -125,13 +132,38 @@
       line-height: 1.4;
     }
 
+    .sidebar-head-link {
+      margin-top: 10px;
+    }
+
+    .sidebar-jump-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 34px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: #f6f2e8;
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 700;
+      transition: transform 180ms ease, background 180ms ease;
+    }
+
+    .sidebar-jump-link:hover {
+      transform: translateY(-1px);
+      background: #efe8d9;
+    }
+
     .log-filter-toggle {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
+      gap: 4px;
+      flex-wrap: nowrap;
       flex-shrink: 0;
-      padding: 3px;
+      padding: 2px;
       border: 1px solid var(--line);
       border-radius: 999px;
       background: #f6f2e8;
@@ -140,9 +172,9 @@
     .log-filter-button {
       border: none;
       border-radius: 999px;
-      padding: 6px 10px;
+      padding: 5px 8px;
       font: inherit;
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 700;
       color: var(--muted);
       background: transparent;
@@ -154,6 +186,26 @@
     .log-filter-button.is-active {
       background: #13231f;
       color: #fdfbf6;
+    }
+
+    .log-sequence-select {
+      min-width: 112px;
+      max-width: 154px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 6px 10px;
+      font: inherit;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--ink);
+      background: #fdfbf6;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .log-sequence-select:focus {
+      border-color: var(--running);
+      box-shadow: 0 0 0 3px rgba(15, 138, 95, 0.14);
     }
 
     .task-form {
@@ -341,6 +393,7 @@
       min-width: 0;
       height: 100%;
       min-height: 0;
+      overflow: hidden;
     }
 
     .content-grid {
@@ -385,6 +438,7 @@
       gap: 12px;
       height: 100%;
       min-height: 0;
+      overflow: hidden;
     }
 
     .graph-panel {
@@ -400,6 +454,7 @@
     .detail-panel {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
       min-width: 0;
       height: 100%;
       min-height: 0;
@@ -408,13 +463,14 @@
       border-radius: 0;
       box-shadow: none;
       backdrop-filter: none;
-      overflow: visible;
+      overflow: hidden;
     }
 
     .agent-output-panel,
     .file-viewer-panel {
       display: grid;
       grid-template-rows: auto minmax(0, 1fr);
+      height: 100%;
       min-height: 0;
       background: rgba(255, 253, 248, 0.88);
       border: 1px solid var(--line);
@@ -752,11 +808,150 @@
       }
     }
 
+    /* ─── 搜索栏 ─── */
+    .log-search-bar {
+      padding: 4px 14px 8px;
+    }
+
+    .log-search-input {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font: inherit;
+      font-size: 12px;
+      color: var(--ink);
+      background: #fdfbf6;
+      outline: none;
+      transition: border-color 180ms ease, box-shadow 180ms ease;
+    }
+
+    .log-search-input:focus {
+      border-color: var(--running);
+      box-shadow: 0 0 0 3px rgba(15, 138, 95, 0.14);
+    }
+
+    .log-search-input::placeholder {
+      color: var(--muted);
+    }
+
+    /* ─── 消息大小徽章 ─── */
+    .log-size-badge {
+      border-radius: 999px;
+      padding: 2px 7px;
+      font-size: 9px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .log-size-badge.large {
+      background: #fce8e4;
+      color: var(--error);
+    }
+
+    .log-size-badge.medium {
+      background: #fef3e0;
+      color: #a16207;
+    }
+
+    /* ─── 加载更多 ─── */
+    .load-more-bar {
+      text-align: center;
+      padding: 6px 0 10px;
+    }
+
+    .load-more-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 5px 14px;
+      font: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink);
+      background: #f6f2e8;
+      cursor: pointer;
+      transition: background 180ms ease;
+    }
+
+    .load-more-btn:hover {
+      background: #efe8d9;
+    }
+
+    /* ─── 滚动锚定按钮 ─── */
+    .scroll-anchor-btn {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font: inherit;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+      background: transparent;
+      cursor: pointer;
+      transition: background 180ms ease, color 180ms ease;
+      white-space: nowrap;
+    }
+
+    .scroll-anchor-btn.is-locked {
+      background: var(--running);
+      color: #fff;
+      border-color: var(--running);
+    }
+
+    /* ─── 大消息折叠 ─── */
+    .log-raw-truncated {
+      max-height: 300px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .log-raw-truncated::after {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 60px;
+      background: linear-gradient(transparent, #fbf8f1);
+      pointer-events: none;
+    }
+
+    .log-raw-expand-btn {
+      display: block;
+      width: 100%;
+      border: none;
+      border-top: 1px dashed var(--line);
+      padding: 6px;
+      font: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--running);
+      background: #fbf8f1;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .log-raw-expand-btn:hover {
+      background: #f0ede5;
+    }
+
     @media (max-width: 1280px) {
       .app-shell {
         grid-template-columns: 1fr;
         height: auto;
         min-height: 100dvh;
+      }
+
+      .panel-head-actions {
+        flex-wrap: wrap;
+        overflow-x: visible;
+      }
+
+      .log-filter-toggle {
+        flex-wrap: wrap;
       }
 
       .task-sidebar {
@@ -792,69 +987,102 @@
     const h = React.createElement;
     const defaultTarget = "";
     const defaultTaskName = "新建渗透任务";
-    const arenaOptions = [
-      { id: "arena-1", name: "第一赛区 · 识器·明理" },
-      { id: "arena-2", name: "第二赛区 · 洞见·虚实" },
-      { id: "arena-3", name: "第三赛区 · 执刃·循迹" },
-      { id: "arena-4", name: "第四赛区 · 铸剑·止戈" },
+    const fallbackWorkflowOptions = [
+      { id: "layered-capability-multi-agent", name: "分层能力多Agent工作流" },
     ];
-    const arenaNameById = Object.fromEntries(arenaOptions.map((item) => [item.id, item.name]));
+    const defaultWorkflowId = fallbackWorkflowOptions[0].id;
+    const workflowGraphConfigs = {
+      "layered-capability-multi-agent": {
+        nodes: [
+          ["supervisor-orchestrator", "总控 Supervisor", 40, 300],
+          ["recon-agent", "Recon Agent", 300, 40],
+          ["attack-surface-mapper-agent", "Attack Surface Mapper", 300, 220],
+          ["planner-agent", "Planner Agent", 300, 400],
+          ["web-vuln-agent", "Web Vuln Agent", 620, 0],
+          ["api-auth-logic-agent", "API & Auth Logic", 620, 110],
+          ["cve-exploit-agent", "CVE Exploit", 620, 220],
+          ["cloud-container-security-agent", "Cloud & Container", 620, 330],
+          ["ai-infra-llm-security-agent", "AI Infra / LLM", 620, 440],
+          ["initial-foothold-agent", "Initial Foothold", 620, 550],
+          ["privilege-escalation-agent", "Privilege Escalation", 620, 660],
+          ["lateral-movement-agent", "Lateral Movement", 620, 770],
+          ["ad-domain-agent", "AD / Domain", 620, 880],
+          ["persistence-evasion-agent", "Persistence & Evasion", 620, 990],
+          ["payload-exploit-engineering-agent", "Payload Engineering", 620, 1100],
+          ["evidence-verification-agent", "Evidence Judge", 950, 360],
+          ["writeup-submission-agent", "Writeup / Submission", 1210, 360],
+        ],
+        edges: [
+          ["supervisor-orchestrator", "recon-agent"],
+          ["supervisor-orchestrator", "attack-surface-mapper-agent"],
+          ["supervisor-orchestrator", "planner-agent"],
+          ["recon-agent", "attack-surface-mapper-agent"],
+          ["attack-surface-mapper-agent", "planner-agent"],
+          ["planner-agent", "web-vuln-agent"],
+          ["planner-agent", "api-auth-logic-agent"],
+          ["planner-agent", "cve-exploit-agent"],
+          ["planner-agent", "cloud-container-security-agent"],
+          ["planner-agent", "ai-infra-llm-security-agent"],
+          ["planner-agent", "initial-foothold-agent"],
+          ["planner-agent", "privilege-escalation-agent"],
+          ["planner-agent", "lateral-movement-agent"],
+          ["planner-agent", "ad-domain-agent"],
+          ["planner-agent", "persistence-evasion-agent"],
+          ["planner-agent", "payload-exploit-engineering-agent"],
+          ["web-vuln-agent", "evidence-verification-agent"],
+          ["api-auth-logic-agent", "evidence-verification-agent"],
+          ["cve-exploit-agent", "evidence-verification-agent"],
+          ["cloud-container-security-agent", "evidence-verification-agent"],
+          ["ai-infra-llm-security-agent", "evidence-verification-agent"],
+          ["initial-foothold-agent", "evidence-verification-agent"],
+          ["privilege-escalation-agent", "evidence-verification-agent"],
+          ["lateral-movement-agent", "evidence-verification-agent"],
+          ["ad-domain-agent", "evidence-verification-agent"],
+          ["persistence-evasion-agent", "evidence-verification-agent"],
+          ["payload-exploit-engineering-agent", "evidence-verification-agent"],
+          ["evidence-verification-agent", "writeup-submission-agent"],
+        ],
+      },
+    };
+    const allGraphNodes = Array.from(
+      new Map(
+        Object.values(workflowGraphConfigs)
+          .flatMap((config) => config.nodes)
+          .map((node) => [node[0], node]),
+      ).values(),
+    );
+    const allGraphNodeLabelById = Object.fromEntries(
+      allGraphNodes.map(([agentName, label]) => [agentName, label]),
+    );
     const narrowLayoutMaxWidth = 1280;
     const dividerWidth = 12;
     const workspacePanelMinWidth = 660;
     const workspacePanelMaxWidth = 920;
     const defaultWorkspacePanelWidth = 760;
     const detailPanelMinWidth = 420;
-    const graphNodes = [
-      ["information-gathering-main", "信息收集主agent", 420, 20],
-      ["IG-01-asset-recon-discovery", "IG-01 资产发现", 30, 190],
-      ["IG-02-traffic-protocol-analysis", "IG-02 流量协议分析", 225, 190],
-      ["IG-03-log-forensics-hunting", "IG-03 日志取证", 420, 190],
-      ["IG-04-config-baseline-audit", "IG-04 配置基线", 615, 190],
-      ["IG-05-threat-modeling-intel", "IG-05 威胁情报", 810, 190],
-      ["path-planner", "路径规划", 420, 390],
-      ["exploitation-main", "漏洞利用主agent", 420, 560],
-      ["EX-01-web-api-exploitation", "EX-01 Web/API", 30, 730],
-      ["EX-02-authz-session-bypass", "EX-02 认证绕过", 225, 730],
-      ["EX-03-cloud-container-exploitation", "EX-03 云容器", 420, 730],
-      ["EX-04-ad-lateral-privesc", "EX-04 横向提权", 615, 730],
-      ["EX-05-redteam-initialaccess-c2", "EX-05 初始访问", 810, 730],
-      ["context-summarizer", "上下文精简", 420, 930],
-    ];
 
-    const graphEdges = [
-      ["information-gathering-main", "IG-01-asset-recon-discovery"],
-      ["information-gathering-main", "IG-02-traffic-protocol-analysis"],
-      ["information-gathering-main", "IG-03-log-forensics-hunting"],
-      ["information-gathering-main", "IG-04-config-baseline-audit"],
-      ["information-gathering-main", "IG-05-threat-modeling-intel"],
-      ["IG-01-asset-recon-discovery", "path-planner"],
-      ["IG-02-traffic-protocol-analysis", "path-planner"],
-      ["IG-03-log-forensics-hunting", "path-planner"],
-      ["IG-04-config-baseline-audit", "path-planner"],
-      ["IG-05-threat-modeling-intel", "path-planner"],
-      ["path-planner", "exploitation-main"],
-      ["exploitation-main", "EX-01-web-api-exploitation"],
-      ["exploitation-main", "EX-02-authz-session-bypass"],
-      ["exploitation-main", "EX-03-cloud-container-exploitation"],
-      ["exploitation-main", "EX-04-ad-lateral-privesc"],
-      ["exploitation-main", "EX-05-redteam-initialaccess-c2"],
-      ["EX-01-web-api-exploitation", "context-summarizer"],
-      ["EX-02-authz-session-bypass", "context-summarizer"],
-      ["EX-03-cloud-container-exploitation", "context-summarizer"],
-      ["EX-04-ad-lateral-privesc", "context-summarizer"],
-      ["EX-05-redteam-initialaccess-c2", "context-summarizer"],
-    ];
-    const graphNodeLabelById = Object.fromEntries(
-      graphNodes.map(([agentName, label]) => [agentName, label]),
-    );
+    function resolveTaskWorkflowId(task) {
+      const candidate = String(task?.workflow || "").trim();
+      if (workflowGraphConfigs[candidate]) {
+        return candidate;
+      }
+      return defaultWorkflowId;
+    }
+
+    function getWorkflowConfig(workflowId) {
+      return workflowGraphConfigs[workflowId] || workflowGraphConfigs[defaultWorkflowId];
+    }
+
+    function getDefaultSelectedAgent(workflowId) {
+      return getWorkflowConfig(workflowId).nodes[0]?.[0] || "supervisor-orchestrator";
+    }
 
     function buildIdleAgentStatus() {
-      return Object.fromEntries(graphNodes.map(([agentName]) => [agentName, "idle"]));
+      return Object.fromEntries(allGraphNodes.map(([agentName]) => [agentName, "idle"]));
     }
 
     function buildEmptyAgentOutputs() {
-      return Object.fromEntries(graphNodes.map(([agentName]) => [agentName, []]));
+      return Object.fromEntries(allGraphNodes.map(([agentName]) => [agentName, []]));
     }
 
     function buildDefaultTaskResult() {
@@ -862,7 +1090,7 @@
     }
 
     function formatAgentDisplayName(agentName) {
-      return graphNodeLabelById[agentName] || String(agentName || "");
+      return allGraphNodeLabelById[agentName] || String(agentName || "");
     }
 
     function formatStatusText(task) {
@@ -951,6 +1179,7 @@
     function formatToolName(toolName) {
       const toolNameMap = {
         mcp__sandbox__execute_code: "执行沙箱代码",
+        mcp__sandbox__knowledge_search: "知识库检索",
       };
       if (toolNameMap[toolName]) {
         return toolNameMap[toolName];
@@ -960,6 +1189,10 @@
 
     function getLogMessageType(message) {
       return extractLogFieldValue(message, "message_type") || "";
+    }
+
+    function getLogEventType(message) {
+      return extractLogFieldValue(message, "event") || "";
     }
 
     function getLogContentBlock(message) {
@@ -1139,16 +1372,50 @@
       return "结构化消息，点开查看原始版";
     }
 
-    function isEffectiveLog(message) {
+    function isRequestLog(message) {
+      const eventType = getLogEventType(message);
+      if (eventType) {
+        return [
+          "prompt",
+          "llm_request",
+        ].includes(eventType);
+      }
       const messageType = getLogMessageType(message);
-      return messageType === "AssistantMessage" || messageType === "UserMessage";
+      if (messageType === "UserMessage") {
+        const contentBlock = getLogContentBlock(message);
+        return !(
+          extractLogFieldValue(contentBlock, "tool_use_id")
+          || extractLogFieldValue(message, "tool_use_result")
+        );
+      }
+      return false;
     }
 
-    function isResultLog(message) {
-      return getLogMessageType(message) === "ResultMessage";
+    function isResponseLog(message) {
+      const eventType = getLogEventType(message);
+      if (eventType) {
+        return [
+          "llm_response",
+          "assistant",
+          "tool_call",
+          "error",
+        ].includes(eventType);
+      }
+      const messageType = getLogMessageType(message);
+      if (messageType === "AssistantMessage" || messageType === "ResultMessage") {
+        return true;
+      }
+      return false;
     }
 
-    function isToolInteractionLog(message) {
+    function isToolResultLog(message) {
+      const eventType = getLogEventType(message);
+      if (eventType) {
+        return [
+          "tool_call",
+          "tool_result",
+        ].includes(eventType);
+      }
       const messageType = getLogMessageType(message);
       const contentBlock = getLogContentBlock(message);
       if (messageType === "AssistantMessage") {
@@ -1167,10 +1434,56 @@
       return false;
     }
 
+    function buildAgentEventSummary(message) {
+      const eventType = getLogEventType(message);
+      const summary = extractLogFieldValue(message, "summary");
+      const payload = extractLogFieldValue(message, "payload");
+      const meta = extractLogFieldValue(message, "meta");
+      const toolName = extractLogFieldValue(meta, "tool_name");
+
+      if (eventType === "prompt") {
+        return `Prompt：${summary || pickReadableSnippet(payload) || "已发送"}`;
+      }
+      if (eventType === "llm_request") {
+        const model = extractLogFieldValue(meta, "model");
+        const turn = extractLogFieldValue(meta, "turn");
+        const tools = parseIndexedValueList(extractLogFieldValue(meta, "tools"));
+        const parts = [
+          model ? `model=${model}` : "",
+          turn ? `turn=${turn}` : "",
+          tools.length ? `tools=${tools.join(", ")}` : "tools=none",
+        ].filter(Boolean);
+        return `LLM 请求：${parts.join(" / ")}`;
+      }
+      if (eventType === "llm_response") {
+        const usage = extractLogFieldValue(meta, "usage");
+        const hasToolCalls = extractLogFieldValue(meta, "has_tool_calls");
+        const usageSummary = usage ? pickReadableSnippet(usage) : "";
+        const parts = [
+          hasToolCalls ? `tool_calls=${hasToolCalls}` : "",
+          usageSummary,
+        ].filter(Boolean);
+        return `LLM 响应：${parts.join(" / ") || "已返回"}`;
+      }
+      if (eventType === "assistant") {
+        return buildDecisionSummary(payload) || summary || pickReadableSnippet(payload) || "模型输出";
+      }
+      if (eventType === "tool_call") {
+        return `${formatToolName(toolName || summary)}：${pickReadableSnippet(payload) || "执行工具调用"}`;
+      }
+      if (eventType === "tool_result") {
+        return `${formatToolName(toolName || summary)} 返回：${pickReadableSnippet(payload) || "有结果，点开查看"}`;
+      }
+      if (eventType === "error") {
+        return `错误：${summary || pickReadableSnippet(payload) || "点开查看详情"}`;
+      }
+      return summary || pickReadableSnippet(payload) || "结构化日志，点开查看原始版";
+    }
+
     function buildSystemSummary(message) {
       const subtype = extractLogFieldValue(message, "subtype");
       if (subtype === "init") {
-        return "Claude Code Agent 系统配置信息（init）";
+        return "旧运行时系统配置信息（init）";
       }
       if (subtype === "api_retry") {
         const attempt = extractLogFieldValue(message, "attempt");
@@ -1184,9 +1497,9 @@
           maxRetries ? `最多 ${maxRetries} 次` : "",
           retryDelayText,
         ].filter(Boolean).join(" / ");
-        return `Claude Code Agent API 重试${retryInfo ? `：${retryInfo}` : ""}`;
+        return `旧运行时 API 重试${retryInfo ? `：${retryInfo}` : ""}`;
       }
-      return `Claude Code Agent 系统事件${subtype ? `（${subtype}）` : ""}`;
+      return `旧运行时系统事件${subtype ? `（${subtype}）` : ""}`;
     }
 
     function buildTaskStartedSummary(message) {
@@ -1221,6 +1534,11 @@
       const rawMessage = String(message || "").trim();
       if (!rawMessage) {
         return "暂无输出内容";
+      }
+
+      const eventType = getLogEventType(rawMessage);
+      if (eventType) {
+        return buildAgentEventSummary(rawMessage);
       }
 
       const messageType = getLogMessageType(rawMessage);
@@ -1289,18 +1607,46 @@
       );
     }
 
+    function LargeMessagePre({ message, forceExpand }) {
+      const isLarge = message && message.length > 2000;
+      const [expanded, setExpanded] = useState(false);
+      if (!isLarge || expanded || forceExpand) {
+        return h("pre", null, message);
+      }
+      return h(
+        React.Fragment,
+        null,
+        h("div", { className: "log-raw-truncated" },
+          h("pre", null, message.slice(0, 2000)),
+        ),
+        h("button", {
+          className: "log-raw-expand-btn",
+          onClick: (e) => { e.stopPropagation(); setExpanded(true); },
+        }, `展开完整内容（${(message.length / 1024).toFixed(1)} KB）`),
+      );
+    }
+
+    function formatMessageSize(len) {
+      if (len > 5000) return { text: `${(len / 1024).toFixed(1)}K`, cls: "large" };
+      if (len > 2000) return { text: `${(len / 1024).toFixed(1)}K`, cls: "medium" };
+      return null;
+    }
+
     function App() {
       // 任务表单、任务列表、当前任务详情、节点状态、日志桶、文件预览和 SSE 连接状态。
       const [taskName, setTaskName] = useState(defaultTaskName);
       const [target, setTarget] = useState(defaultTarget);
-      const [arenaId, setArenaId] = useState(arenaOptions[0].id);
+      const [workflowOptions, setWorkflowOptions] = useState(fallbackWorkflowOptions);
+      const [workflowId, setWorkflowId] = useState(defaultWorkflowId);
       const [tasks, setTasks] = useState([]);
       const [activeTaskId, setActiveTaskId] = useState("");
       const [agentStatus, setAgentStatus] = useState(buildIdleAgentStatus);
       const [agentOutputs, setAgentOutputs] = useState(buildEmptyAgentOutputs);
-      const [selectedAgentName, setSelectedAgentName] = useState("information-gathering-main");
+      const [selectedAgentName, setSelectedAgentName] = useState("supervisor-orchestrator");
       const [logScopeMode, setLogScopeMode] = useState("selected");
-      const [logFilterMode, setLogFilterMode] = useState("effective");
+      const [logFilterMode, setLogFilterMode] = useState("request");
+      const [selectedSequenceFilter, setSelectedSequenceFilter] = useState("all");
+      const [expandAllLogs, setExpandAllLogs] = useState(false);
       const [files, setFiles] = useState([]);
       const [selectedFilePath, setSelectedFilePath] = useState("");
       const [selectedFileContent, setSelectedFileContent] = useState("");
@@ -1309,6 +1655,9 @@
       const [isNarrowLayout, setIsNarrowLayout] = useState(() => window.innerWidth <= narrowLayoutMaxWidth);
       const [isResizingPanels, setIsResizingPanels] = useState(false);
       const [submitting, setSubmitting] = useState(false);
+      const [searchQuery, setSearchQuery] = useState("");
+      const [displayLimit, setDisplayLimit] = useState(100);
+      const [scrollLocked, setScrollLocked] = useState(true);
       // 保存当前 SSE 连接实例，便于任务切换或组件卸载时主动关闭旧连接。
       const eventSourceRef = useRef(null);
       // 已处理 event_id 去重集合，避免 snapshot 历史数据和 SSE 增量事件重复追加。
@@ -1317,16 +1666,32 @@
       const selectedFilePathRef = useRef("");
       const activeTaskIdRef = useRef("");
       const contentGridRef = useRef(null);
+      const logListRef = useRef(null);
+      const sseBufferRef = useRef([]);
+      const sseFlushTimerRef = useRef(null);
       const nodeTypes = useMemo(() => ({ workflowNode: WorkflowNode }), []);
+      const workflowNameById = useMemo(
+        () => Object.fromEntries(workflowOptions.map((item) => [item.id, item.name])),
+        [workflowOptions],
+      );
+      const activeTask = useMemo(
+        () => tasks.find((task) => task.task_id === activeTaskId) || null,
+        [tasks, activeTaskId],
+      );
+      const activeWorkflowId = resolveTaskWorkflowId(activeTask);
+      const activeGraphConfig = useMemo(
+        () => getWorkflowConfig(activeWorkflowId),
+        [activeWorkflowId],
+      );
 
       const sequencedAgentOutputs = useMemo(() => {
         const combinedLogs = [];
         const globalLogs = [];
         const sequenceIdsByAgent = Object.fromEntries(
-          graphNodes.map(([agentName]) => [agentName, []]),
+          allGraphNodes.map(([agentName]) => [agentName, []]),
         );
         const logsByAgent = Object.fromEntries(
-          graphNodes.map(([agentName]) => [agentName, []]),
+          allGraphNodes.map(([agentName]) => [agentName, []]),
         );
 
         Object.entries(agentOutputs).forEach(([agentName, items]) => {
@@ -1396,7 +1761,7 @@
       const nodes = useMemo(
         // 基于固定节点模板 + 当前节点运行态/选中态，生成 ReactFlow 节点数组。
         () =>
-          graphNodes.map(([agentName, label, x, y]) => ({
+          activeGraphConfig.nodes.map(([agentName, label, x, y]) => ({
             id: agentName,
             type: "workflowNode",
             position: { x, y },
@@ -1410,13 +1775,13 @@
             },
             draggable: false,
           })),
-        [agentStatus, selectedAgentName, sequencedAgentOutputs],
+        [activeGraphConfig, agentStatus, selectedAgentName, sequencedAgentOutputs],
       );
 
       const edges = useMemo(
         // 相邻节点任一正在运行时，高亮这条边并打开动画。
         () =>
-          graphEdges.map(([source, targetAgent], index) => {
+          activeGraphConfig.edges.map(([source, targetAgent], index) => {
             const active = agentStatus[source] === "running" || agentStatus[targetAgent] === "running";
             return {
               id: `edge-${index + 1}`,
@@ -1429,7 +1794,7 @@
               },
             };
           }),
-        [agentStatus],
+        [activeGraphConfig, agentStatus],
       );
 
       const clampWorkspacePanelWidth = useCallback((nextWidth) => {
@@ -1482,16 +1847,47 @@
         const response = await fetch("/api/tasks");
         const payload = await response.json();
         const taskItems = Array.isArray(payload.tasks) ? payload.tasks : [];
-        setTasks(taskItems);
+        const preferredTaskExists = preferredTaskId
+          ? taskItems.some((task) => task.task_id === preferredTaskId)
+          : false;
+        setTasks((currentTasks) => {
+          if (!preferredTaskId && taskItems.length === 0 && currentTasks.length > 0) {
+            // 防止任务索引短暂抖动导致 UI 把当前任务视图直接清空。
+            return currentTasks;
+          }
+          return taskItems;
+        });
         setActiveTaskId((current) => {
-          if (preferredTaskId) {
+          if (!preferredTaskId && !taskItems.length && current) {
+            // 后端任务列表瞬时返回空时，保留当前选中任务，避免右侧工作流图闪空。
+            return current;
+          }
+          if (preferredTaskExists) {
             return preferredTaskId;
           }
           if (current && taskItems.some((task) => task.task_id === current)) {
             return current;
           }
+          if (!preferredTaskId && current) {
+            // 即使轮询结果里暂时缺少当前任务，也保留当前选择；
+            // 否则右侧工作流图会因为 activeTaskId 被清空而突然消失。
+            return current;
+          }
           return taskItems[0]?.task_id || "";
         });
+      }, []);
+
+      useEffect(() => {
+        fetch("/api/workflows")
+          .then((response) => response.json())
+          .then((payload) => {
+            const items = Array.isArray(payload.workflows) && payload.workflows.length
+              ? payload.workflows
+              : fallbackWorkflowOptions;
+            setWorkflowOptions(items);
+            setWorkflowId((current) => (items.some((item) => item.id === current) ? current : (items[0]?.id || defaultWorkflowId)));
+          })
+          .catch((error) => console.error(error));
       }, []);
 
       useEffect(() => {
@@ -1536,6 +1932,13 @@
       }, [activeTaskId, clampWorkspacePanelWidth, isNarrowLayout]);
 
       useEffect(() => {
+        if (activeGraphConfig.nodes.some(([agentName]) => agentName === selectedAgentName)) {
+          return;
+        }
+        setSelectedAgentName(getDefaultSelectedAgent(activeWorkflowId));
+      }, [activeGraphConfig, activeWorkflowId, selectedAgentName]);
+
+      useEffect(() => {
         // 同步最新选中文件路径给 SSE 回调使用。
         selectedFilePathRef.current = selectedFilePath;
       }, [selectedFilePath]);
@@ -1550,7 +1953,7 @@
         if (!activeTaskId) {
           setAgentStatus(buildIdleAgentStatus());
           setAgentOutputs(buildEmptyAgentOutputs());
-          setSelectedAgentName("information-gathering-main");
+          setSelectedAgentName(getDefaultSelectedAgent(defaultWorkflowId));
           setFiles([]);
           setSelectedFilePath("");
           setSelectedFileContent("");
@@ -1564,7 +1967,7 @@
 
         let cancelled = false;
         // 切换任务后默认选中主信息收集节点，并清空旧文件预览。
-        setSelectedAgentName("information-gathering-main");
+        setSelectedAgentName(getDefaultSelectedAgent(activeWorkflowId));
         setSelectedFilePath("");
         setSelectedFileContent("");
 
@@ -1713,20 +2116,36 @@
               }
 
               if (payload.event_type === "agent_output" && payload.agent_name) {
-                // agent_output 事件按 agent_name 分桶追加，右侧日志面板只读当前选中 agent 的桶。
-                setAgentOutputs((current) => {
-                  const next = { ...current };
-                  next[payload.agent_name] = [
-                    ...(next[payload.agent_name] || []),
-                    {
-                      event_id: payload.event_id,
-                      round_index: payload.round_index,
-                      timestamp: payload.timestamp,
-                      message: payload.message || "",
-                    },
-                  ];
-                  return next;
+                // 批量缓冲 SSE 消息，50ms 内合并为一次 setState，减少高频渲染。
+                sseBufferRef.current.push({
+                  agent_name: payload.agent_name,
+                  event_id: payload.event_id,
+                  round_index: payload.round_index,
+                  timestamp: payload.timestamp,
+                  message: payload.message || "",
                 });
+                if (!sseFlushTimerRef.current) {
+                  sseFlushTimerRef.current = setTimeout(() => {
+                    sseFlushTimerRef.current = null;
+                    const batch = sseBufferRef.current.splice(0);
+                    if (!batch.length) return;
+                    setAgentOutputs((current) => {
+                      const next = { ...current };
+                      for (const item of batch) {
+                        next[item.agent_name] = [
+                          ...(next[item.agent_name] || []),
+                          {
+                            event_id: item.event_id,
+                            round_index: item.round_index,
+                            timestamp: item.timestamp,
+                            message: item.message,
+                          },
+                        ];
+                      }
+                      return next;
+                    });
+                  }, 50);
+                }
               }
             };
             source.onerror = () => {
@@ -1743,40 +2162,68 @@
             eventSourceRef.current.close();
           }
         };
-      }, [activeTaskId, refreshTasks]);
+      }, [activeTaskId, activeWorkflowId, refreshTasks]);
 
       const allSelectedLogs = sequencedAgentOutputs.logsByAgent[selectedAgentName] || [];
       const allGlobalLogs = sequencedAgentOutputs.globalLogs || [];
       const baseLogs = logScopeMode === "global" ? allGlobalLogs : allSelectedLogs;
-      const effectiveSelectedLogs = baseLogs.filter((item) => isEffectiveLog(item.message));
-      const toolSelectedLogs = baseLogs.filter((item) => isToolInteractionLog(item.message));
-      const resultSelectedLogs = baseLogs.filter((item) => isResultLog(item.message));
-      const selectedLogs = logFilterMode === "all"
+      const availableSequenceIds = Array.from(
+        new Set(
+          baseLogs
+            .map((item) => Number(item.sequence_id))
+            .filter((value) => Number.isFinite(value))
+        )
+      ).sort((left, right) => left - right);
+      const sequenceScopedLogs = selectedSequenceFilter === "all"
         ? baseLogs
-        : logFilterMode === "tool"
-          ? toolSelectedLogs
-          : logFilterMode === "result"
-            ? resultSelectedLogs
-            : effectiveSelectedLogs;
+        : baseLogs.filter((item) => Number(item.sequence_id) === Number(selectedSequenceFilter));
+      const requestSelectedLogs = sequenceScopedLogs.filter((item) => isRequestLog(item.message));
+      const responseSelectedLogs = sequenceScopedLogs.filter((item) => isResponseLog(item.message));
+      const toolResultSelectedLogs = sequenceScopedLogs.filter((item) => isToolResultLog(item.message));
+      const selectedLogs = logFilterMode === "all"
+        ? sequenceScopedLogs
+        : logFilterMode === "tool_result"
+          ? toolResultSelectedLogs
+        : logFilterMode === "response"
+          ? responseSelectedLogs
+          : requestSelectedLogs;
+      // 搜索过滤：匹配摘要或原始消息内容
+      const searchFilteredLogs = searchQuery.trim()
+        ? selectedLogs.filter((item) => {
+            const q = searchQuery.trim().toLowerCase();
+            return buildLogSummary(item.message).toLowerCase().includes(q)
+              || String(item.message || "").toLowerCase().includes(q);
+          })
+        : selectedLogs;
+      const totalFilteredCount = searchFilteredLogs.length;
+      const hasMoreLogs = totalFilteredCount > displayLimit;
+      const displayedLogs = searchFilteredLogs.slice(-displayLimit);
       const logScopeTitle = logScopeMode === "global"
         ? "全局消息"
         : formatAgentDisplayName(selectedAgentName);
+      const sequenceSummaryText = selectedSequenceFilter === "all"
+        ? "全部序号"
+        : `序号 ${selectedSequenceFilter}`;
+      const displayCountNote = hasMoreLogs ? `（显示最新 ${displayLimit} 条 / 共 ${totalFilteredCount} 条）` : "";
+      const searchNote = searchQuery.trim() ? `搜索"${searchQuery.trim()}" ` : "";
       const logFilterSummaryText = logFilterMode === "all"
-        ? `当前显示${logScopeMode === "global" ? "全局" : "当前节点"}全部 ${selectedLogs.length} 条`
-        : logFilterMode === "tool"
-          ? `当前显示工具调用 ${selectedLogs.length} 条，共 ${baseLogs.length} 条`
-          : logFilterMode === "result"
-            ? `当前显示最终结果 ${selectedLogs.length} 条，共 ${baseLogs.length} 条`
-            : `当前显示有效 ${selectedLogs.length} 条，共 ${baseLogs.length} 条`;
-      const emptyLogFilterText = logFilterMode === "effective" && baseLogs.length
-        ? `当前${logScopeMode === "global" ? "范围" : "节点"}暂无有效消息，可切换其他筛选查看完整日志。`
-        : logFilterMode === "tool" && baseLogs.length
-          ? `当前${logScopeMode === "global" ? "范围" : "节点"}暂无工具调用消息，可切换其他筛选查看完整日志。`
-          : logFilterMode === "result" && baseLogs.length
-            ? `当前${logScopeMode === "global" ? "范围" : "节点"}暂无最终结果消息，可切换其他筛选查看完整日志。`
-            : logScopeMode === "global"
-              ? "当前任务暂时还没有任何日志输出。"
-              : "这个 agent 暂时还没有输出。";
+        ? `${searchNote}当前显示${logScopeMode === "global" ? "全局" : "当前节点"} ${sequenceSummaryText} 的全部 ${totalFilteredCount} 条${displayCountNote}`
+        : logFilterMode === "tool_result"
+          ? `${searchNote}当前显示 ${sequenceSummaryText} 的 MCP执行结果消息 ${totalFilteredCount} 条，共 ${sequenceScopedLogs.length} 条${displayCountNote}`
+        : logFilterMode === "response"
+          ? `${searchNote}当前显示 ${sequenceSummaryText} 的 响应输出消息 ${totalFilteredCount} 条，共 ${sequenceScopedLogs.length} 条${displayCountNote}`
+          : `${searchNote}当前显示 ${sequenceSummaryText} 的 请求消息 ${totalFilteredCount} 条，共 ${sequenceScopedLogs.length} 条${displayCountNote}`;
+      const emptyLogFilterText = logFilterMode === "request" && baseLogs.length
+        ? `当前${logScopeMode === "global" ? "范围" : "节点"}在${sequenceSummaryText}下暂无请求消息，可切换其他筛选查看完整日志。`
+        : logFilterMode === "tool_result" && baseLogs.length
+          ? `当前${logScopeMode === "global" ? "范围" : "节点"}在${sequenceSummaryText}下暂无MCP执行结果消息，可切换其他筛选查看完整日志。`
+        : logFilterMode === "response" && baseLogs.length
+          ? `当前${logScopeMode === "global" ? "范围" : "节点"}在${sequenceSummaryText}下暂无响应输出消息，可切换其他筛选查看完整日志。`
+          : selectedSequenceFilter !== "all" && baseLogs.length
+            ? `当前${logScopeMode === "global" ? "范围" : "节点"}在序号 ${selectedSequenceFilter} 下暂无匹配消息，可切换序号或筛选条件。`
+          : logScopeMode === "global"
+            ? "当前任务暂时还没有任何日志输出。"
+            : "这个 agent 暂时还没有输出。";
       const contentGridStyle = isNarrowLayout
         ? undefined
         : {
@@ -1793,7 +2240,7 @@
             body: JSON.stringify({
               task_name: taskName.trim() || target.trim() || defaultTaskName,
               target,
-              arena: arenaId,
+              workflow: workflowId,
             }),
           });
           const payload = await response.json();
@@ -1863,12 +2310,45 @@
         await refreshTasks();
       }
 
+      useEffect(() => {
+        if (selectedSequenceFilter === "all") {
+          return;
+        }
+        if (availableSequenceIds.includes(Number(selectedSequenceFilter))) {
+          return;
+        }
+        setSelectedSequenceFilter("all");
+      }, [availableSequenceIds, selectedSequenceFilter]);
+
+      useEffect(() => {
+        setExpandAllLogs(false);
+        setDisplayLimit(100);
+        setSearchQuery("");
+      }, [activeTaskId, selectedAgentName, logScopeMode, logFilterMode, selectedSequenceFilter]);
+
+      // 滚动锚定：新消息到达时自动滚到底部
+      useEffect(() => {
+        if (!scrollLocked) return;
+        const el = logListRef.current;
+        if (el) {
+          requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; });
+        }
+      }, [agentOutputs, scrollLocked]);
+
+      const handleLogScroll = useCallback((event) => {
+        const el = event.target;
+        const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+        setScrollLocked(atBottom);
+      }, []);
+
       function renderTaskCard(task) {
         // 左侧任务卡片：展示任务名、目标、轮次、flag、创建时间，以及终止/删除按钮。
         const taskStatus = formatStatusText(task);
         const isRunningTask = taskStatus === "running";
         const isPausedTask = taskStatus === "paused";
-        const arenaName = task.arena_name || arenaNameById[task.arena] || "未指定赛区";
+        const workflowName = task.workflow_name || workflowNameById[resolveTaskWorkflowId(task)] || "未指定工作流";
+        const flagCount = Number(task.flag_count || (task.flag ? 1 : 0));
+        const expectedFlagCount = Math.max(1, Number(task.expected_flag_count || 1));
         return h(
           "div",
           {
@@ -1886,7 +2366,7 @@
           h(
             "div",
             { className: "task-meta" },
-            `赛区 ${arenaName}\nround ${task.round_index || 0} · flag ${task.flag || "-"}\n创建 ${formatShortTime(task.created_at)}\n${task.task_id}`,
+            `工作流 ${workflowName}\nround ${task.round_index || 0} · flags ${flagCount}/${expectedFlagCount}${task.flag ? ` · 当前主flag ${task.flag}` : ""}\n创建 ${formatShortTime(task.created_at)}\n${task.task_id}`,
           ),
           h(
             "div",
@@ -2058,6 +2538,25 @@
 	                      "div",
 	                      { className: "log-filter-toggle" },
 	                      h(
+	                        "select",
+	                        {
+	                          className: "log-sequence-select",
+	                          value: selectedSequenceFilter,
+	                          onChange: (event) => setSelectedSequenceFilter(event.target.value),
+	                          title: "按序号过滤消息",
+	                        },
+	                        [
+	                          h("option", { key: "all", value: "all" }, `全部序号 ${baseLogs.length}`),
+	                          ...availableSequenceIds.map((sequenceId) =>
+	                            h("option", { key: String(sequenceId), value: String(sequenceId) }, `序号 ${sequenceId}`)
+	                          ),
+	                        ],
+	                      ),
+	                    ),
+	                    h(
+	                      "div",
+	                      { className: "log-filter-toggle" },
+	                      h(
 	                        "button",
 	                        {
 	                          type: "button",
@@ -2083,28 +2582,57 @@
 	                        "button",
 	                        {
 	                          type: "button",
-	                          className: `log-filter-button ${logFilterMode === "effective" ? "is-active" : ""}`,
-	                          onClick: () => setLogFilterMode("effective"),
+	                          className: `log-filter-button ${expandAllLogs ? "is-active" : ""}`,
+	                          onClick: () => setExpandAllLogs((current) => !current),
 	                        },
-	                        `有效消息 ${effectiveSelectedLogs.length}`,
+	                        expandAllLogs ? "全部收起" : "全部展开",
 	                      ),
 	                      h(
 	                        "button",
 	                        {
 	                          type: "button",
-	                          className: `log-filter-button ${logFilterMode === "tool" ? "is-active" : ""}`,
-	                          onClick: () => setLogFilterMode("tool"),
+	                          className: `scroll-anchor-btn ${scrollLocked ? "is-locked" : ""}`,
+	                          onClick: () => {
+	                            setScrollLocked((v) => !v);
+	                            if (!scrollLocked && logListRef.current) {
+	                              requestAnimationFrame(() => {
+	                                logListRef.current.scrollTop = logListRef.current.scrollHeight;
+	                              });
+	                            }
+	                          },
 	                        },
-	                        `工具调用 ${toolSelectedLogs.length}`,
+	                        scrollLocked ? "🔒 锁定底部" : "🔓 自由浏览",
+	                      ),
+	                    ),
+	                    h(
+	                      "div",
+	                      { className: "log-filter-toggle" },
+	                      h(
+	                        "button",
+	                        {
+	                          type: "button",
+	                          className: `log-filter-button ${logFilterMode === "request" ? "is-active" : ""}`,
+	                          onClick: () => setLogFilterMode("request"),
+	                        },
+	                        `请求消息 ${requestSelectedLogs.length}`,
 	                      ),
 	                      h(
 	                        "button",
 	                        {
 	                          type: "button",
-	                          className: `log-filter-button ${logFilterMode === "result" ? "is-active" : ""}`,
-	                          onClick: () => setLogFilterMode("result"),
+	                          className: `log-filter-button ${logFilterMode === "response" ? "is-active" : ""}`,
+	                          onClick: () => setLogFilterMode("response"),
 	                        },
-	                        `最终结果 ${resultSelectedLogs.length}`,
+	                        `响应输出消息 ${responseSelectedLogs.length}`,
+	                      ),
+	                      h(
+	                        "button",
+	                        {
+	                          type: "button",
+	                          className: `log-filter-button ${logFilterMode === "tool_result" ? "is-active" : ""}`,
+	                          onClick: () => setLogFilterMode("tool_result"),
+	                        },
+	                        `MCP执行结果消息 ${toolResultSelectedLogs.length}`,
 	                      ),
 	                      h(
 	                        "button",
@@ -2121,51 +2649,90 @@
 	              ),
 	              h(
 	                "div",
-	                { className: "agent-log-list" },
-		                selectedLogs.length
-		                  ? selectedLogs.map((item, index) =>
-		                      h(
-		                        "details",
-		                        { className: "agent-log-card", key: `${logScopeMode}-${item.event_id || item.timestamp}-${index}` },
-		                        h(
-		                          "summary",
-		                          { className: "agent-log-summary" },
-		                          h(
-		                            "div",
-		                            { className: "log-meta-row" },
-		                            h(
-		                              "div",
-		                              { className: "log-meta-left" },
-		                              h("span", { className: "log-message-index" }, `序号 ${item.sequence_id || 0}`),
-		                              logScopeMode === "global"
-		                                ? h("span", { className: "log-agent-pill" }, formatAgentDisplayName(item.agent_name))
-		                                : null,
-		                              h("span", null, `round ${item.round_index}`),
-		                              getLogMessageType(item.message)
-		                                ? h("span", { className: "log-type-pill" }, getLogMessageType(item.message))
-		                                : null,
-		                            ),
-		                            h("span", null, item.timestamp),
-		                          ),
-		                          h(
-		                            "div",
-		                            { className: "log-simple-row" },
-		                            h("div", { className: "log-simple-text" }, buildLogSummary(item.message)),
-		                            h("span", { className: "log-mode-pill" }, "点开原始版"),
-		                          ),
-		                        ),
-		                        h(
-		                          "div",
-		                          { className: "log-raw-wrap" },
-		                          h("div", { className: "log-raw-label" }, "原始版"),
-		                          h("pre", null, item.message),
-		                        ),
-		                      ),
-		                    )
-		                  : h(
-		                      "p",
-		                      { className: "empty-detail" },
-	                      emptyLogFilterText,
+	                { className: "log-search-bar" },
+	                h("input", {
+	                  className: "log-search-input",
+	                  type: "text",
+	                  placeholder: "搜索日志内容（关键字过滤）...",
+	                  value: searchQuery,
+	                  onChange: (event) => {
+	                    setSearchQuery(event.target.value);
+	                    setDisplayLimit(100);
+	                  },
+	                }),
+	              ),
+	              h(
+	                "div",
+	                { className: "agent-log-list", ref: logListRef, onScroll: handleLogScroll },
+	                hasMoreLogs
+	                  ? h(
+	                      "div",
+	                      { className: "load-more-bar" },
+	                      h(
+	                        "button",
+	                        {
+	                          type: "button",
+	                          className: "load-more-btn",
+	                          onClick: () => setDisplayLimit((v) => v + 200),
+	                        },
+	                        `加载更早的消息（还有 ${totalFilteredCount - displayLimit} 条）`,
+	                      ),
+	                    )
+	                  : null,
+	                displayedLogs.length
+	                  ? displayedLogs.map((item, index) =>
+	                      h(
+	                        "details",
+	                        {
+	                          className: "agent-log-card",
+	                          key: `${logScopeMode}-${item.event_id || item.timestamp}-${index}`,
+	                          open: expandAllLogs ? true : undefined,
+	                        },
+	                        h(
+	                          "summary",
+	                          { className: "agent-log-summary" },
+	                          h(
+	                            "div",
+	                            { className: "log-meta-row" },
+	                            h(
+	                              "div",
+	                              { className: "log-meta-left" },
+	                              h("span", { className: "log-message-index" }, `序号 ${item.sequence_id || 0}`),
+	                              logScopeMode === "global"
+	                                ? h("span", { className: "log-agent-pill" }, formatAgentDisplayName(item.agent_name))
+	                                : null,
+	                              h("span", null, `round ${item.round_index}`),
+	                              getLogMessageType(item.message)
+	                                ? h("span", { className: "log-type-pill" }, getLogMessageType(item.message))
+	                                : null,
+	                              (() => {
+	                                const sz = formatMessageSize(String(item.message || "").length);
+	                                return sz ? h("span", { className: `log-size-badge ${sz.cls}` }, sz.text) : null;
+	                              })(),
+	                            ),
+	                            h("span", null, item.timestamp),
+	                          ),
+	                          h(
+	                            "div",
+	                            { className: "log-simple-row" },
+	                            h("div", { className: "log-simple-text" }, buildLogSummary(item.message)),
+	                            h("span", { className: "log-mode-pill" }, "点开原始版"),
+	                          ),
+	                        ),
+	                        h(
+	                          "div",
+	                          { className: "log-raw-wrap" },
+	                          h("div", { className: "log-raw-label" }, "原始版"),
+	                          h(LargeMessagePre, { message: item.message, forceExpand: expandAllLogs }),
+	                        ),
+	                      ),
+	                    )
+	                  : h(
+	                      "p",
+	                      { className: "empty-detail" },
+	                      searchQuery.trim()
+	                        ? `没有匹配"${searchQuery.trim()}"的消息。`
+	                        : emptyLogFilterText,
 	                    ),
 	              ),
 	            ),
@@ -2183,7 +2750,16 @@
             "div",
             { className: "sidebar-head" },
             h("h1", null, "任务管理"),
-            h("p", null, "新建任务后会立即启动一个工作流；任务目标优先填写 IP、IP:Port 或 URL，也支持简短任务描述。"),
+            h("p", null, "新建任务后会立即启动所选工作流；任务目标优先填写 IP、IP:Port 或 URL，也支持简短任务描述。"),
+            h(
+              "div",
+              { className: "sidebar-head-link" },
+              h(
+                "a",
+                { className: "sidebar-jump-link", href: "/knowledge" },
+                "打开知识库检索"
+              )
+            ),
           ),
           h(
             "div",
@@ -2204,11 +2780,11 @@
               "select",
               {
                 className: "text-input",
-                value: arenaId,
-                onChange: (event) => setArenaId(event.target.value),
+                value: workflowId,
+                onChange: (event) => setWorkflowId(event.target.value),
               },
-              arenaOptions.map((arena) =>
-                h("option", { key: arena.id, value: arena.id }, arena.name),
+              workflowOptions.map((workflow) =>
+                h("option", { key: workflow.id, value: workflow.id }, workflow.name),
               ),
             ),
             h(
@@ -2226,7 +2802,7 @@
             { className: "task-list" },
             tasks.length
               ? tasks.map((task) => renderTaskCard(task))
-              : h("p", { className: "task-empty" }, "暂无任务。先在上方输入任务名称和任务目标，然后创建第一个任务。"),
+              : h("p", { className: "task-empty" }, "暂无任务。先在上方输入任务名称、任务目标并选择工作流，然后创建第一个任务。"),
           ),
         ),
         h(
