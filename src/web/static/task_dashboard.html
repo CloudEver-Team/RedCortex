@@ -808,6 +808,225 @@
       }
     }
 
+    /* ─── 概览/日志 Tab 切换栏 ─── */
+    .detail-panel-tabs {
+      display: flex;
+      border-bottom: 1px solid var(--line);
+      padding: 0 12px;
+      gap: 0;
+      background: var(--card);
+      flex-shrink: 0;
+    }
+
+    .detail-panel-tab {
+      padding: 8px 18px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--note);
+      cursor: pointer;
+      border: none;
+      background: none;
+      border-bottom: 2px solid transparent;
+      transition: color 150ms, border-color 150ms;
+    }
+
+    .detail-panel-tab.is-active {
+      color: var(--ink);
+      border-bottom-color: var(--running);
+    }
+
+    .detail-panel-tab:hover:not(.is-active) {
+      color: var(--ink);
+    }
+
+    /* ─── 概览面板 ─── */
+    .overview-panel {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      font-size: 12.5px;
+      line-height: 1.6;
+    }
+
+    .overview-status-bar {
+      display: flex;
+      gap: 16px;
+      padding: 10px 14px;
+      background: #f4f6f5;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .overview-status-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .overview-status-label {
+      font-weight: 600;
+      color: var(--note);
+    }
+
+    .overview-status-value {
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .overview-pipeline {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      padding: 8px 12px;
+      background: #fafcfb;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+    }
+
+    .pipeline-stage {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 11.5px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .pipeline-stage.stage-done {
+      background: #e6f5ed;
+      color: #0f8a5f;
+    }
+
+    .pipeline-stage.stage-running {
+      background: #fff3e0;
+      color: #e76f00;
+      animation: subtle-pulse 2s infinite;
+    }
+
+    .pipeline-stage.stage-idle {
+      background: #f0f0f0;
+      color: #999;
+    }
+
+    .pipeline-stage.stage-error {
+      background: #fde8e8;
+      color: #c00;
+    }
+
+    .pipeline-arrow {
+      color: #bbb;
+      font-size: 12px;
+    }
+
+    .overview-section {
+      margin-bottom: 14px;
+    }
+
+    .overview-section h3 {
+      font-size: 13px;
+      font-weight: 600;
+      margin: 0 0 8px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--line);
+      color: var(--ink);
+    }
+
+    .overview-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+    }
+
+    .overview-table th {
+      text-align: left;
+      padding: 5px 8px;
+      background: #f4f6f5;
+      font-weight: 600;
+      color: var(--note);
+      border-bottom: 1px solid var(--line);
+      white-space: nowrap;
+    }
+
+    .overview-table td {
+      padding: 4px 8px;
+      border-bottom: 1px solid #f0f0f0;
+      color: var(--ink);
+      word-break: break-word;
+    }
+
+    .overview-table tr:hover td {
+      background: #fafcfb;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 4px;
+    }
+
+    .status-dot.dot-done { background: var(--done); }
+    .status-dot.dot-running { background: var(--running); }
+    .status-dot.dot-idle { background: #ccc; }
+    .status-dot.dot-error, .status-dot.dot-failed { background: #c00; }
+    .status-dot.dot-pending { background: #ddd; }
+    .status-dot.dot-stalled { background: #e76f00; }
+    .status-dot.dot-skipped { background: #999; }
+    .status-dot.dot-retrying { background: #e76f00; }
+    .status-dot.dot-blocked { background: #999; }
+
+    .confidence-bar {
+      display: inline-block;
+      width: 40px;
+      height: 6px;
+      background: #eee;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .confidence-fill {
+      height: 100%;
+      border-radius: 3px;
+      background: var(--done);
+    }
+
+    .overview-empty {
+      color: var(--note);
+      font-style: italic;
+      padding: 8px 0;
+    }
+
+    .task-status-badge {
+      display: inline-block;
+      padding: 1px 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .task-status-badge.done, .task-status-badge.success { background: #dcfce7; color: #166534; }
+    .task-status-badge.running, .task-status-badge.in_progress { background: #dbeafe; color: #1e40af; }
+    .task-status-badge.error, .task-status-badge.failed { background: #fee2e2; color: #991b1b; }
+    .task-status-badge.pending { background: #f3f4f6; color: #6b7280; }
+    .task-status-badge.blocked { background: #fef3c7; color: #92400e; }
+
+    .evidence-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    .evidence-list li {
+      padding: 4px 0;
+      font-size: 12px;
+      border-bottom: 1px solid var(--line);
+      word-break: break-all;
+    }
+
     /* ─── 搜索栏 ─── */
     .log-search-bar {
       padding: 4px 14px 8px;
@@ -1632,6 +1851,181 @@
       return null;
     }
 
+    /* =================== Overview Panel =================== */
+    function OverviewPanel({ taskResult, agentStatus, agentOutputs, taskGraph, factsData, scenesData }) {
+      const STAGE_ORDER = ["supervisor", "recon", "mapper", "planner", "execution", "writeup"];
+      const stageLabel = { supervisor: "Supervisor", recon: "Recon", mapper: "Mapper", planner: "Planner", execution: "Execution", writeup: "Writeup" };
+
+      // --- counts ---
+      const tasks = taskGraph?.tasks || [];
+      const tasksDone = tasks.filter(t => t.status === "done" || t.status === "success").length;
+      const flags = tasks.filter(t => t.flag).length;
+      const factsList = Array.isArray(factsData) ? factsData : Object.entries(factsData || {}).map(([k, v]) => ({ key: k, ...(typeof v === "object" ? v : { value: v }) }));
+      const roundIndex = taskResult?.round_index || 1;
+      const maxRounds = taskResult?.max_rounds || 1;
+
+      // --- agent message counts ---
+      const agentMsgCounts = {};
+      Object.entries(agentOutputs || {}).forEach(([name, msgs]) => {
+        agentMsgCounts[name] = Array.isArray(msgs) ? msgs.length : 0;
+      });
+
+      // --- determine stage status ---
+      function stageStatus(stage) {
+        const statusVal = agentStatus?.[stage] || agentStatus?.[stage + "_agent"] || "";
+        if (typeof statusVal === "string") {
+          if (statusVal === "running" || statusVal === "in_progress") return "running";
+          if (statusVal === "done" || statusVal === "completed" || statusVal === "success") return "done";
+          if (statusVal === "error" || statusVal === "failed") return "error";
+        }
+        // Check if any agent in this stage is running
+        const stageAgents = Object.entries(agentStatus || {}).filter(([k]) => k.startsWith(stage));
+        if (stageAgents.some(([, v]) => v === "running" || v === "in_progress")) return "running";
+        if (stageAgents.some(([, v]) => v === "done" || v === "completed")) return "done";
+        return "pending";
+      }
+
+      return React.createElement("div", { className: "overview-panel" },
+        // --- Status Bar ---
+        React.createElement("div", { className: "overview-status-bar" },
+          React.createElement("span", { className: "status-chip" }, `🔄 Round ${roundIndex}/${maxRounds}`),
+          React.createElement("span", { className: "status-chip" }, `🚩 Flags: ${flags}`),
+          React.createElement("span", { className: "status-chip" }, `✅ Tasks: ${tasksDone}/${tasks.length}`),
+          React.createElement("span", { className: "status-chip" }, `🧠 Facts: ${factsList.length}`),
+        ),
+
+        // --- Pipeline Progress ---
+        React.createElement("div", { className: "overview-section" },
+          React.createElement("h4", null, "Pipeline Progress"),
+          React.createElement("div", { className: "pipeline-stages" },
+            ...STAGE_ORDER.map((s, i) => {
+              const st = stageStatus(s);
+              return React.createElement(React.Fragment, { key: s },
+                i > 0 && React.createElement("span", { className: "pipeline-arrow" }, "→"),
+                React.createElement("div", { className: `pipeline-stage ${st}` },
+                  React.createElement("span", { className: `stage-dot ${st}` }),
+                  React.createElement("span", null, stageLabel[s]),
+                ),
+              );
+            }),
+          ),
+        ),
+
+        // --- Task Graph Table ---
+        tasks.length > 0 && React.createElement("div", { className: "overview-section" },
+          React.createElement("h4", null, `Task Graph (${tasks.length} tasks)`),
+          React.createElement("div", { style: { overflowX: "auto" } },
+            React.createElement("table", { className: "overview-table" },
+              React.createElement("thead", null,
+                React.createElement("tr", null,
+                  React.createElement("th", null, "ID"),
+                  React.createElement("th", null, "Owner"),
+                  React.createElement("th", null, "Stage"),
+                  React.createElement("th", null, "Status"),
+                  React.createElement("th", null, "Flag"),
+                ),
+              ),
+              React.createElement("tbody", null,
+                ...tasks.slice(0, 50).map((t, i) =>
+                  React.createElement("tr", { key: i },
+                    React.createElement("td", null, t.id || t.task_id || `#${i+1}`),
+                    React.createElement("td", null, t.owner || t.agent || "-"),
+                    React.createElement("td", null, t.stage || "-"),
+                    React.createElement("td", null,
+                      React.createElement("span", {
+                        className: `task-status-badge ${t.status || "pending"}`
+                      }, t.status || "pending"),
+                    ),
+                    React.createElement("td", null, t.flag ? "🚩" : ""),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+
+        // --- Key Facts ---
+        factsList.length > 0 && React.createElement("div", { className: "overview-section" },
+          React.createElement("h4", null, `Key Facts (${factsList.length})`),
+          React.createElement("table", { className: "overview-table" },
+            React.createElement("thead", null,
+              React.createElement("tr", null,
+                React.createElement("th", null, "Type"),
+                React.createElement("th", null, "Key"),
+                React.createElement("th", null, "Value"),
+                React.createElement("th", { style: { width: "80px" } }, "Conf."),
+              ),
+            ),
+            React.createElement("tbody", null,
+              ...factsList
+                .sort((a, b) => (b.confidence || 0) - (a.confidence || 0))
+                .slice(0, 30)
+                .map((f, i) => {
+                  const val = typeof f.value === "object" ? JSON.stringify(f.value) : String(f.value || "");
+                  const conf = f.confidence != null ? f.confidence : 1;
+                  return React.createElement("tr", { key: i },
+                    React.createElement("td", null, f.type || f.category || "-"),
+                    React.createElement("td", null, f.key || "-"),
+                    React.createElement("td", { title: val }, val.length > 60 ? val.slice(0, 60) + "…" : val),
+                    React.createElement("td", null,
+                      React.createElement("div", { className: "confidence-bar" },
+                        React.createElement("div", {
+                          className: "confidence-fill",
+                          style: { width: `${Math.round(conf * 100)}%` },
+                        }),
+                      ),
+                    ),
+                  );
+                }),
+            ),
+          ),
+        ),
+
+        // --- Agent Activity ---
+        Object.keys(agentMsgCounts).length > 0 && React.createElement("div", { className: "overview-section" },
+          React.createElement("h4", null, "Agent Activity"),
+          React.createElement("table", { className: "overview-table" },
+            React.createElement("thead", null,
+              React.createElement("tr", null,
+                React.createElement("th", null, "Agent"),
+                React.createElement("th", null, "Status"),
+                React.createElement("th", null, "Messages"),
+              ),
+            ),
+            React.createElement("tbody", null,
+              ...Object.entries(agentMsgCounts)
+                .sort((a, b) => b[1] - a[1])
+                .map(([name, count]) =>
+                  React.createElement("tr", { key: name },
+                    React.createElement("td", null, name),
+                    React.createElement("td", null,
+                      React.createElement("span", {
+                        className: `stage-dot ${agentStatus?.[name] === "running" ? "running" : agentStatus?.[name] === "done" ? "done" : "pending"}`
+                      }),
+                      " ", agentStatus?.[name] || "idle",
+                    ),
+                    React.createElement("td", null, count),
+                  ),
+                ),
+            ),
+          ),
+        ),
+
+        // --- Scenes/Evidence ---
+        scenesData && Object.keys(scenesData).length > 0 && React.createElement("div", { className: "overview-section" },
+          React.createElement("h4", null, "Evidence / Scenes"),
+          React.createElement("ul", { className: "evidence-list" },
+            ...Object.entries(scenesData).slice(0, 20).map(([k, v]) =>
+              React.createElement("li", { key: k },
+                React.createElement("strong", null, k + ": "),
+                typeof v === "object" ? JSON.stringify(v).slice(0, 100) : String(v).slice(0, 100),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     function App() {
       // 任务表单、任务列表、当前任务详情、节点状态、日志桶、文件预览和 SSE 连接状态。
       const [taskName, setTaskName] = useState(defaultTaskName);
@@ -1658,6 +2052,10 @@
       const [searchQuery, setSearchQuery] = useState("");
       const [displayLimit, setDisplayLimit] = useState(100);
       const [scrollLocked, setScrollLocked] = useState(true);
+      const [rightPanelTab, setRightPanelTab] = useState("overview");
+      const [taskGraph, setTaskGraph] = useState({});
+      const [factsData, setFactsData] = useState([]);
+      const [scenesData, setScenesData] = useState([]);
       // 保存当前 SSE 连接实例，便于任务切换或组件卸载时主动关闭旧连接。
       const eventSourceRef = useRef(null);
       // 已处理 event_id 去重集合，避免 snapshot 历史数据和 SSE 增量事件重复追加。
@@ -1983,6 +2381,9 @@
             setAgentOutputs({ ...buildEmptyAgentOutputs(), ...(snapshot.agent_outputs || {}) });
             setFiles(snapshot.files || []);
             setTaskResult({ ...buildDefaultTaskResult(), ...(snapshot.result || {}) });
+            setTaskGraph(snapshot.task_graph || {});
+            setFactsData(Array.isArray(snapshot.facts) ? snapshot.facts : []);
+            setScenesData(Array.isArray(snapshot.scenes) ? snapshot.scenes : []);
 
             if (eventSourceRef.current) {
               eventSourceRef.current.close();
@@ -2050,6 +2451,14 @@
                         .catch((error) => console.error(error));
                     }
                   }
+                } else if (payload.event_name === "task_graph_updated" && payload.data?.task_graph) {
+                  setTaskGraph(payload.data.task_graph);
+                } else if (payload.event_name === "round_started" && payload.data) {
+                  setTaskResult((current) => ({
+                    ...current,
+                    round_index: payload.data.round || current.round_index,
+                    max_rounds: payload.data.max_rounds || current.max_rounds,
+                  }));
                 } else if (payload.event_name === "run_finished") {
                   // 任务成功结束 -> 更新 flag/状态，刷新左侧任务卡片，并关闭 SSE。
                   setTaskResult((current) => ({
@@ -2516,7 +2925,28 @@
           h(
             "aside",
             { className: "detail-panel" },
-	            h(
+            // --- Tab Bar ---
+            h("div", { className: "detail-panel-tabs" },
+              h("button", {
+                className: `detail-panel-tab ${rightPanelTab === "overview" ? "is-active" : ""}`,
+                onClick: () => setRightPanelTab("overview"),
+              }, "📊 概览"),
+              h("button", {
+                className: `detail-panel-tab ${rightPanelTab === "messages" ? "is-active" : ""}`,
+                onClick: () => setRightPanelTab("messages"),
+              }, "💬 消息"),
+            ),
+            // --- Overview Tab ---
+            rightPanelTab === "overview" && h(OverviewPanel, {
+              taskResult,
+              agentStatus,
+              agentOutputs,
+              taskGraph,
+              factsData,
+              scenesData,
+            }),
+            // --- Messages Tab ---
+            rightPanelTab === "messages" && h(
 	              "section",
 	              { className: "agent-output-panel" },
 	              h(
