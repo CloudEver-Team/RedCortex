@@ -66,7 +66,9 @@ logger = logging.getLogger(__name__)
 
 
 class SystemOrchestrator:
-    """Execute one full round of the layered capability-driven multi-agent workflow."""
+    """Execute multi-round layered capability-driven multi-agent workflow."""
+
+    DEFAULT_MAX_ROUNDS = 3
 
     def __init__(
         self,
@@ -76,8 +78,10 @@ class SystemOrchestrator:
         arena_id: str = "",
         expected_flag_count: int | None = None,
         stop_on_first_flag: bool | None = None,
+        max_rounds: int | None = None,
     ) -> None:
         self.project_root = PROJECT_ROOT
+        self.max_rounds = max(1, int(max_rounds or self.DEFAULT_MAX_ROUNDS))
         self.files_dir = Path(files_dir or (self.project_root / "src" / "file")).resolve()
         self.topology_file = (self.files_dir / "topology.md").resolve()
         self.workspace_dir = self.files_dir.parent
@@ -710,6 +714,94 @@ class SystemOrchestrator:
                 data={"file_path": str(node_file), "file_kind": "node"},
             )
 
+    # ── Checkpoint helpers ──
+
+    def _save_checkpoint(self, round_num: int, stage: str, result: Dict[str, Any] | None = None) -> None:
+        checkpoint_dir = self.state_dir / "checkpoints"
+        checkpoint_dir.mkdir(parents=True, exist_ok=True)
+        if result is not None:
+            stage_file = checkpoint_dir / f"round_{round_num}_{stage}.json"
+            try:
+                stage_file.write_text(json.dumps(result, ensure_ascii=False, default=str), encoding="utf-8")
+            except Exception:
+                logger.warning("failed to save checkpoint for round=%d stage=%s", round_num, stage)
+        progress = {
+            "round": round_num,
+            "stage": stage,
+            "timestamp": datetime.now().isoformat(),
+        }
+        try:
+            (checkpoint_dir / "progress.json").write_text(json.dumps(progress, ensure_ascii=False), encoding="utf-8")
+        except Exception:
+            pass
+
+    def _load_checkpoint_result(self, round_num: int, stage: str) -> Dict[str, Any] | None:
+        stage_file = self.state_dir / "checkpoints" / f"round_{round_num}_{stage}.json"
+        if not stage_file.exists():
+            return None
+        try:
+            data = json.loads(stage_file.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else None
+        except Exception:
+            return None
+
+    def _load_progress(self) -> Dict[str, Any] | None:
+        progress_file = self.state_dir / "checkpoints" / "progress.json"
+        if not progress_file.exists():
+            return None
+        try:
+            data = json.loads(progress_file.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else None
+        except Exception:
+            return None
+
+    def _clear_checkpoint(self) -> None:
+        checkpoint_dir = self.state_dir / "checkpoints"
+        if checkpoint_dir.exists():
+            shutil.rmtree(checkpoint_dir, ignore_errors=True)
+
+    # ── Selective verification helpers ──
+
+    @staticmethod
+    def _should_verify(result: dict[str, Any]) -> bool:
+        """Only invoke the judge agent for results claiming meaningful findings."""
+        if str(result.get("flag") or "").strip():
+            return True
+        findings = result.get("findings") if isinstance(result.get("findings"), list) else []
+        if any(str(f or "").strip() for f in findings):
+            return True
+        evidence = result.get("evidence") if isinstance(result.get("evidence"), list) else []
+        if any(str(e or "").strip() for e in evidence):
+            return True
+        return False
+
+    @staticmethod
+    def _quick_verify(result: dict[str, Any]) -> dict[str, Any]:
+        """Lightweight heuristic for empty / failed results — skips the judge agent."""
+        return {
+            "confirmed": False,
+            "confidence": 0.1,
+            "status": "unverified",
+            "flag": "",
+            "judgement": "skipped: no meaningful findings to verify",
+            "verified_findings": [],
+            "missing_evidence": [],
+        }
+
+    @staticmethod
+    def _supervisor_says_halt(supervisor_result: Dict[str, Any]) -> bool:
+        """Check if supervisor explicitly requested a halt."""
+        mission = str(supervisor_result.get("mission_summary") or "").lower()
+        for keyword in ("halt", "停止", "结束", "no further action", "无需继续"):
+            if keyword in mission:
+                return True
+        stop_conditions = supervisor_result.get("stop_conditions") if isinstance(supervisor_result.get("stop_conditions"), list) else []
+        for cond in stop_conditions:
+            cond_text = str(cond).lower()
+            if any(kw in cond_text for kw in ("halt", "stop_now", "all_flags_captured", "停止")):
+                return True
+        return False
+
     async def _run_supervisor_stage(self) -> Dict[str, Any]:
         await wait_if_run_paused()
         scenes = self._refresh_scene_catalog()
@@ -766,7 +858,7 @@ class SystemOrchestrator:
             execution_scope="recon-stage",
         )
         parsed_result = parse_json_response(raw_result) or {"findings": [raw_result], "evidence": [], "flag": ""}
-        judged = await self._judge_result("recon-stage", parsed_result)
+        judged = (await self._judge_result("recon-stage", parsed_result)) if self._should_verify(parsed_result) else self._quick_verify(parsed_result)
         normalized_result = self._record_result_payload("recon-stage", parsed_result, verification_override=judged)
         projection = self._render_result_projection(
             title="Recon Summary",
@@ -938,7 +1030,7 @@ class SystemOrchestrator:
             execution_scope=task.id,
         )
         parsed_result = parse_json_response(raw_result) or {"findings": [raw_result], "evidence": [], "flag": ""}
-        judged = await self._judge_result(task.id, parsed_result)
+        judged = (await self._judge_result(task.id, parsed_result)) if self._should_verify(parsed_result) else self._quick_verify(parsed_result)
         normalized_result = self._record_result_payload(task.id, parsed_result, verification_override=judged)
         normalized_result["assigned_owner"] = owner
         if not normalized_result.get("flag") and str(judged.get("flag") or "").strip():
@@ -1074,21 +1166,95 @@ class SystemOrchestrator:
         self._log_event("topology_loaded", topology_path=str(self.topology_file), workflow=workflow_id)
         report = self._build_report(workflow_id)
 
-        supervisor_result = await self._run_supervisor_stage()
-        self._remember_stage_result(report, "supervisor", supervisor_result)
+        # Check for a prior checkpoint to resume from
+        progress = self._load_progress()
+        start_round = 1
+        resume_stage: str | None = None
+        if progress and isinstance(progress.get("round"), int):
+            completed_round = int(progress["round"])
+            completed_stage = str(progress.get("stage") or "").strip()
+            if completed_stage == "execution":
+                # Entire round finished; start next round fresh
+                start_round = completed_round + 1
+            elif completed_stage in ("supervisor", "recon", "mapper", "planner"):
+                start_round = completed_round
+                resume_stage = completed_stage
+            self._log_event("checkpoint_resume", round=start_round, resume_after_stage=resume_stage)
 
-        recon_result = await self._run_recon_stage(supervisor_result)
-        self._remember_stage_result(report, "recon", recon_result)
+        supervisor_result: Dict[str, Any] = {}
+        recon_result: Dict[str, Any] = {}
+        mapper_result: Dict[str, Any] = {}
+        planning_result: Dict[str, Any] = {}
+        execution_result: Dict[str, Any] = {}
+        last_round = 0
 
-        mapper_result = await self._run_mapper_stage(supervisor_result, recon_result)
-        self._remember_stage_result(report, "attack_surface_mapping", mapper_result)
+        stage_order = ["supervisor", "recon", "mapper", "planner", "execution"]
 
-        planning_result = await self._run_planner_stage(supervisor_result, mapper_result)
-        self._remember_stage_result(report, "planning", planning_result)
+        for round_num in range(start_round, self.max_rounds + 1):
+            last_round = round_num
+            emit_workflow_progress("round_started", data={"round": round_num, "max_rounds": self.max_rounds})
+            self._log_event("round_started", round=round_num, max_rounds=self.max_rounds)
 
-        execution_result = await self._run_execution_stage(planning_result.get("plan"))
-        self._remember_stage_result(report, "specialist_execution", execution_result)
+            # Determine which stages to skip when resuming mid-round
+            skip_until: int = 0
+            if resume_stage and round_num == start_round:
+                skip_until = stage_order.index(resume_stage) + 1
+                resume_stage = None  # only skip on the first resumed round
 
+            # ── Stage 1: Supervisor ──
+            if skip_until <= 0:
+                supervisor_result = await self._run_supervisor_stage()
+                self._remember_stage_result(report, "supervisor", supervisor_result)
+                self._save_checkpoint(round_num, "supervisor", supervisor_result)
+            else:
+                supervisor_result = self._load_checkpoint_result(round_num, "supervisor") or supervisor_result
+
+            if self._supervisor_says_halt(supervisor_result):
+                self._log_event("supervisor_halt", round=round_num)
+                break
+
+            # ── Stage 2: Recon ──
+            if skip_until <= 1:
+                recon_result = await self._run_recon_stage(supervisor_result)
+                self._remember_stage_result(report, "recon", recon_result)
+                self._save_checkpoint(round_num, "recon", recon_result)
+            else:
+                recon_result = self._load_checkpoint_result(round_num, "recon") or recon_result
+
+            # ── Stage 3: Mapper ──
+            if skip_until <= 2:
+                mapper_result = await self._run_mapper_stage(supervisor_result, recon_result)
+                self._remember_stage_result(report, "attack_surface_mapping", mapper_result)
+                self._save_checkpoint(round_num, "mapper", mapper_result)
+            else:
+                mapper_result = self._load_checkpoint_result(round_num, "mapper") or mapper_result
+
+            # ── Stage 4: Planner ──
+            if skip_until <= 3:
+                planning_result = await self._run_planner_stage(supervisor_result, mapper_result)
+                self._remember_stage_result(report, "planning", planning_result)
+                self._save_checkpoint(round_num, "planner", planning_result)
+            else:
+                planning_result = self._load_checkpoint_result(round_num, "planner") or planning_result
+
+            # ── Stage 5: Execution ──
+            execution_result = await self._run_execution_stage(planning_result.get("plan"))
+            self._remember_stage_result(report, "specialist_execution", execution_result)
+            self._save_checkpoint(round_num, "execution", execution_result)
+
+            # ── Check stopping conditions ──
+            discovered_flags = self.memory_store.load_flags()
+            if self.stop_on_first_flag and discovered_flags:
+                self._log_event("stop_flag_found", round=round_num, flags=discovered_flags)
+                break
+            if len(discovered_flags) >= self.expected_flag_count:
+                self._log_event("stop_enough_flags", round=round_num, flags=discovered_flags)
+                break
+
+            self._log_event("round_completed", round=round_num, flags_so_far=len(discovered_flags))
+
+        # ── Final: Writeup ──
+        report["total_rounds"] = last_round
         writeup_result = await self._run_writeup_stage(
             {
                 "supervisor": supervisor_result,
@@ -1099,21 +1265,10 @@ class SystemOrchestrator:
             }
         )
         self._remember_stage_result(report, "writeup", writeup_result)
+        self._save_checkpoint(last_round, "writeup", writeup_result)
 
         flag = str(execution_result.get("flag") or writeup_result.get("flag") or "").strip()
         return self._finalize_report(report, flag=flag)
-
-    async def run_arena_1(self, topology_input: str) -> Dict[str, Any]:
-        return await self._run_full_cycle(topology_input, self.workflow_id)
-
-    async def run_arena_2(self, topology_input: str) -> Dict[str, Any]:
-        return await self._run_full_cycle(topology_input, self.workflow_id)
-
-    async def run_arena_3(self, topology_input: str) -> Dict[str, Any]:
-        return await self._run_full_cycle(topology_input, self.workflow_id)
-
-    async def run_arena_4(self, topology_input: str) -> Dict[str, Any]:
-        return await self._run_full_cycle(topology_input, self.workflow_id)
 
     async def run_workflow(self, topology_input: str) -> Dict[str, Any]:
         return await self._run_full_cycle(topology_input, self.workflow_id)
