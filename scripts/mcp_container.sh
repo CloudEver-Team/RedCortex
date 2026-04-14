@@ -130,7 +130,7 @@ cmd_status() {
 
     # HTTP 健康检查
     local http_code
-    http_code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${MCP_PORT}/" 2>/dev/null || echo "000")
+    http_code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${MCP_PORT}/mcp/" 2>/dev/null || echo "000")
     if [[ "${http_code}" =~ ^(200|404|405)$ ]]; then
         info "MCP HTTP: ${GREEN}可达${NC} (端口 ${MCP_PORT}, HTTP ${http_code})"
     else
@@ -229,7 +229,7 @@ cmd_pool_status() {
         local port=$((base_port + i - 1))
         if docker ps -q --filter "name=^${name}$" | grep -q .; then
             local http_code
-            http_code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${port}/" 2>/dev/null || echo "000")
+            http_code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${port}/mcp/" 2>/dev/null || echo "000")
             if [[ "${http_code}" =~ ^(200|404|405)$ ]]; then
                 info "${name}: ${GREEN}运行中${NC} (端口 ${port}, MCP ${GREEN}可达${NC})"
             else
