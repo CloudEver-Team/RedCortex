@@ -63,7 +63,7 @@ class ChallengeProgress:
     hint: str = ""
     entrypoints: list[str] = field(default_factory=list)
     run_id: str = ""
-    status: str = "pending"  # pending / running / solved / timeout / skipped / error
+    status: str = "pending"  # pending / running / solved / timeout / skipped / error / preempted
     started_at: float = 0.0
     finished_at: float = 0.0
     submitted_flags: list[str] = field(default_factory=list)
@@ -94,6 +94,7 @@ class DecisionAgent:
         challenge_timeout_min: int = 45,
         order: str = "easy_first",
         target_levels: tuple[int, ...] = (),
+        priority_levels: tuple[int, ...] = (),
         max_parallel: int = 1,
         stall_check_interval_sec: int = 300,
         stall_max_strikes: int = 2,
@@ -117,6 +118,7 @@ class DecisionAgent:
         self.challenge_timeout_sec = challenge_timeout_min * 60
         self.order = order
         self.target_levels = target_levels
+        self.priority_levels = set(priority_levels)
         self.max_parallel = max(1, max_parallel)
         self.stall_check_interval_sec = stall_check_interval_sec
         self.stall_max_strikes = stall_max_strikes
@@ -282,21 +284,44 @@ class DecisionAgent:
         """并行工作池模式：同时跑 max_parallel 个题目。
 
         使用 asyncio 任务集合，完成一个立即补充下一个。
+        支持高优先级赛区抢占：当高优先级题目出现且槽位满时，
+        终止运行时间最长的非高优先级任务来腾出位置。
         """
         pending_queue: list[ChallengeProgress] = [
             c for c in self._challenges if c.status == "pending"
         ]
         active_tasks: dict[asyncio.Task, ChallengeProgress] = {}
         queue_idx = 0
+        # 记录已知题目代码，用于检测新题目
+        known_codes: set[str] = {c.code for c in self._challenges}
 
-        def _next_pending() -> ChallengeProgress | None:
+        def _next_pending(priority_only: bool = False) -> ChallengeProgress | None:
             nonlocal queue_idx
+            if priority_only:
+                # 从队列中找第一个高优先级 pending 题目
+                for c in pending_queue:
+                    if c.status == "pending" and c.level in self.priority_levels:
+                        return c
+                return None
             while queue_idx < len(pending_queue):
                 c = pending_queue[queue_idx]
                 queue_idx += 1
                 if c.status == "pending":
                     return c
             return None
+
+        def _pick_preempt_victim() -> asyncio.Task | None:
+            """选择一个非高优先级的活跃任务作为抢占目标。
+            优先选择：无flag得分 > 运行时间最长。"""
+            candidates: list[tuple[asyncio.Task, ChallengeProgress]] = []
+            for t, ch in active_tasks.items():
+                if ch.level not in self.priority_levels:
+                    candidates.append((t, ch))
+            if not candidates:
+                return None
+            # 排序：flag_got_count 升序（0分优先被抢占），再按 started_at 升序（运行最久优先）
+            candidates.sort(key=lambda x: (x[1].flag_got_count, x[1].started_at))
+            return candidates[0][0]
 
         # 初始填充工作池
         while len(active_tasks) < self.max_parallel:
@@ -307,7 +332,7 @@ class DecisionAgent:
             active_tasks[task] = challenge
             self._log("parallel_start", challenge.code,
                        f"🚀 [{len(active_tasks)}/{self.max_parallel}] "
-                       f"并行启动: {challenge.title} [{challenge.difficulty}]")
+                       f"并行启动: {challenge.title} [{challenge.difficulty}] 赛区{challenge.level}")
 
         # 工作池循环：有任务完成就补充
         while active_tasks:
@@ -328,6 +353,8 @@ class DecisionAgent:
                 challenge = active_tasks.pop(task)
                 try:
                     task.result()
+                except asyncio.CancelledError:
+                    pass  # 被抢占的任务，已在抢占时记录日志
                 except Exception as exc:
                     logger.warning("attack task for %s raised: %r", challenge.code, exc)
 
@@ -343,10 +370,109 @@ class DecisionAgent:
                         remaining = sum(1 for c in pending_queue[queue_idx:] if c.status == "pending")
                         self._log("parallel_start", next_challenge.code,
                                    f"🚀 补充: {next_challenge.title} [{next_challenge.difficulty}] "
-                                   f"(剩余 {remaining} 题)")
+                                   f"赛区{next_challenge.level} (剩余 {remaining} 题)")
                     elif not active_tasks:
                         self._log("parallel_done", "-", "所有题目已完成")
+
+            # ── 高优先级抢占检测 ──
+            if self.priority_levels and not self._cancel_event.is_set():
+                await self._check_priority_preemption(
+                    pending_queue, active_tasks, known_codes,
+                    _next_pending, _pick_preempt_victim,
+                )
+
             self._current = None
+
+    async def _check_priority_preemption(
+        self,
+        pending_queue: list[ChallengeProgress],
+        active_tasks: dict[asyncio.Task, ChallengeProgress],
+        known_codes: set[str],
+        _next_pending_fn,
+        _pick_victim_fn,
+    ) -> None:
+        """检查是否有新的高优先级题目需要抢占。
+
+        1. 从平台重新拉取题目列表
+        2. 发现新的高优先级题目 → 加入 pending_queue
+        3. 如果槽位满且有非高优先级任务 → 抢占
+        """
+        try:
+            snapshot = await asyncio.to_thread(self.client.list_challenges)
+        except Exception:
+            return
+
+        challenges_raw = list(snapshot.get("challenges") or [])
+        new_priority: list[ChallengeProgress] = []
+
+        for c in challenges_raw:
+            if c.code in known_codes:
+                continue
+            if self.target_levels and c.level not in self.target_levels:
+                continue
+            if c.is_solved:
+                continue
+            known_codes.add(c.code)
+            progress = ChallengeProgress(
+                code=c.code, title=c.title, difficulty=c.difficulty,
+                level=c.level, total_score=c.total_score,
+                total_got_score=c.total_got_score,
+                flag_count=c.flag_count, flag_got_count=c.flag_got_count,
+                description=c.description, entrypoints=list(c.entrypoint),
+            )
+            self._challenges.append(progress)
+            pending_queue.append(progress)
+
+            if c.level in self.priority_levels:
+                new_priority.append(progress)
+                self._log("priority_new", c.code,
+                           f"⚡ 发现高优先级题目: {c.title} [赛区{c.level}]")
+
+        # 尝试为每个新的高优先级题目安排槽位
+        for prio_challenge in new_priority:
+            if prio_challenge.status != "pending":
+                continue
+
+            # 有空槽，直接启动
+            if len(active_tasks) < self.max_parallel:
+                task = asyncio.create_task(self._attack_challenge(prio_challenge))
+                active_tasks[task] = prio_challenge
+                self._log("priority_start", prio_challenge.code,
+                           f"⚡ 高优先级直接启动: {prio_challenge.title} "
+                           f"[{len(active_tasks)}/{self.max_parallel}]")
+                continue
+
+            # 槽位满，尝试抢占
+            victim_task = _pick_victim_fn()
+            if victim_task is None:
+                self._log("priority_skip", prio_challenge.code,
+                           f"⚠️ 无法抢占: 所有活跃任务都是高优先级")
+                continue
+
+            victim_challenge = active_tasks[victim_task]
+            self._log("preempt", victim_challenge.code,
+                       f"🔄 抢占: 终止 {victim_challenge.title} [赛区{victim_challenge.level}] "
+                       f"→ 让位给 {prio_challenge.title} [赛区{prio_challenge.level}]")
+
+            # 标记被抢占状态
+            victim_challenge.status = "preempted"
+            victim_challenge.finished_at = time.time()
+
+            # 停止被抢占任务的底层 run
+            await self._stop_task(victim_challenge)
+            victim_task.cancel()
+            try:
+                await victim_task
+            except (asyncio.CancelledError, Exception):
+                pass
+            active_tasks.pop(victim_task, None)
+
+            # 启动高优先级任务
+            new_task = asyncio.create_task(self._attack_challenge(prio_challenge))
+            active_tasks[new_task] = prio_challenge
+            self._log("priority_start", prio_challenge.code,
+                       f"⚡ 抢占启动: {prio_challenge.title} [赛区{prio_challenge.level}] "
+                       f"[{len(active_tasks)}/{self.max_parallel}]")
 
     # ── 拉取题目 ──────────────────────────────────────────────
 

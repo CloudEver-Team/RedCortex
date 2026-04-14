@@ -682,6 +682,17 @@ def _build_decision_agent(payload: dict) -> DecisionAgent:
 
     max_parallel = int(payload.get("max_parallel", 0)) or SETTINGS.competition.max_parallel
 
+    # 高优先级赛区
+    raw_prio = payload.get("priority_levels", None)
+    if raw_prio is None:
+        priority_levels = SETTINGS.competition.priority_levels
+    elif isinstance(raw_prio, str):
+        priority_levels = tuple(int(x.strip()) for x in raw_prio.split(",") if x.strip().isdigit())
+    elif isinstance(raw_prio, (list, tuple)):
+        priority_levels = tuple(int(x) for x in raw_prio if str(x).strip().isdigit())
+    else:
+        priority_levels = ()
+
     # 进展停滞检测参数
     stall_check_interval = int(payload.get("stall_check_interval_sec", 300))
     stall_max_strikes = int(payload.get("stall_max_strikes", 2))
@@ -704,6 +715,7 @@ def _build_decision_agent(payload: dict) -> DecisionAgent:
         challenge_timeout_min=timeout_min,
         order=order,
         target_levels=target_levels,
+        priority_levels=priority_levels,
         max_parallel=max_parallel,
         stall_check_interval_sec=stall_check_interval,
         stall_max_strikes=stall_max_strikes,

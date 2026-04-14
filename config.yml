@@ -47,6 +47,7 @@ competition:
   order: "easy_first"              # 做题顺序：easy_first / hard_first / platform
   max_parallel: 3                  # 最大并行任务数（对应容器数量）
   target_levels: [3, 4]            # 只打第三和第四赛区
+  priority_levels: [4]             # 第四赛区高优先级，出现时抢占
 
 # ─── Agent 默认参数 ─────────────────────────────────────────────
 agent_defaults:

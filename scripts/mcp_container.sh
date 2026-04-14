@@ -41,7 +41,7 @@ cmd_start() {
 
     docker run -dit \
         --name "${CONTAINER_NAME}" \
-        --network host \
+        -p "${MCP_PORT}:${MCP_PORT}" \
         -v "${PROJECT_ROOT}:${CONTAINER_WORKDIR}" \
         -e "PYTHONPATH=${CONTAINER_WORKDIR}" \
         -e "MCP_PORT=${MCP_PORT}" \
@@ -149,7 +149,24 @@ cmd_start_pool() {
         local port=$((base_port + i - 1))
 
         if docker ps -q --filter "name=^${name}$" | grep -q .; then
-            info "容器 ${name} 已在运行 (端口 ${port})"
+            info "容器 ${name} 已在运行 (端口 ${port})，确保 MCP 服务启动..."
+            # 尝试启动/重启 MCP（进程可能已死）
+            local existing_pid
+            existing_pid=$(docker exec "${name}" cat ${CONTAINER_WORKDIR}/data/mcp_server_${name}.pid 2>/dev/null || echo "")
+            if [[ -n "${existing_pid}" ]] && docker exec "${name}" kill -0 "${existing_pid}" 2>/dev/null; then
+                info "  MCP 进程已在运行 (PID=${existing_pid})"
+            else
+                info "  MCP 进程未运行，重新启动..."
+                docker exec -d "${name}" bash -c "
+                    cd ${CONTAINER_WORKDIR}
+                    [[ -f /opt/venv/bin/activate ]] && source /opt/venv/bin/activate
+                    export PYTHONPATH=${CONTAINER_WORKDIR}
+                    nohup python3 service/python_executor_mcp.py --host 0.0.0.0 --port ${port} \
+                        > ${CONTAINER_WORKDIR}/data/mcp_server_${name}.log 2>&1 &
+                    echo \$! > ${CONTAINER_WORKDIR}/data/mcp_server_${name}.pid
+                "
+                info "  ✅ MCP 已重启"
+            fi
             continue
         fi
 
@@ -157,7 +174,7 @@ cmd_start_pool() {
 
         docker run -dit \
             --name "${name}" \
-            --network host \
+            -p "${port}:${port}" \
             -v "${PROJECT_ROOT}:${CONTAINER_WORKDIR}" \
             -e "PYTHONPATH=${CONTAINER_WORKDIR}" \
             -e "MCP_PORT=${port}" \

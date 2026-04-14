@@ -126,6 +126,7 @@ class CompetitionSettings:
     order: str = "easy_first"  # easy_first / hard_first / platform
     max_parallel: int = 3
     target_levels: tuple[int, ...] = ()
+    priority_levels: tuple[int, ...] = ()
 
 
 @dataclass
@@ -238,6 +239,15 @@ class Settings:
         else:
             levels = ()
 
+        # priority_levels: 高优先级赛区
+        raw_prio = raw.get("priority_levels", ())
+        if isinstance(raw_prio, str):
+            prio_levels = tuple(int(x.strip()) for x in raw_prio.split(",") if x.strip().isdigit())
+        elif isinstance(raw_prio, (list, tuple)):
+            prio_levels = tuple(int(x) for x in raw_prio)
+        else:
+            prio_levels = ()
+
         self.competition = CompetitionSettings(
             enabled=bool(raw.get("enabled", False)),
             server=str(raw.get("server") or "").strip() or env_server,
@@ -249,6 +259,7 @@ class Settings:
             order=str(raw.get("order", "easy_first")).strip(),
             max_parallel=int(raw.get("max_parallel", 3)),
             target_levels=levels,
+            priority_levels=prio_levels,
         )
 
     def _load_agent_defaults(self) -> None:
