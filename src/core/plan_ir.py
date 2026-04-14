@@ -107,12 +107,28 @@ class PlanTask:
             or payload.get("strategy")
             or f"{default_stage}-{index + 1}"
         ).strip()
-        stage = str(payload.get("stage") or default_stage).strip().lower() or default_stage
         owner = str(payload.get("owner") or payload.get("agent_name") or default_owner).strip() or default_owner
+        stage = str(payload.get("stage") or "").strip().lower()
+        if not stage:
+            stage = infer_stage_from_task_text(description) if description else default_stage
         strategy = str(payload.get("strategy") or "").strip()
         branch_id = str(payload.get("branch_id") or payload.get("branch") or "").strip()
         session_key = str(payload.get("session_key") or "").strip()
+        if not session_key:
+            session_key = f"{strategy or stage}:{_slugify(description[:40], default='task')}"
         metadata = payload.get("metadata") if isinstance(payload.get("metadata"), dict) else {}
+        stop_conditions_raw = _as_list(payload.get("stop_conditions"))
+        stop_conditions = (
+            [StopCondition.from_dict(item) for item in stop_conditions_raw]
+            if stop_conditions_raw
+            else [StopCondition(type="flag_found")]
+        )
+        retry_raw = payload.get("retry_policy")
+        retry_policy = (
+            RetryPolicy.from_dict(retry_raw)
+            if isinstance(retry_raw, dict)
+            else RetryPolicy(max_attempts=3, on="empty_or_duplicate")
+        )
         return cls(
             id=_slugify(raw_id or description, default=f"{stage}-{index + 1}"),
             stage=stage,
@@ -124,8 +140,8 @@ class PlanTask:
             inputs=payload.get("inputs") if isinstance(payload.get("inputs"), dict) else {},
             session_key=session_key,
             expected_evidence=_as_str_list(payload.get("expected_evidence")),
-            stop_conditions=[StopCondition.from_dict(item) for item in _as_list(payload.get("stop_conditions"))],
-            retry_policy=RetryPolicy.from_dict(payload.get("retry_policy")),
+            stop_conditions=stop_conditions,
+            retry_policy=retry_policy,
             metadata=dict(metadata),
         )
 
