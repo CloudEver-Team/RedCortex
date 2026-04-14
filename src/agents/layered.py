@@ -11,7 +11,6 @@ from typing import Any, Optional
 from src.agents.prompt_loader import render_runtime_prompt
 from src.core.agent_registry import (
     ATTACK_SURFACE_MAPPER_AGENT,
-    EVIDENCE_VERIFICATION_AGENT,
     PLANNER_AGENT,
     SUPERVISOR_AGENT,
     WRITEUP_SUBMISSION_AGENT,
@@ -712,20 +711,6 @@ class PlannerAgent(_BasePromptAgent):
         )
 
 
-class EvidenceVerificationAgent(_BasePromptAgent):
-    def __init__(self, cwd: str | Path) -> None:
-        cwd_path = Path(cwd)
-        prompt_file = _resolve_prompt_file(cwd_path, EVIDENCE_VERIFICATION_AGENT.prompt_filename)
-        prompt = prompt_file.read_text(encoding="utf-8").strip()
-        super().__init__(
-            spec=EVIDENCE_VERIFICATION_AGENT,
-            cwd=cwd,
-            system_prompt=prompt,
-            tools=[],
-            max_turns=None,
-        )
-
-
 class WriteupSubmissionAgent(_BasePromptAgent):
     def __init__(self, cwd: str | Path) -> None:
         cwd_path = Path(cwd)
@@ -844,21 +829,6 @@ class SpecialistWorkerAgent:
 
         emit_workflow_progress("node_completed", agent_name=agent_name, data={"status": "done"})
         return response_text
-
-
-def build_verification_prompt(*, analysis_context: str, source_task: str, result_payload: dict[str, Any]) -> str:
-    return "\n\n".join(
-        section
-        for section in (
-            "[当前全局渗透上下文]",
-            analysis_context.strip(),
-            "[待裁决任务]",
-            source_task.strip(),
-            "[待裁决结果]",
-            json.dumps(result_payload, ensure_ascii=False, indent=2, default=str),
-        )
-        if section
-    )
 
 
 def build_writeup_prompt(*, analysis_context: str, report_payload: dict[str, Any]) -> str:

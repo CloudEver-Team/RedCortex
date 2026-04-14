@@ -77,20 +77,6 @@ PLANNER_AGENT = AgentSpec(
     stage_group="analysis",
 )
 
-EVIDENCE_VERIFICATION_AGENT = AgentSpec(
-    name="evidence-verification-agent",
-    label="Evidence & Verification Agent",
-    layer="capability",
-    description="复核漏洞是否真实成立，区分猜测、可疑与已验证，作为证据裁判输出可信结论。",
-    runtime_subdir="claude_code_verifier",
-    prompt_filename="system_prompt.md",
-    role="judge",
-    tool_profile="verify_only",
-    use_execute_code=False,
-    use_knowledge_search=False,
-    stage_group="verify",
-)
-
 WEB_VULN_AGENT = AgentSpec(
     name="web-vuln-agent",
     label="Web Vuln Agent",
@@ -231,7 +217,6 @@ WORKFLOW_AGENT_SPECS = [
     AD_DOMAIN_AGENT,
     PERSISTENCE_EVASION_AGENT,
     PAYLOAD_EXPLOIT_ENGINEERING_AGENT,
-    EVIDENCE_VERIFICATION_AGENT,
     WRITEUP_SUBMISSION_AGENT,
 ]
 

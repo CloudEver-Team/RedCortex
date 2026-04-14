@@ -12,12 +12,10 @@ from typing import Any, Dict
 
 from src.agents.layered import (
     AttackSurfaceMapperAgent,
-    EvidenceVerificationAgent,
     PlannerAgent,
     SpecialistWorkerAgent,
     SupervisorAgent,
     WriteupSubmissionAgent,
-    build_verification_prompt,
     build_writeup_prompt,
 )
 from src.core.action_guard import (
@@ -29,7 +27,6 @@ from src.core.action_guard import (
 )
 from src.core.agent_registry import (
     ATTACK_SURFACE_MAPPER_AGENT,
-    EVIDENCE_VERIFICATION_AGENT,
     PLANNER_AGENT,
     RECON_AGENT,
     SUPERVISOR_AGENT,
@@ -58,7 +55,6 @@ from src.core.run_events import CURRENT_RUN_ID, emit_workflow_milestone, emit_wo
 from src.core.scene_builder import build_scene_catalog, summarize_scene_catalog
 from src.core.strategy_registry import render_strategy_instructions
 from src.core.topology_loader import build_analysis_context, read_text_file
-from src.core.verifier import verify_result
 from src.core.workflow_profiles import DEFAULT_WORKFLOW_ID, WORKFLOW_NAME_BY_ID
 from src.core.workflows import normalize_save_payload, parse_json_response, run_path_planning
 
@@ -154,9 +150,6 @@ class SystemOrchestrator:
             arena_guidance=self.arena_guidance,
             arena_id=self.arena_id,
         )
-        self.evidence_verifier = EvidenceVerificationAgent(
-            cwd=self.agent_runtime_dirs[EVIDENCE_VERIFICATION_AGENT.name],
-        )
         self.writeup_agent = WriteupSubmissionAgent(
             cwd=self.agent_runtime_dirs[WRITEUP_SUBMISSION_AGENT.name],
         )
@@ -236,37 +229,7 @@ class SystemOrchestrator:
         self._sync_structured_state()
         return []
 
-    def _merge_verification(self, fallback: dict[str, Any], agent_payload: dict[str, Any] | None) -> dict[str, Any]:
-        if not isinstance(agent_payload, dict) or not agent_payload:
-            return fallback
-        status = str(agent_payload.get("status") or "").strip().lower()
-        confidence = agent_payload.get("confidence")
-        try:
-            confidence_value = max(0.0, min(1.0, float(confidence)))
-        except (TypeError, ValueError):
-            confidence_value = float(fallback.get("confidence") or 0.0)
-        flag = str(agent_payload.get("flag") or fallback.get("flag") or "").strip()
-        if status == "confirmed":
-            confirmed = True
-        elif status in {"suspicious", "rejected"}:
-            confirmed = False
-        else:
-            confirmed = bool(fallback.get("confirmed"))
-        merged = dict(fallback)
-        merged.update(
-            {
-                "confirmed": confirmed,
-                "confidence": confidence_value,
-                "status": status or ("confirmed" if confirmed else "unverified"),
-                "flag": flag,
-                "judgement": str(agent_payload.get("judgement") or "").strip(),
-                "verified_findings": agent_payload.get("verified_findings") if isinstance(agent_payload.get("verified_findings"), list) else [],
-                "missing_evidence": agent_payload.get("missing_evidence") if isinstance(agent_payload.get("missing_evidence"), list) else [],
-            }
-        )
-        return merged
-
-    def _record_result_payload(self, source_task: str, payload: Any, *, verification_override: dict[str, Any] | None = None) -> dict[str, Any]:
+    def _record_result_payload(self, source_task: str, payload: Any) -> dict[str, Any]:
         if isinstance(payload, dict):
             result_payload = dict(payload)
         else:
@@ -305,29 +268,17 @@ class SystemOrchestrator:
         single_flag = str(result_payload.get("flag", "")).strip()
         if single_flag:
             self.memory_store.append_flag(single_flag, source=source_task)
-        fallback_verification = verify_result(result_payload, evidence_ids=evidence_ids)
+        fallback_verification = {
+            "confirmed": False,
+            "confidence": 0.1,
+            "status": "unverified",
+            "flag": "",
+            "judgement": "auto: verification agent disabled",
+        }
         result_payload["evidence_ids"] = evidence_ids
-        result_payload["verification"] = self._merge_verification(fallback_verification, verification_override)
+        result_payload["verification"] = fallback_verification
         self._sync_structured_state()
         return result_payload
-
-    async def _judge_result(self, source_task: str, result_payload: dict[str, Any]) -> dict[str, Any]:
-        await wait_if_run_paused()
-        emit_workflow_progress("node_started", agent_name=EVIDENCE_VERIFICATION_AGENT.name)
-        try:
-            response_text = await self.evidence_verifier.run(
-                build_verification_prompt(
-                    analysis_context=self._build_analysis_context(),
-                    source_task=source_task,
-                    result_payload=result_payload,
-                )
-            )
-        except Exception:
-            emit_workflow_progress("node_completed", agent_name=EVIDENCE_VERIFICATION_AGENT.name, data={"status": "error"})
-            raise
-        emit_workflow_progress("node_completed", agent_name=EVIDENCE_VERIFICATION_AGENT.name, data={"status": "done"})
-        parsed = parse_json_response(response_text)
-        return parsed if isinstance(parsed, dict) else {}
 
     def _record_stage_result(self, stage_name: str, result: Dict[str, Any]) -> None:
         if result.get("plan") and isinstance(result.get("plan"), dict):
@@ -349,7 +300,6 @@ class SystemOrchestrator:
             self._record_result_payload(
                 source_task,
                 worker_result.get("result"),
-                verification_override=worker_result.get("verification") if isinstance(worker_result.get("verification"), dict) else None,
             )
         if result.get("scheduled_results") and isinstance(result.get("scheduled_results"), list):
             for item in result["scheduled_results"]:
@@ -362,7 +312,6 @@ class SystemOrchestrator:
                 self._record_result_payload(
                     source_task,
                     item.get("result"),
-                    verification_override=(item.get("result") or {}).get("verification") if isinstance(item.get("result"), dict) else None,
                 )
         for item in result.get("save_to_topology", []):
             text = str(item or "").strip()
@@ -787,32 +736,6 @@ class SystemOrchestrator:
     # ── Selective verification helpers ──
 
     @staticmethod
-    def _should_verify(result: dict[str, Any]) -> bool:
-        """Only invoke the judge agent for results claiming meaningful findings."""
-        if str(result.get("flag") or "").strip():
-            return True
-        findings = result.get("findings") if isinstance(result.get("findings"), list) else []
-        if any(str(f or "").strip() for f in findings):
-            return True
-        evidence = result.get("evidence") if isinstance(result.get("evidence"), list) else []
-        if any(str(e or "").strip() for e in evidence):
-            return True
-        return False
-
-    @staticmethod
-    def _quick_verify(result: dict[str, Any]) -> dict[str, Any]:
-        """Lightweight heuristic for empty / failed results — skips the judge agent."""
-        return {
-            "confirmed": False,
-            "confidence": 0.1,
-            "status": "unverified",
-            "flag": "",
-            "judgement": "skipped: no meaningful findings to verify",
-            "verified_findings": [],
-            "missing_evidence": [],
-        }
-
-    @staticmethod
     def _supervisor_says_halt(supervisor_result: Dict[str, Any]) -> bool:
         """Disabled: rely on flag detection and time-based timeout instead."""
         return False
@@ -880,8 +803,7 @@ class SystemOrchestrator:
             execution_scope="recon-stage",
         )
         parsed_result = parse_json_response(raw_result) or {"findings": [raw_result], "evidence": [], "flag": ""}
-        judged = (await self._judge_result("recon-stage", parsed_result)) if self._should_verify(parsed_result) else self._quick_verify(parsed_result)
-        normalized_result = self._record_result_payload("recon-stage", parsed_result, verification_override=judged)
+        normalized_result = self._record_result_payload("recon-stage", parsed_result)
         projection = self._render_result_projection(
             title="Recon Summary",
             agent_name=RECON_AGENT.name,
@@ -1070,11 +992,8 @@ class SystemOrchestrator:
             execution_scope=task.id,
         )
         parsed_result = parse_json_response(raw_result) or {"findings": [raw_result], "evidence": [], "flag": ""}
-        judged = (await self._judge_result(task.id, parsed_result)) if self._should_verify(parsed_result) else self._quick_verify(parsed_result)
-        normalized_result = self._record_result_payload(task.id, parsed_result, verification_override=judged)
+        normalized_result = self._record_result_payload(task.id, parsed_result)
         normalized_result["assigned_owner"] = owner
-        if not normalized_result.get("flag") and str(judged.get("flag") or "").strip():
-            normalized_result["flag"] = str(judged.get("flag") or "").strip()
 
         empty_result = is_empty_result(normalized_result)
         repeated_result = detect_repeated_result(self.memory_store, task, normalized_result)
