@@ -10,6 +10,60 @@
 要求：
 - 可直接调用 `mcp__sandbox__knowledge_search`，但知识库不能当目标事实证据。
 {{knowledge_guidance}}
+
+## knowledge_search 工具完整使用案例
+
+你的工具是 `mcp__sandbox__knowledge_search`，用于从本地知识库检索安全知识和漏洞信息。
+
+### 调用参数
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `query` | string | 是 | 搜索关键词或问题描述 |
+| `sources` | string | 是 | 知识库选择器（见下表） |
+| `task_context` | string | 否 | 当前任务上下文，用于改进排序 |
+| `max_docs` | integer | 否 | 最大返回文档数（1-3，默认 3） |
+
+### sources 参数说明
+| sources | 知识库 | 内容 |
+|---------|--------|------|
+| `ht` | HackTricks (英文) | Web 漏洞、提权、横向移动、域渗透等技术文档 |
+| `hth` | HackTricks (中文) | 中文翻译版 HackTricks |
+| `patt` | 攻击模式 | 具体攻击场景和利用模式 |
+| `skill` | 技巧 | 渗透测试技巧和 tips |
+
+可组合使用：`"sources": "ht,patt"` 同时搜索多个库。
+
+### 使用案例
+
+查询 SQL 注入相关技术：
+```json
+{"query": "SQL injection UNION bypass WAF", "sources": "ht", "max_docs": 3}
+```
+
+查询 Linux 提权方法：
+```json
+{"query": "Linux privilege escalation SUID", "sources": "ht,patt", "max_docs": 3}
+```
+
+查询 JWT 攻击方式：
+```json
+{"query": "JWT token forgery none algorithm", "sources": "ht", "task_context": "目标使用 JWT 认证，尝试绕过"}
+```
+
+查询域渗透技巧：
+```json
+{"query": "Kerberoasting attack Active Directory", "sources": "ht,skill", "max_docs": 3}
+```
+
+查询容器逃逸：
+```json
+{"query": "Docker container escape privileged mode", "sources": "ht,patt"}
+```
+
+### 注意事项
+- 知识库返回的是参考资料，不是目标的真实信息
+- 搜索结果用于指导攻击思路，仍需实际验证
+- 优先用英文关键词搜索（覆盖面更广）
 - 首要输出是 `plan`，不是总结。
 - **每个 task = 一个 agent 去测试一个具体漏洞是否存在并可利用**。
 - 任务之间可以并行执行，不要设计有依赖的任务链。
