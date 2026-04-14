@@ -3071,6 +3071,7 @@
       const [appMode, setAppMode] = useState("task"); // "task" | "demo" | "competition"
       const [daStatus, setDaStatus] = useState(null); // DecisionAgent status from API
       const [daStarting, setDaStarting] = useState(false);
+      const [agentNode, setAgentNode] = useState("");
       const [searchQuery, setSearchQuery] = useState("");
       const [displayLimit, setDisplayLimit] = useState(100);
       const [scrollLocked, setScrollLocked] = useState(false);
@@ -3756,6 +3757,7 @@
               target,
               workflow: workflowId,
               expected_flag_count: Math.max(1, Number(expectedFlagCount) || 1),
+              agent_node: agentNode.trim() || undefined,
             }),
           });
           const payload = await response.json();
@@ -3783,10 +3785,12 @@
       async function startDa(mode) {
         setDaStarting(true);
         try {
+          const body = { mode };
+          if (agentNode.trim()) body.agent_node = agentNode.trim();
           const res = await fetch("/api/decision/start", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ mode }),
+            body: JSON.stringify(body),
           });
           const data = await res.json();
           if (!res.ok) throw new Error(data.detail || "启动失败");
@@ -4324,6 +4328,14 @@
                   h("option", { key: workflow.id, value: workflow.id }, workflow.name),
                 ),
               ),
+              h("input", {
+                className: "text-input",
+                value: agentNode,
+                onChange: (event) => setAgentNode(event.target.value),
+                placeholder: "Agent 节点 IP（可选）",
+                style: { width: "160px", flexShrink: 0 },
+                title: "Agent 运行所在节点 IP，帮助 Agent 判断网络拓扑距离",
+              }),
               h(
                 "button",
                 {
@@ -4341,6 +4353,16 @@
                 appMode === "demo"
                   ? "自动拉取测试题目，遍历创建任务。容器池满时排队等待。"
                   : "正式比赛模式，优先攻击第三、四赛区题目。"
+              ),
+              !daRunning && h("div", { style: { display: "flex", alignItems: "center", gap: "8px", margin: "6px 0" } },
+                h("label", { style: { fontSize: "12px", color: "var(--muted)", whiteSpace: "nowrap" } }, "Agent 节点:"),
+                h("input", {
+                  type: "text",
+                  placeholder: "Agent 运行 IP，如 10.0.0.5",
+                  value: agentNode,
+                  onChange: e => setAgentNode(e.target.value),
+                  style: { flex: 1, padding: "5px 8px", fontSize: "12px", borderRadius: "6px", border: "1px solid var(--border)", background: "var(--bg-secondary)", color: "var(--fg)" },
+                }),
               ),
               h(
                 "div",

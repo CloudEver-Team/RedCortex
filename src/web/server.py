@@ -375,6 +375,7 @@ def _create_task_run(payload: dict) -> dict[str, Any]:
     arena = prepared["arena"]
     arena_name = prepared["arena_name"]
     metadata = prepared["metadata"]
+    agent_node = str(payload.get("agent_node", "")).strip()
 
     run_id = f"task-{datetime.now().strftime('%Y%m%d-%H%M%S')}-{uuid4().hex[:8]}"
     run_workspace_dir = TASK_DATA_ROOT / run_id
@@ -416,6 +417,7 @@ def _create_task_run(payload: dict) -> dict[str, Any]:
                 expected_flag_count=int(metadata.get("expected_flag_count") or 1),
                 stop_on_first_flag=bool(metadata.get("stop_on_first_flag")),
                 mcp_base_url=sandbox_mcp_url,
+                agent_node=agent_node,
             )
             while True:
                 round_index += 1
@@ -758,6 +760,9 @@ async def start_decision_agent(payload: dict | None = None) -> JSONResponse:
         payload.setdefault("order", "easy_first")
 
     DA_INSTANCE = _build_decision_agent(payload)
+    agent_node = str(payload.get("agent_node", "")).strip()
+    if agent_node:
+        DA_INSTANCE.agent_node = agent_node
 
     async def _da_wrapper() -> None:
         try:

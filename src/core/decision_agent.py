@@ -130,6 +130,7 @@ class DecisionAgent:
         self.arena_id = arena_id
         self.poll_interval_sec = poll_interval_sec
         self._settings = settings
+        self.agent_node = ""
 
         self._challenges: list[ChallengeProgress] = []
         self._current: ChallengeProgress | None = None
@@ -690,6 +691,7 @@ class DecisionAgent:
             "target": target,
             "workflow": self.workflow_id,
             "arena": self.arena_id,
+            "agent_node": self.agent_node,
             "metadata": {
                 "source": "competition",
                 "challenge_code": challenge.code,

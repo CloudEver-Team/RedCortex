@@ -74,6 +74,7 @@ class SystemOrchestrator:
         stop_on_first_flag: bool | None = None,
         max_rounds: int | None = None,
         mcp_base_url: str = "",
+        agent_node: str = "",
     ) -> None:
         self.project_root = PROJECT_ROOT
         self._mcp_base_url_override = mcp_base_url.strip() if mcp_base_url else ""
@@ -91,6 +92,7 @@ class SystemOrchestrator:
         self.arena_profile = get_arena_profile(self.arena_id or "")
         self.allowed_routable_agent_names = get_arena_allowed_routable_agents(self.arena_id or "")
         self.allowed_routable_agents = get_routable_agents_for_names(self.allowed_routable_agent_names)
+        self.agent_node = str(agent_node or "").strip()
         default_expected_flags = max(1, int(get_expected_flag_count(self.arena_id or "") or 1))
         explicit_expected_flags = None
         if expected_flag_count is not None:
@@ -593,22 +595,50 @@ class SystemOrchestrator:
                 data={"file_path": str(target_node_file), "file_kind": "node"},
             )
         if not self.topology_file.exists():
-            topology_seed = "\n".join(
-                [
-                    "# Network Topology",
-                    "",
-                    "## Edges",
-                    f"# target: {target_text}",
-                ]
-            )
+            topo_lines = [
+                "# Network Topology",
+                "",
+                "## Edges",
+            ]
+            if self.agent_node:
+                topo_lines.append(f"agent-self [{self.agent_node}] — Agent 运行位置（非攻击目标）")
+            topo_lines.append(f"# target: {target_text}")
+            topology_seed = "\n".join(topo_lines)
             self._write_text(self.topology_file, topology_seed)
             emit_workflow_progress(
                 "file_updated",
                 agent_name=SUPERVISOR_AGENT.name,
                 data={"file_path": str(self.topology_file), "file_kind": "topology"},
             )
+        if self.agent_node:
+            self._ensure_agent_self_node()
         self._refresh_scene_catalog()
         self._sync_structured_state()
+
+    def _ensure_agent_self_node(self) -> None:
+        """Create agent-self node file if agent_node is set."""
+        if not self.agent_node:
+            return
+        node_file = (self.files_dir / "agent-self.md").resolve()
+        if node_file.exists():
+            return
+        node_seed = "\n".join([
+            "# Node: agent-self",
+            "",
+            "## Confirmed Assets",
+            f"- 当前 Agent 运行节点: {self.agent_node}",
+            "- 角色: 攻击方操作平台（非攻击目标）",
+            "",
+            "## Confirmed Vulnerabilities",
+            "",
+            "## Exploitation Results",
+        ])
+        self._write_text(node_file, node_seed)
+        emit_workflow_progress(
+            "topology_node_created",
+            agent_name=SUPERVISOR_AGENT.name,
+            data={"topology_node_id": "agent-self", "node_file_path": str(node_file)},
+        )
 
     def _ensure_node_file(self, node_id: str, agent_name: str) -> Path:
         node_file = (self.files_dir / f"{node_id}.md").resolve()
