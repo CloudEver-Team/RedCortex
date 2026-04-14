@@ -700,6 +700,17 @@ def _build_decision_agent(payload: dict) -> DecisionAgent:
     # flag 正确奖励延时
     flag_bonus_min = int(payload.get("flag_bonus_min", 0)) or SETTINGS.competition.flag_bonus_min
 
+    # 指定题目代码（可选，用于只打指定题目）
+    raw_codes = payload.get("target_codes", None)
+    if raw_codes is None:
+        target_codes = ()
+    elif isinstance(raw_codes, str):
+        target_codes = tuple(x.strip() for x in raw_codes.split(",") if x.strip())
+    elif isinstance(raw_codes, (list, tuple)):
+        target_codes = tuple(str(x).strip() for x in raw_codes if str(x).strip())
+    else:
+        target_codes = ()
+
     client = CompetitionClient(config)
 
     return DecisionAgent(
@@ -716,6 +727,7 @@ def _build_decision_agent(payload: dict) -> DecisionAgent:
         order=order,
         target_levels=target_levels,
         priority_levels=priority_levels,
+        target_codes=target_codes,
         max_parallel=max_parallel,
         stall_check_interval_sec=stall_check_interval,
         stall_max_strikes=stall_max_strikes,

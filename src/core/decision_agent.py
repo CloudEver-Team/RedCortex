@@ -95,6 +95,7 @@ class DecisionAgent:
         order: str = "easy_first",
         target_levels: tuple[int, ...] = (),
         priority_levels: tuple[int, ...] = (),
+        target_codes: tuple[str, ...] = (),
         max_parallel: int = 1,
         stall_check_interval_sec: int = 300,
         stall_max_strikes: int = 2,
@@ -119,6 +120,7 @@ class DecisionAgent:
         self.order = order
         self.target_levels = target_levels
         self.priority_levels = set(priority_levels)
+        self.target_codes = set(target_codes)
         self.max_parallel = max(1, max_parallel)
         self.stall_check_interval_sec = stall_check_interval_sec
         self.stall_max_strikes = stall_max_strikes
@@ -491,9 +493,15 @@ class DecisionAgent:
 
         self._challenges = []
         skipped_levels = 0
+        skipped_codes = 0
         for c in challenges_raw:
-            # 赛区过滤：如果指定了 target_levels，只处理目标赛区的题目
-            if self.target_levels and c.level not in self.target_levels:
+            # 题目代码过滤：如果指定了 target_codes，只处理指定题目
+            if self.target_codes and c.code not in self.target_codes:
+                skipped_codes += 1
+                continue
+
+            # 赛区过滤：如果指定了 target_levels（且未指定 target_codes），只处理目标赛区的题目
+            if not self.target_codes and self.target_levels and c.level not in self.target_levels:
                 skipped_levels += 1
                 continue
 
@@ -514,6 +522,9 @@ class DecisionAgent:
                 progress.flag_got_count = c.flag_got_count
             self._challenges.append(progress)
 
+        if skipped_codes > 0:
+            self._log("filter", "-",
+                       f"按题目代码过滤: 跳过 {skipped_codes} 题 (目标: {self.target_codes})")
         if skipped_levels > 0:
             self._log("filter", "-",
                        f"按赛区过滤: 跳过 {skipped_levels} 题 (目标赛区: {self.target_levels})")
