@@ -495,7 +495,7 @@ class SystemOrchestrator:
     def _build_fallback_scheduler_plan(self, supervisor_result: dict[str, Any], mapper_result: dict[str, Any]) -> dict[str, Any]:
         tasks: list[dict[str, Any]] = []
         recon_task_id = "recon-bootstrap"
-        recon_description = str(supervisor_result.get("recon_task") or "").strip()
+        recon_description = ""
         target_stop_conditions = (
             [{"type": "flag_found"}]
             if self.stop_on_first_flag
@@ -819,7 +819,7 @@ class SystemOrchestrator:
 
     async def _run_supervisor_stage(self) -> Dict[str, Any]:
         await wait_if_run_paused()
-        emit_workflow_milestone("supervisor", "started", summary="分析目标，制定渗透方向")
+        emit_workflow_milestone("supervisor", "started", summary="判断下一轮从哪个阶段开始")
         scenes = self._refresh_scene_catalog()
         sections = [
             "[当前全局渗透上下文]",
@@ -827,14 +827,13 @@ class SystemOrchestrator:
             "[当前场景摘要]",
             summarize_scene_catalog(scenes),
         ]
-        # Inject structured failure summary for rounds ≥ 2
         if self.current_round >= 2:
             failure_summary = self.memory_store.build_round_failure_summary()
             if failure_summary:
                 sections.append(failure_summary)
                 sections.append(
                     f"[当前轮次: Round {self.current_round}/{self.max_rounds}] "
-                    "请根据上轮失败分析调整策略方向，避免重复已失败的攻击路径。"
+                    "请根据上轮结果判断应该从哪个阶段开始。"
                 )
         prompt = "\n\n".join(section for section in sections if section)
         emit_workflow_progress("node_started", agent_name=SUPERVISOR_AGENT.name)
@@ -845,38 +844,32 @@ class SystemOrchestrator:
             emit_workflow_milestone("supervisor", "failed", summary="Supervisor 执行失败")
             raise
         emit_workflow_progress("node_completed", agent_name=SUPERVISOR_AGENT.name, data={"status": "done"})
-        normalized = normalize_save_payload(response)
+        start_from = str(response.get("start_from") or "recon").strip().lower()
+        valid_stages = ("recon", "mapper", "planner", "execution")
+        if start_from not in valid_stages:
+            start_from = "recon"
+        reason = str(response.get("reason") or "").strip()
         result = {
-            "mission_summary": str(response.get("mission_summary") or "").strip(),
-            "focus_order": response.get("focus_order") if isinstance(response.get("focus_order"), list) else [],
-            "constraints": response.get("constraints") if isinstance(response.get("constraints"), list) else [],
-            "stop_conditions": response.get("stop_conditions") if isinstance(response.get("stop_conditions"), list) else [],
-            "recon_task": str(response.get("recon_task") or "").strip(),
-            "planning_brief": str(response.get("planning_brief") or "").strip(),
-            "save_to_topology": normalized.get("topology_updates", []),
-            "save_to_nodes": normalized.get("node_updates", []),
+            "start_from": start_from,
+            "reason": reason,
+            "mission_summary": reason,
         }
-        self._append_incremental_updates(SUPERVISOR_AGENT.name, result)
-        self._record_stage_result("supervisor", result)
         self.memory_store.append_decision(
             {
                 "stage": "supervisor",
                 "status": "done",
-                "summary": str(result.get("mission_summary") or "supervisor completed").strip(),
+                "summary": f"start_from={start_from}: {reason}",
             }
         )
         self._log_event("supervisor_completed", result=result)
-        summary = str(result.get("mission_summary") or "").strip()
-        focus = result.get("focus_order", [])
         emit_workflow_milestone("supervisor", "completed",
-            summary=summary or "Supervisor 完成分析",
-            metrics={"focus_count": len(focus)})
+            summary=f"从 {start_from} 开始: {reason[:80]}" if reason else f"从 {start_from} 开始")
         return result
 
     async def _run_recon_stage(self, supervisor_result: Dict[str, Any]) -> Dict[str, Any]:
         await wait_if_run_paused()
         emit_workflow_milestone("recon", "started", summary="执行侦察，收集目标信息")
-        task_description = str(supervisor_result.get("recon_task") or "").strip() or (
+        task_description = (
             "目标对象: target-01\n执行动作: 对当前目标做一次最低成本的资产、服务、页面和认证点侦察。\n成功证据: 明确的入口点、技术栈、端口、页面或认证线索。"
         )
         raw_result = await self.specialist_worker.run_named_task(
@@ -990,7 +983,7 @@ class SystemOrchestrator:
             section
             for section in (
                 summarize_scene_catalog(self._refresh_scene_catalog()),
-                supervisor_result.get("planning_brief", ""),
+                supervisor_result.get("reason", ""),
                 mapper_result.get("graph_summary", ""),
                 "\n".join(f"- entry_point: {item}" for item in mapper_result.get("entry_points", []) if str(item).strip()),
             )
@@ -1262,7 +1255,7 @@ class SystemOrchestrator:
                 skip_until = stage_order.index(resume_stage) + 1
                 resume_stage = None  # only skip on the first resumed round
 
-            # ── Stage 1: Supervisor ──
+            # ── Stage 1: Supervisor (stage router) ──
             if skip_until <= 0:
                 supervisor_result = await self._run_supervisor_stage()
                 self._remember_stage_result(report, "supervisor", supervisor_result)
@@ -1270,12 +1263,18 @@ class SystemOrchestrator:
             else:
                 supervisor_result = self._load_checkpoint_result(round_num, "supervisor") or supervisor_result
 
-            if self._supervisor_says_halt(supervisor_result):
-                self._log_event("supervisor_halt", round=round_num)
-                break
+            # Determine start_from: on round 1, always start from recon
+            start_from = str(supervisor_result.get("start_from") or "recon").strip().lower()
+            if round_num == 1:
+                start_from = "recon"
+            stage_skip_map = {"recon": 0, "mapper": 1, "planner": 2, "execution": 3}
+            stage_skip = stage_skip_map.get(start_from, 0)
+            if stage_skip > 0:
+                self._log_event("supervisor_skip", round=round_num, start_from=start_from,
+                                reason=str(supervisor_result.get("reason") or ""))
 
             # ── Stage 2: Recon ──
-            if skip_until <= 1:
+            if skip_until <= 1 and stage_skip <= 0:
                 recon_result = await self._run_recon_stage(supervisor_result)
                 self._remember_stage_result(report, "recon", recon_result)
                 self._save_checkpoint(round_num, "recon", recon_result)
@@ -1283,7 +1282,7 @@ class SystemOrchestrator:
                 recon_result = self._load_checkpoint_result(round_num, "recon") or recon_result
 
             # ── Stage 3: Mapper ──
-            if skip_until <= 2:
+            if skip_until <= 2 and stage_skip <= 1:
                 mapper_result = await self._run_mapper_stage(supervisor_result, recon_result)
                 self._remember_stage_result(report, "attack_surface_mapping", mapper_result)
                 self._save_checkpoint(round_num, "mapper", mapper_result)
@@ -1291,7 +1290,7 @@ class SystemOrchestrator:
                 mapper_result = self._load_checkpoint_result(round_num, "mapper") or mapper_result
 
             # ── Stage 4: Planner ──
-            if skip_until <= 3:
+            if skip_until <= 3 and stage_skip <= 2:
                 planning_result = await self._run_planner_stage(supervisor_result, mapper_result)
                 self._remember_stage_result(report, "planning", planning_result)
                 self._save_checkpoint(round_num, "planner", planning_result)
