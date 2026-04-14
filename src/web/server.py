@@ -742,11 +742,22 @@ def _build_decision_agent(payload: dict) -> DecisionAgent:
 
 @app.post("/api/decision/start")
 async def start_decision_agent(payload: dict | None = None) -> JSONResponse:
-    """启动顺序逐题竞赛调度器。"""
+    """启动顺序逐题竞赛调度器。支持 mode 快捷参数: demo / competition。"""
     global DA_INSTANCE, DA_TASK
     if DA_INSTANCE and DA_INSTANCE.is_running:
         raise HTTPException(status_code=409, detail="竞赛调度器已在运行")
-    DA_INSTANCE = _build_decision_agent(payload or {})
+
+    payload = dict(payload or {})
+    mode = str(payload.pop("mode", "")).strip().lower()
+    if mode == "demo":
+        payload.setdefault("target_levels", [0])
+        payload.setdefault("order", "easy_first")
+    elif mode == "competition":
+        payload.setdefault("target_levels", [3, 4])
+        payload.setdefault("priority_levels", [3, 4])
+        payload.setdefault("order", "easy_first")
+
+    DA_INSTANCE = _build_decision_agent(payload)
 
     async def _da_wrapper() -> None:
         try:

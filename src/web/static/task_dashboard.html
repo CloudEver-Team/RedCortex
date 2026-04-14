@@ -215,6 +215,99 @@
       border-bottom: 1px solid var(--line);
     }
 
+    /* ── 模式切换 Tab ── */
+    .mode-tabs {
+      display: flex;
+      gap: 4px;
+      padding: 10px 12px 0;
+    }
+
+    .mode-tab {
+      flex: 1;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 7px 6px;
+      font: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      background: #f6f2e8;
+      cursor: pointer;
+      transition: background 180ms ease, color 180ms ease, border-color 180ms ease;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .mode-tab:hover {
+      background: #efe8d9;
+    }
+
+    .mode-tab.is-active {
+      background: #13231f;
+      color: #fdfbf6;
+      border-color: #13231f;
+    }
+
+    /* ── DA 控制面板（Demo/赛题模式） ── */
+    .da-panel {
+      padding: 12px;
+      display: grid;
+      gap: 8px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .da-status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .da-status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .da-status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .da-status-dot.running { background: var(--running); }
+    .da-status-dot.stopped { background: var(--idle); }
+
+    .da-challenge-list {
+      max-height: 120px;
+      overflow-y: auto;
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.5;
+      scrollbar-width: thin;
+    }
+
+    .da-challenge-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 2px 0;
+    }
+
+    .da-challenge-status {
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .da-challenge-status.solved { color: var(--running); }
+    .da-challenge-status.running { color: #d4a017; }
+    .da-challenge-status.pending { color: var(--muted); }
+    .da-challenge-status.timeout { color: var(--error); }
+    .da-challenge-status.error { color: var(--error); }
+
     .text-input {
       width: 100%;
       border: 1px solid var(--line);
@@ -2975,6 +3068,9 @@
       const [isNarrowLayout, setIsNarrowLayout] = useState(() => window.innerWidth <= narrowLayoutMaxWidth);
       const [isResizingPanels, setIsResizingPanels] = useState(false);
       const [submitting, setSubmitting] = useState(false);
+      const [appMode, setAppMode] = useState("task"); // "task" | "demo" | "competition"
+      const [daStatus, setDaStatus] = useState(null); // DecisionAgent status from API
+      const [daStarting, setDaStarting] = useState(false);
       const [searchQuery, setSearchQuery] = useState("");
       const [displayLimit, setDisplayLimit] = useState(100);
       const [scrollLocked, setScrollLocked] = useState(false);
@@ -3675,6 +3771,52 @@
         }
       }
 
+      // ── DA (DecisionAgent) 控制 ──
+      async function fetchDaStatus() {
+        try {
+          const res = await fetch("/api/decision/status");
+          const data = await res.json();
+          setDaStatus(data.decision || null);
+        } catch (_) { /* ignore */ }
+      }
+
+      async function startDa(mode) {
+        setDaStarting(true);
+        try {
+          const res = await fetch("/api/decision/start", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ mode }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || "启动失败");
+          setDaStatus(data.decision || null);
+        } catch (err) {
+          alert(err.message || String(err));
+        } finally {
+          setDaStarting(false);
+        }
+      }
+
+      async function stopDa() {
+        try {
+          const res = await fetch("/api/decision/stop", { method: "POST" });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || "停止失败");
+          setDaStatus(data.decision || null);
+        } catch (err) {
+          alert(err.message || String(err));
+        }
+      }
+
+      // Poll DA status when in demo/competition mode
+      useEffect(() => {
+        if (appMode === "task") return;
+        fetchDaStatus();
+        const iv = setInterval(fetchDaStatus, 3000);
+        return () => clearInterval(iv);
+      }, [appMode]);
+
       async function openFile(filePath) {
         // 点击文件列表项时，按文件绝对路径向后端拉最新内容。
         setSelectedFilePath(filePath);
@@ -4108,6 +4250,13 @@
         );
       }
 
+      // ── Build DA challenge list for display ──
+      const daRunning = !!(daStatus && daStatus.running);
+      const daChallenges = (daStatus && Array.isArray(daStatus.challenges)) ? daStatus.challenges : [];
+      const daSolved = daChallenges.filter(c => c.status === "solved").length;
+      const daTotal = daStatus ? (daStatus.total || daChallenges.length) : 0;
+      const modeLabel = appMode === "demo" ? "Demo 模式" : appMode === "competition" ? "赛题模式" : "任务模式";
+
       return h(
         "div",
         { className: "app-shell" },
@@ -4118,64 +4267,124 @@
             "div",
             { className: "sidebar-head" },
             h("h1", null, "任务管理"),
-            h("p", null, "新建任务后会立即启动所选工作流；任务目标优先填写 IP、IP:Port 或 URL，也支持简短任务描述。"),
+            // ── 模式切换 Tabs ──
             h(
               "div",
-              { className: "sidebar-head-link" },
-              h(
-                "a",
-                { className: "sidebar-jump-link", href: "/knowledge" },
-                "打开知识库检索"
-              )
+              { className: "mode-tabs" },
+              h("button", {
+                className: "mode-tab" + (appMode === "task" ? " is-active" : ""),
+                onClick: () => setAppMode("task"),
+              }, "任务"),
+              h("button", {
+                className: "mode-tab" + (appMode === "demo" ? " is-active" : ""),
+                onClick: () => setAppMode("demo"),
+              }, "Demo"),
+              h("button", {
+                className: "mode-tab" + (appMode === "competition" ? " is-active" : ""),
+                onClick: () => setAppMode("competition"),
+              }, "赛题"),
             ),
           ),
-          h(
-            "div",
-            { className: "task-form" },
-            h("input", {
-              className: "text-input",
-              value: taskName,
-              onChange: (event) => setTaskName(event.target.value),
-              placeholder: "任务名称",
-            }),
-            h("input", {
-              className: "text-input",
-              value: target,
-              onChange: (event) => setTarget(event.target.value),
-              placeholder: "优先输入 IP / IP:Port / URL，也可输入任务描述",
-            }),
-            h("input", {
-              className: "text-input",
-              type: "number",
-              min: "1",
-              step: "1",
-              value: expectedFlagCount,
-              onChange: (event) => setExpectedFlagCount(Math.max(1, parseInt(event.target.value) || 1)),
-              placeholder: "预计 Flag 数",
-              style: { width: "120px", flexShrink: 0 },
-              title: "预计需要获取的 Flag 数量，系统达到该数量后自动停止",
-            }),
-            h(
-              "select",
-              {
+          // ── 条件面板：任务模式显示表单，Demo/赛题模式显示 DA 控制 ──
+          appMode === "task"
+            ? h(
+              "div",
+              { className: "task-form" },
+              h("input", {
                 className: "text-input",
-                value: workflowId,
-                onChange: (event) => setWorkflowId(event.target.value),
-              },
-              workflowOptions.map((workflow) =>
-                h("option", { key: workflow.id, value: workflow.id }, workflow.name),
+                value: taskName,
+                onChange: (event) => setTaskName(event.target.value),
+                placeholder: "任务名称",
+              }),
+              h("input", {
+                className: "text-input",
+                value: target,
+                onChange: (event) => setTarget(event.target.value),
+                placeholder: "优先输入 IP / IP:Port / URL，也可输入任务描述",
+              }),
+              h("input", {
+                className: "text-input",
+                type: "number",
+                min: "1",
+                step: "1",
+                value: expectedFlagCount,
+                onChange: (event) => setExpectedFlagCount(Math.max(1, parseInt(event.target.value) || 1)),
+                placeholder: "预计 Flag 数",
+                style: { width: "120px", flexShrink: 0 },
+                title: "预计需要获取的 Flag 数量，系统达到该数量后自动停止",
+              }),
+              h(
+                "select",
+                {
+                  className: "text-input",
+                  value: workflowId,
+                  onChange: (event) => setWorkflowId(event.target.value),
+                },
+                workflowOptions.map((workflow) =>
+                  h("option", { key: workflow.id, value: workflow.id }, workflow.name),
+                ),
+              ),
+              h(
+                "button",
+                {
+                  className: "run-button",
+                  disabled: submitting,
+                  onClick: submitTask,
+                },
+                submitting ? "创建中..." : "新建任务并启动",
+              ),
+            )
+            : h(
+              "div",
+              { className: "da-panel" },
+              h("p", { style: { margin: 0, fontSize: "12px", color: "var(--muted)" } },
+                appMode === "demo"
+                  ? "自动拉取测试题目，遍历创建任务。容器池满时排队等待。"
+                  : "正式比赛模式，优先攻击第三、四赛区题目。"
+              ),
+              h(
+                "div",
+                { className: "da-status-row" },
+                h(
+                  "span",
+                  { className: "da-status-badge" },
+                  h("span", { className: "da-status-dot " + (daRunning ? "running" : "stopped") }),
+                  daRunning
+                    ? `运行中 (${daSolved}/${daTotal} solved)`
+                    : "未启动",
+                ),
+                daRunning
+                  ? h("button", {
+                      className: "run-button",
+                      style: { padding: "7px 14px", fontSize: "12px", background: "var(--error)" },
+                      onClick: stopDa,
+                    }, "停止")
+                  : h("button", {
+                      className: "run-button",
+                      style: { padding: "7px 14px", fontSize: "12px" },
+                      disabled: daStarting,
+                      onClick: () => startDa(appMode),
+                    }, daStarting ? "启动中..." : `启动${modeLabel}`),
+              ),
+              daChallenges.length > 0 && h(
+                "div",
+                { className: "da-challenge-list" },
+                daChallenges.map((ch, i) =>
+                  h("div", { key: i, className: "da-challenge-item" },
+                    h("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } },
+                      ch.title || ch.code || `题目${i+1}`
+                    ),
+                    h("span", { className: "da-challenge-status " + (ch.status || "pending") },
+                      ch.status === "solved" ? "✓"
+                        : ch.status === "running" ? "⏳"
+                        : ch.status === "timeout" ? "⏰"
+                        : ch.status === "error" ? "✗"
+                        : "·"
+                    ),
+                  )
+                ),
               ),
             ),
-            h(
-              "button",
-              {
-                className: "run-button",
-                disabled: submitting,
-                onClick: submitTask,
-              },
-              submitting ? "创建中..." : "新建任务并启动",
-            ),
-          ),
           h(
             "div",
             { className: "task-list" },
