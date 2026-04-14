@@ -771,9 +771,10 @@ class SystemOrchestrator:
         valid_stages = ("recon", "mapper", "planner")
         if start_from not in valid_stages:
             start_from = "recon"
-        reason = str(response.get("reason") or "").strip()
+        reason = str(response.get("task") or response.get("reason") or "").strip()
         result = {
             "start_from": start_from,
+            "task": reason,
             "reason": reason,
             "mission_summary": reason,
         }
@@ -792,8 +793,11 @@ class SystemOrchestrator:
     async def _run_recon_stage(self, supervisor_result: Dict[str, Any]) -> Dict[str, Any]:
         await wait_if_run_paused()
         emit_workflow_milestone("recon", "started", summary="执行侦察，收集目标信息")
-        task_description = (
-            "目标对象: target-01\n执行动作: 对当前目标做一次最低成本的资产、服务、页面和认证点侦察。\n成功证据: 明确的入口点、技术栈、端口、页面或认证线索。"
+        supervisor_task = str(supervisor_result.get("task") or "").strip()
+        task_description = supervisor_task or (
+            "目标对象: target-01\n"
+            "执行动作: 搜集目标所有可访问的 URL、功能点 API、产品场景和技术栈。\n"
+            "成功证据: 明确的 URL 列表、API 接口、端口服务和产品类型。"
         )
         raw_result = await self.specialist_worker.run_named_task(
             task_description,
@@ -802,35 +806,31 @@ class SystemOrchestrator:
             branch_id="recon",
             execution_scope="recon-stage",
         )
-        parsed_result = parse_json_response(raw_result) or {"findings": [raw_result], "evidence": [], "flag": ""}
-        normalized_result = self._record_result_payload("recon-stage", parsed_result)
-        projection = self._render_result_projection(
-            title="Recon Summary",
-            agent_name=RECON_AGENT.name,
-            task_description=task_description,
-            result_payload=normalized_result,
-        )
+        parsed_result = parse_json_response(raw_result) or {}
+        # Recon now outputs save_to_topology/save_to_nodes directly
+        normalized = normalize_save_payload(parsed_result)
+        flag = str(parsed_result.get("flag", "")).strip()
+        if flag:
+            self.memory_store.append_flag(flag, source="recon-stage")
         result = {
-            **projection,
+            "save_to_topology": normalized.get("topology_updates", []),
+            "save_to_nodes": normalized.get("node_updates", []),
+            "flag": flag,
             "worker_results": [
                 {
                     "agent_name": RECON_AGENT.name,
                     "task_description": task_description,
-                    "verification": judged,
-                    "result": normalized_result,
+                    "result": parsed_result,
                 }
             ],
-            "flag": str(normalized_result.get("flag", "")).strip(),
         }
         self._append_incremental_updates(RECON_AGENT.name, result)
         self._record_stage_result("recon", result)
         self._log_event("recon_completed", result=result)
-        findings = result.get("worker_results", [{}])
-        findings_count = len(findings[0].get("result", {}).get("findings", [])) if findings else 0
-        flag = str(result.get("flag") or "").strip()
+        node_count = len(normalized.get("node_updates", []))
         emit_workflow_milestone("recon", "completed",
             summary=self._summarize_stage_result(result) or "侦察完成",
-            metrics={"findings_count": findings_count, "has_flag": bool(flag)})
+            metrics={"node_count": node_count, "has_flag": bool(flag)})
         return result
 
     @staticmethod
@@ -905,7 +905,7 @@ class SystemOrchestrator:
             section
             for section in (
                 summarize_scene_catalog(self._refresh_scene_catalog()),
-                supervisor_result.get("reason", ""),
+                supervisor_result.get("task") or supervisor_result.get("reason", ""),
                 mapper_result.get("graph_summary", ""),
                 "\n".join(f"- entry_point: {item}" for item in mapper_result.get("entry_points", []) if str(item).strip()),
             )
@@ -991,7 +991,19 @@ class SystemOrchestrator:
             persist_session=bool(task.session_key),
             execution_scope=task.id,
         )
-        parsed_result = parse_json_response(raw_result) or {"findings": [raw_result], "evidence": [], "flag": ""}
+        parsed_result = parse_json_response(raw_result) or {}
+        # Execution agents now output save_to_topology/save_to_nodes directly
+        normalized = normalize_save_payload(parsed_result)
+        flag = str(parsed_result.get("flag", "")).strip()
+        if flag:
+            self.memory_store.append_flag(flag, source=task.id)
+        # Build a result that includes topology updates for _append_incremental_updates
+        exec_result = {
+            "save_to_topology": normalized.get("topology_updates", []),
+            "save_to_nodes": normalized.get("node_updates", []),
+        }
+        self._append_incremental_updates(owner, exec_result)
+        # Also keep the parsed result for downstream processing
         normalized_result = self._record_result_payload(task.id, parsed_result)
         normalized_result["assigned_owner"] = owner
 
