@@ -1,15 +1,19 @@
-"""统一导出所有 agent 封装类，方便外部按模块边界直接 import。"""
+"""Unified exports for the active layered multi-agent workflow."""
 
-from src.agents.exploiter import ExploiterAgent, ExploiterWorkerAgent
-from src.agents.explorer import ExplorerAgent, ExplorerWorkerAgent
-from src.agents.path_planner import PathPlannerAgent
-from src.agents.summarizer import SummarizerAgent
+from src.agents.layered import (
+    AttackSurfaceMapperAgent,
+    EvidenceVerificationAgent,
+    PlannerAgent,
+    SpecialistWorkerAgent,
+    SupervisorAgent,
+    WriteupSubmissionAgent,
+)
 
 __all__ = [
-    "ExploiterAgent",
-    "ExploiterWorkerAgent",
-    "ExplorerAgent",
-    "ExplorerWorkerAgent",
-    "PathPlannerAgent",
-    "SummarizerAgent",
+    "AttackSurfaceMapperAgent",
+    "EvidenceVerificationAgent",
+    "PlannerAgent",
+    "SpecialistWorkerAgent",
+    "SupervisorAgent",
+    "WriteupSubmissionAgent",
 ]

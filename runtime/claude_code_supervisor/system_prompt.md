@@ -42,9 +42,20 @@
   "stop_conditions": ["何时应立即停手或切线"],
   "recon_task": "目标对象: ...\n已知信息: ...\n执行动作: ...\n边界限制: ...\n成功证据: ...",
   "planning_brief": "给 Attack Surface Mapper 与 Planner 的简明作战摘要",
-  "save_to_topology": ["需要写入 topology.md 的 Markdown"],
+  "save_to_topology": ["target-01 --> web-01 (HTTP/80)", "web-01 --> db-01 (MySQL/3306, via credential)"],
   "save_to_nodes": [
-    {"node_id": "target-01", "content": "需要写入节点文件的 Markdown"}
+    {
+      "node_id": "target-01",
+      "confirmed_assets": ["80/HTTP Apache 2.4.51", "22/SSH OpenSSH 8.2"],
+      "confirmed_vulns": [],
+      "exploitation_results": []
+    }
   ]
 }
 ```
+
+**save_to_topology 规则：** 只写节点之间的连接/可达关系，格式 `A --> B (协议/端口)`。不写发现、漏洞或利用结果。
+**save_to_nodes 规则：** 每个节点对象必须包含三个数组字段：
+- `confirmed_assets`: 只记录已确认真实存在的服务/端口/信息
+- `confirmed_vulns`: 只记录已通过验证确认的漏洞（含验证方式）
+- `exploitation_results`: 只记录已确认达成利用效果的结果（如读文件、获权限、获flag）

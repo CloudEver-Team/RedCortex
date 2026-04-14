@@ -1,0 +1,6 @@
+docstring-parser>=0.17.0
+libtmux>=0.47.0
+playwright>=1.55.0
+psutil>=7.1.3
+pydantic>=2.12.4
+requests>=2.32.5

@@ -54,7 +54,7 @@ from src.core.memory_store import MemoryStore
 from src.core.plan_ir import Plan
 from src.core.project_paths import DEFAULT_RUNTIME_DIR, PROJECT_ROOT
 from src.core.response_diff import summarize_response_diff
-from src.core.run_events import CURRENT_RUN_ID, emit_workflow_progress, set_run_structured_state, wait_if_run_paused
+from src.core.run_events import CURRENT_RUN_ID, emit_workflow_milestone, emit_workflow_progress, set_run_structured_state, wait_if_run_paused
 from src.core.scene_builder import build_scene_catalog, summarize_scene_catalog
 from src.core.strategy_registry import render_strategy_instructions
 from src.core.topology_loader import build_analysis_context, read_text_file
@@ -79,8 +79,10 @@ class SystemOrchestrator:
         expected_flag_count: int | None = None,
         stop_on_first_flag: bool | None = None,
         max_rounds: int | None = None,
+        mcp_base_url: str = "",
     ) -> None:
         self.project_root = PROJECT_ROOT
+        self._mcp_base_url_override = mcp_base_url.strip() if mcp_base_url else ""
         self.max_rounds = max(1, int(max_rounds or self.DEFAULT_MAX_ROUNDS))
         self.files_dir = Path(files_dir or (self.project_root / "src" / "file")).resolve()
         self.topology_file = (self.files_dir / "topology.md").resolve()
@@ -158,15 +160,20 @@ class SystemOrchestrator:
         self.writeup_agent = WriteupSubmissionAgent(
             cwd=self.agent_runtime_dirs[WRITEUP_SUBMISSION_AGENT.name],
         )
-        self.memory_store = MemoryStore(self.state_dir)
+        self.memory_store = MemoryStore(self.state_dir, topology_file=self.topology_file)
         self.evidence_store = EvidenceStore(self.state_dir, self.artifacts_dir)
         self.scheduler_limits = get_arena_scheduler_limits(self.arena_id or "")
         self.scheduler = ExecutionScheduler(max_concurrency=self.scheduler_limits)
         self.event_count = 0
+        self.current_round = 0
 
     def _sync_runtime_mcp_configs(self) -> None:
         """Rewrite copied runtime templates so they point to the current in-process MCP server."""
-        mcp_base_url = os.getenv("MCP_BASE_URL", MCP_BASE_URL).strip() or MCP_BASE_URL
+        mcp_base_url = (
+            self._mcp_base_url_override
+            or os.getenv("MCP_BASE_URL", MCP_BASE_URL).strip()
+            or MCP_BASE_URL
+        )
         for config_path in self.runtime_dir.rglob(".mcp.json"):
             try:
                 payload = json.loads(config_path.read_text(encoding="utf-8"))
@@ -221,18 +228,13 @@ class SystemOrchestrator:
             return
         set_run_structured_state(
             run_id,
-            facts=self.memory_store.load_facts(),
             evidence=self.evidence_store.load_index(),
-            scenes=self.memory_store.load_scenes(),
             task_graph=self.memory_store.load_task_graph(),
-            sessions=self.memory_store.load_sessions(),
         )
 
     def _refresh_scene_catalog(self) -> list[dict[str, Any]]:
-        scenes = build_scene_catalog(self._build_markdown_context())
-        self.memory_store.save_scenes(scenes)
         self._sync_structured_state()
-        return scenes
+        return []
 
     def _merge_verification(self, fallback: dict[str, Any], agent_payload: dict[str, Any] | None) -> dict[str, Any]:
         if not isinstance(agent_payload, dict) or not agent_payload:
@@ -295,12 +297,14 @@ class SystemOrchestrator:
             )
             if evidence_id:
                 evidence_ids.append(evidence_id)
-        facts = self.memory_store.extract_facts_from_result(
-            result_payload,
-            source_task=source_task,
-            evidence_ids=evidence_ids,
-        )
-        self.memory_store.append_facts(facts)
+        # Extract flags from result into flags.jsonl
+        for flag_val in (result_payload.get("flags", []) if isinstance(result_payload.get("flags"), list) else []):
+            flag_str = str(flag_val or "").strip()
+            if flag_str:
+                self.memory_store.append_flag(flag_str, source=source_task)
+        single_flag = str(result_payload.get("flag", "")).strip()
+        if single_flag:
+            self.memory_store.append_flag(single_flag, source=source_task)
         fallback_verification = verify_result(result_payload, evidence_ids=evidence_ids)
         result_payload["evidence_ids"] = evidence_ids
         result_payload["verification"] = self._merge_verification(fallback_verification, verification_override)
@@ -364,81 +368,78 @@ class SystemOrchestrator:
             text = str(item or "").strip()
             if not text:
                 continue
-            evidence_id = self.evidence_store.record(kind="topology-update", content=text, source_task=stage_name)
-            facts = self.memory_store.extract_facts_from_text(
-                text,
-                source_task=stage_name,
-                evidence_ids=[evidence_id] if evidence_id else [],
-            )
-            self.memory_store.append_facts(facts)
+            self.evidence_store.record(kind="topology-update", content=text, source_task=stage_name)
         for item in result.get("save_to_nodes", []):
             if not isinstance(item, dict):
                 continue
             text = str(item.get("content") or "").strip()
             if not text:
                 continue
-            evidence_id = self.evidence_store.record(
+            self.evidence_store.record(
                 kind="node-update",
                 content=text,
                 source_task=f"{stage_name}:{item.get('node_id', '')}",
             )
-            facts = self.memory_store.extract_facts_from_text(
-                text,
-                source_task=f"{stage_name}:{item.get('node_id', '')}",
-                evidence_ids=[evidence_id] if evidence_id else [],
-            )
-            self.memory_store.append_facts(facts)
         if str(result.get("flag", "")).strip():
             self._record_result_payload(stage_name, {"flag": str(result.get("flag", "")).strip(), "findings": [], "evidence": []})
         self._refresh_scene_catalog()
         self._sync_structured_state()
 
     def _render_result_projection(self, *, title: str, agent_name: str, task_description: str, result_payload: dict[str, Any], node_id: str = "target-01") -> dict[str, Any]:
-        topology_lines = [f"## {title}", f"- agent: {agent_name}"]
-        node_lines = [f"## {title}", f"- task: {task_description}"]
-        for finding in result_payload.get("findings", []) if isinstance(result_payload.get("findings"), list) else []:
-            topology_lines.append(f"- finding: {finding}")
-            node_lines.append(f"- finding: {finding}")
-        for evidence_id in result_payload.get("evidence_ids", []) if isinstance(result_payload.get("evidence_ids"), list) else []:
-            topology_lines.append(f"- evidence: {evidence_id}")
-            node_lines.append(f"- evidence: {evidence_id}")
+        # Topology: no content from result projection (edges only come from agent discovery)
+        topology_updates: list[str] = []
+        # Node: classify findings into three-section format
+        confirmed_assets: list[str] = []
+        confirmed_vulns: list[str] = []
+        exploitation_results: list[str] = []
         verification = result_payload.get("verification") if isinstance(result_payload.get("verification"), dict) else {}
-        if verification:
-            node_lines.append(f"- verification_status: {verification.get('status') or ('confirmed' if verification.get('confirmed') else 'unverified')}")
-            node_lines.append(f"- verification_confidence: {verification.get('confidence')}")
-            judgement = str(verification.get("judgement") or "").strip()
-            if judgement:
-                node_lines.append(f"- verification_note: {judgement}")
+        is_confirmed = verification.get("confirmed") or (verification.get("status") or "").lower() == "confirmed"
+        for finding in result_payload.get("findings", []) if isinstance(result_payload.get("findings"), list) else []:
+            text = str(finding).strip()
+            if not text:
+                continue
+            if is_confirmed:
+                confirmed_assets.append(f"{text} (agent={agent_name})")
+            else:
+                confirmed_assets.append(f"{text} (unverified, agent={agent_name})")
         flag = str(result_payload.get("flag", "")).strip()
         if flag:
-            topology_lines.append(f"- flag: {flag}")
-            node_lines.append(f"- flag: {flag}")
+            exploitation_results.append(f"flag: {flag}")
         return {
-            "save_to_topology": ["\n".join(topology_lines)],
-            "save_to_nodes": [{"node_id": node_id, "content": "\n".join(node_lines)}],
+            "save_to_topology": topology_updates,
+            "save_to_nodes": [{
+                "node_id": node_id,
+                "confirmed_assets": confirmed_assets,
+                "confirmed_vulns": confirmed_vulns,
+                "exploitation_results": exploitation_results,
+            }],
         }
 
     def _render_scheduled_result_markdown(self, task: dict[str, Any], result: dict[str, Any]) -> dict[str, Any]:
         node_id = str((task.get("inputs") or {}).get("node_id") or "target-01").strip() or "target-01"
-        lines = [f"## Scheduled Task: {task.get('id', '')}"]
-        if task.get("stage"):
-            lines.append(f"- stage: {task.get('stage')}")
-        if task.get("owner"):
-            lines.append(f"- owner: {task.get('owner')}")
-        if task.get("strategy"):
-            lines.append(f"- strategy: {task.get('strategy')}")
-        for finding in result.get("findings", []) if isinstance(result.get("findings"), list) else []:
-            lines.append(f"- finding: {finding}")
         verification = result.get("verification") if isinstance(result.get("verification"), dict) else {}
-        if verification:
-            lines.append(f"- verification_status: {verification.get('status') or ('confirmed' if verification.get('confirmed') else 'unverified')}")
-            lines.append(f"- verification_confidence: {verification.get('confidence')}")
-        for evidence_id in result.get("evidence_ids", []) if isinstance(result.get("evidence_ids"), list) else []:
-            lines.append(f"- evidence: {evidence_id}")
+        is_confirmed = verification.get("confirmed") or (verification.get("status") or "").lower() == "confirmed"
+        owner = str(task.get("owner") or "").strip()
+        confirmed_assets: list[str] = []
+        confirmed_vulns: list[str] = []
+        exploitation_results: list[str] = []
+        for finding in result.get("findings", []) if isinstance(result.get("findings"), list) else []:
+            text = str(finding).strip()
+            if not text:
+                continue
+            if is_confirmed:
+                confirmed_assets.append(f"{text} (agent={owner})")
+            else:
+                confirmed_assets.append(f"{text} (unverified, agent={owner})")
         flag = str(result.get("flag", "")).strip()
         if flag:
-            lines.append(f"- flag: {flag}")
-        return {"node_id": node_id, "content": "\n".join(lines)}
+            exploitation_results.append(f"flag: {flag}")
+        return {
+            "node_id": node_id,
+            "confirmed_assets": confirmed_assets,
+            "confirmed_vulns": confirmed_vulns,
+            "exploitation_results": exploitation_results,
+        }
 
     def _normalize_task_owner_for_arena(self, requested_owner: str, task_description: str, *, stage: str = "exploit") -> str:
         normalized_owner = str(requested_owner or "").strip()
@@ -492,7 +493,6 @@ class SystemOrchestrator:
         return sanitized
 
     def _build_fallback_scheduler_plan(self, supervisor_result: dict[str, Any], mapper_result: dict[str, Any]) -> dict[str, Any]:
-        scenes = self.memory_store.load_scenes()
         tasks: list[dict[str, Any]] = []
         recon_task_id = "recon-bootstrap"
         recon_description = str(supervisor_result.get("recon_task") or "").strip()
@@ -633,8 +633,12 @@ class SystemOrchestrator:
                 [
                     f"# Node: {target_node_name}",
                     "",
-                    f"- node_name: {target_node_name}",
+                    "## Confirmed Assets",
                     f"- target: {target_text}",
+                    "",
+                    "## Confirmed Vulnerabilities",
+                    "",
+                    "## Exploitation Results",
                 ]
             )
             self._write_text(target_node_file, node_seed)
@@ -651,10 +655,10 @@ class SystemOrchestrator:
         if not self.topology_file.exists():
             topology_seed = "\n".join(
                 [
-                    "# Target Topology",
+                    "# Network Topology",
                     "",
-                    f"- target: {target_text}",
-                    f"- target_node_file: {self._format_node_file_ref(target_node_file)}",
+                    "## Edges",
+                    f"# target: {target_text}",
                 ]
             )
             self._write_text(self.topology_file, topology_seed)
@@ -663,18 +667,6 @@ class SystemOrchestrator:
                 agent_name=SUPERVISOR_AGENT.name,
                 data={"file_path": str(self.topology_file), "file_kind": "topology"},
             )
-        if not self.memory_store.load_facts():
-            self.memory_store.append_fact(
-                {
-                    "type": "asset",
-                    "key": "target.input",
-                    "value": target_text,
-                    "confidence": 1.0,
-                    "source_task": "bootstrap",
-                    "evidence": [],
-                    "status": "confirmed",
-                }
-            )
         self._refresh_scene_catalog()
         self._sync_structured_state()
 
@@ -682,7 +674,15 @@ class SystemOrchestrator:
         node_file = (self.files_dir / f"{node_id}.md").resolve()
         if node_file.exists():
             return node_file
-        node_seed = "\n".join([f"# Node: {node_id}", "", f"- node_name: {node_id}"])
+        node_seed = "\n".join([
+            f"# Node: {node_id}",
+            "",
+            "## Confirmed Assets",
+            "",
+            "## Confirmed Vulnerabilities",
+            "",
+            "## Exploitation Results",
+        ])
         self._write_text(node_file, node_seed)
         emit_workflow_progress(
             "topology_node_created",
@@ -692,27 +692,50 @@ class SystemOrchestrator:
         return node_file
 
     def _append_incremental_updates(self, agent_name: str, result: Dict[str, Any]) -> None:
+        # Topology: only edges/relationships
         for item in result.get("save_to_topology", []):
-            self._append_text(self.topology_file, str(item))
-            emit_workflow_progress(
-                "file_updated",
-                agent_name=agent_name,
-                data={"file_path": str(self.topology_file), "file_kind": "topology"},
-            )
+            edge_text = str(item).strip()
+            if edge_text:
+                self._append_text(self.topology_file, edge_text)
+                emit_workflow_progress(
+                    "file_updated",
+                    agent_name=agent_name,
+                    data={"file_path": str(self.topology_file), "file_kind": "topology"},
+                )
+        # Nodes: structured three-section format
         for item in result.get("save_to_nodes", []):
             if not isinstance(item, dict):
                 continue
             node_id = str(item.get("node_id", "")).strip()
-            content = str(item.get("content", "")).strip()
-            if not node_id or not content:
+            if not node_id:
                 continue
             node_file = self._ensure_node_file(node_id, agent_name)
-            self._append_text(node_file, content)
-            emit_workflow_progress(
-                "file_updated",
-                agent_name=agent_name,
-                data={"file_path": str(node_file), "file_kind": "node"},
-            )
+            # New structured format
+            sections: list[str] = []
+            for asset in (item.get("confirmed_assets") or []):
+                s = str(asset).strip()
+                if s:
+                    sections.append(f"- [asset] {s}")
+            for vuln in (item.get("confirmed_vulns") or []):
+                s = str(vuln).strip()
+                if s:
+                    sections.append(f"- [vuln] {s}")
+            for exploit in (item.get("exploitation_results") or []):
+                s = str(exploit).strip()
+                if s:
+                    sections.append(f"- [exploit] {s}")
+            # Legacy fallback: raw content
+            if not sections:
+                content = str(item.get("content", "")).strip()
+                if content:
+                    sections.append(content)
+            if sections:
+                self._append_text(node_file, "\n".join(sections))
+                emit_workflow_progress(
+                    "file_updated",
+                    agent_name=agent_name,
+                    data={"file_path": str(node_file), "file_kind": "node"},
+                )
 
     # ── Checkpoint helpers ──
 
@@ -804,22 +827,30 @@ class SystemOrchestrator:
 
     async def _run_supervisor_stage(self) -> Dict[str, Any]:
         await wait_if_run_paused()
+        emit_workflow_milestone("supervisor", "started", summary="分析目标，制定渗透方向")
         scenes = self._refresh_scene_catalog()
-        prompt = "\n\n".join(
-            section
-            for section in (
-                "[当前全局渗透上下文]",
-                self._build_analysis_context(),
-                "[当前场景摘要]",
-                summarize_scene_catalog(scenes),
-            )
-            if section
-        )
+        sections = [
+            "[当前全局渗透上下文]",
+            self._build_analysis_context(),
+            "[当前场景摘要]",
+            summarize_scene_catalog(scenes),
+        ]
+        # Inject structured failure summary for rounds ≥ 2
+        if self.current_round >= 2:
+            failure_summary = self.memory_store.build_round_failure_summary()
+            if failure_summary:
+                sections.append(failure_summary)
+                sections.append(
+                    f"[当前轮次: Round {self.current_round}/{self.max_rounds}] "
+                    "请根据上轮失败分析调整策略方向，避免重复已失败的攻击路径。"
+                )
+        prompt = "\n\n".join(section for section in sections if section)
         emit_workflow_progress("node_started", agent_name=SUPERVISOR_AGENT.name)
         try:
             response = parse_json_response(await self.supervisor.run(prompt))
         except Exception:
             emit_workflow_progress("node_completed", agent_name=SUPERVISOR_AGENT.name, data={"status": "error"})
+            emit_workflow_milestone("supervisor", "failed", summary="Supervisor 执行失败")
             raise
         emit_workflow_progress("node_completed", agent_name=SUPERVISOR_AGENT.name, data={"status": "done"})
         normalized = normalize_save_payload(response)
@@ -843,10 +874,16 @@ class SystemOrchestrator:
             }
         )
         self._log_event("supervisor_completed", result=result)
+        summary = str(result.get("mission_summary") or "").strip()
+        focus = result.get("focus_order", [])
+        emit_workflow_milestone("supervisor", "completed",
+            summary=summary or "Supervisor 完成分析",
+            metrics={"focus_count": len(focus)})
         return result
 
     async def _run_recon_stage(self, supervisor_result: Dict[str, Any]) -> Dict[str, Any]:
         await wait_if_run_paused()
+        emit_workflow_milestone("recon", "started", summary="执行侦察，收集目标信息")
         task_description = str(supervisor_result.get("recon_task") or "").strip() or (
             "目标对象: target-01\n执行动作: 对当前目标做一次最低成本的资产、服务、页面和认证点侦察。\n成功证据: 明确的入口点、技术栈、端口、页面或认证线索。"
         )
@@ -881,6 +918,12 @@ class SystemOrchestrator:
         self._append_incremental_updates(RECON_AGENT.name, result)
         self._record_stage_result("recon", result)
         self._log_event("recon_completed", result=result)
+        findings = result.get("worker_results", [{}])
+        findings_count = len(findings[0].get("result", {}).get("findings", [])) if findings else 0
+        flag = str(result.get("flag") or "").strip()
+        emit_workflow_milestone("recon", "completed",
+            summary=self._summarize_stage_result(result) or "侦察完成",
+            metrics={"findings_count": findings_count, "has_flag": bool(flag)})
         return result
 
     @staticmethod
@@ -909,6 +952,7 @@ class SystemOrchestrator:
 
     async def _run_mapper_stage(self, supervisor_result: Dict[str, Any], recon_result: Dict[str, Any]) -> Dict[str, Any]:
         await wait_if_run_paused()
+        emit_workflow_milestone("mapper", "started", summary="分析攻击面，梳理入口点")
         supervisor_summary = self._summarize_stage_result(supervisor_result)
         recon_summary = self._summarize_stage_result(recon_result)
         prompt = "\n\n".join(
@@ -928,6 +972,7 @@ class SystemOrchestrator:
             response = parse_json_response(await self.mapper.run(prompt))
         except Exception:
             emit_workflow_progress("node_completed", agent_name=ATTACK_SURFACE_MAPPER_AGENT.name, data={"status": "error"})
+            emit_workflow_milestone("mapper", "failed", summary="攻击面分析失败")
             raise
         emit_workflow_progress("node_completed", agent_name=ATTACK_SURFACE_MAPPER_AGENT.name, data={"status": "done"})
         normalized = normalize_save_payload(response)
@@ -940,10 +985,15 @@ class SystemOrchestrator:
         self._append_incremental_updates(ATTACK_SURFACE_MAPPER_AGENT.name, result)
         self._record_stage_result("attack_surface_mapping", result)
         self._log_event("attack_surface_mapping_completed", result=result)
+        entry_points = result.get("entry_points", [])
+        emit_workflow_milestone("mapper", "completed",
+            summary=str(result.get("graph_summary") or "").strip() or "攻击面分析完成",
+            metrics={"entry_points_count": len(entry_points)})
         return result
 
     async def _run_planner_stage(self, supervisor_result: Dict[str, Any], mapper_result: Dict[str, Any]) -> Dict[str, Any]:
         await wait_if_run_paused()
+        emit_workflow_milestone("planner", "started", summary="制定渗透计划和任务分配")
         planning_context = "\n\n".join(
             section
             for section in (
@@ -963,6 +1013,7 @@ class SystemOrchestrator:
             )
         except Exception:
             emit_workflow_progress("node_completed", agent_name=PLANNER_AGENT.name, data={"status": "error"})
+            emit_workflow_milestone("planner", "failed", summary="渗透计划制定失败")
             raise
         if isinstance(path_result.get("plan"), dict):
             path_result["plan"] = self._sanitize_plan_for_arena(path_result.get("plan"))
@@ -980,6 +1031,10 @@ class SystemOrchestrator:
         )
         self._log_event("planning_completed", result=path_result)
         emit_workflow_progress("node_completed", agent_name=PLANNER_AGENT.name, data={"status": "done"})
+        tasks_count = len(plan_tasks) if isinstance(plan_tasks, list) else 0
+        emit_workflow_milestone("planner", "completed",
+            summary=f"计划就绪，共 {tasks_count} 个任务",
+            metrics={"tasks_count": tasks_count})
         return path_result
 
     async def _execute_planned_task(self, task: Any) -> Dict[str, Any]:
@@ -1093,6 +1148,10 @@ class SystemOrchestrator:
     async def _run_execution_stage(self, plan_payload: Dict[str, Any] | None = None) -> Dict[str, Any]:
         await wait_if_run_paused()
         plan = Plan.from_dict(plan_payload or {}, default_goal="obtain flag")
+        tasks_total = len(plan.tasks) if hasattr(plan, 'tasks') else 0
+        emit_workflow_milestone("execution", "started",
+            summary=f"开始执行 {tasks_total} 个渗透任务",
+            metrics={"tasks_total": tasks_total})
 
         def _persist_task_graph(graph: dict[str, Any]) -> None:
             self.memory_store.save_task_graph(graph)
@@ -1139,10 +1198,16 @@ class SystemOrchestrator:
             }
         )
         self._log_event("specialist_execution_completed", result=execution_result)
+        flags_found = execution_result.get("flags", [])
+        completed_count = len(completed_task_ids) if completed_task_ids else 0
+        emit_workflow_milestone("execution", "completed",
+            summary=f"执行完毕：{completed_count} 个任务完成，{len(flags_found)} 个 flag",
+            metrics={"tasks_completed": completed_count, "flags_count": len(flags_found)})
         return execution_result
 
     async def _run_writeup_stage(self, report_payload: Dict[str, Any]) -> Dict[str, Any]:
         await wait_if_run_paused()
+        emit_workflow_milestone("writeup", "started", summary="生成渗透测试报告")
         emit_workflow_progress("node_started", agent_name=WRITEUP_SUBMISSION_AGENT.name)
         try:
             response_text = await self.writeup_agent.run(
@@ -1153,12 +1218,15 @@ class SystemOrchestrator:
             )
         except Exception:
             emit_workflow_progress("node_completed", agent_name=WRITEUP_SUBMISSION_AGENT.name, data={"status": "error"})
+            emit_workflow_milestone("writeup", "failed", summary="报告生成失败")
             raise
         emit_workflow_progress("node_completed", agent_name=WRITEUP_SUBMISSION_AGENT.name, data={"status": "done"})
         result = parse_json_response(response_text)
         if not isinstance(result, dict):
             result = {"summary": str(response_text).strip(), "attack_chain": [], "verified_evidence": [], "flag": "", "submission": str(response_text).strip()}
         self._log_event("writeup_completed", result=result)
+        emit_workflow_milestone("writeup", "completed",
+            summary=str(result.get("summary") or "").strip()[:120] or "报告已生成")
         return result
 
     async def _run_full_cycle(self, topology_input: str, workflow_id: str) -> Dict[str, Any]:
@@ -1192,6 +1260,7 @@ class SystemOrchestrator:
 
         for round_num in range(start_round, self.max_rounds + 1):
             last_round = round_num
+            self.current_round = round_num
             emit_workflow_progress("round_started", data={"round": round_num, "max_rounds": self.max_rounds})
             self._log_event("round_started", round=round_num, max_rounds=self.max_rounds)
 

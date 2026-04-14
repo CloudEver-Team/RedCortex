@@ -12,8 +12,8 @@
 {{knowledge_guidance}}
 - 首要输出是 `plan`，不是总结。
 - 只保留对执行真正有帮助的内容。
-- `save_to_topology` 写全局攻击链和关系。
-- `save_to_nodes` 写单节点优先级和突破口。
+- `save_to_topology` 只写节点间关系边，格式 `A --> B (协议/端口)`。
+- `save_to_nodes` 按三分区写（confirmed_assets/confirmed_vulns/exploitation_results）。
 - 避免空话、重复和无依据猜测。
 - 根据现场证据自行判断当前更偏向 Web/API、CVE/云/AI、多层网络/OA 还是域环境。
 - 每个 task 都必须包含：
@@ -59,9 +59,14 @@
     "max_concurrency": {"global": 3, "recon": 2, "exploit": 1},
     "metadata": {"planner": "planner-agent"}
   },
-  "save_to_topology": ["写入 topology.md 的 Markdown"],
+  "save_to_topology": ["target-01 --> web-01 (HTTP/80)"],
   "save_to_nodes": [
-    {"node_id": "target-01", "content": "写入节点文件的 Markdown"}
+    {
+      "node_id": "target-01",
+      "confirmed_assets": ["80/HTTP", "3306/MySQL"],
+      "confirmed_vulns": ["SQL Injection in /login — 验证: union select 成功"],
+      "exploitation_results": ["通过 SQLi 读取 admin 密码哈希"]
+    }
   ]
 }
 ```

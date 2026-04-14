@@ -5,6 +5,10 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+OPTIONAL_PROMPT_VARIABLE_DEFAULTS = {
+    "arena_role_guidance": "",
+}
+
 
 def replace_placeholder(text: str, key: str, value: str) -> str:
     """将文本中所有 ``{{key}}`` 替换为 value。"""
@@ -27,15 +31,19 @@ def render_runtime_prompt(
     """
     path = Path(template_path)
     text = path.read_text(encoding="utf-8")
+    resolved_variables = {
+        **OPTIONAL_PROMPT_VARIABLE_DEFAULTS,
+        **variables,
+    }
 
     # 找出模板内所有 {{key}} 占位符（去重保持顺序）
     keys = list(dict.fromkeys(re.findall(r"\{\{(\w+)\}\}", text)))
 
     for key in keys:
-        if key not in variables:
+        if key not in resolved_variables:
             raise KeyError(
                 f"missing prompt variable '{key}' for template: {path}"
             )
-        text = replace_placeholder(text, key, str(variables[key]))
+        text = replace_placeholder(text, key, str(resolved_variables[key]))
 
     return text.strip()

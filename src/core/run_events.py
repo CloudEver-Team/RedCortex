@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
+import threading
 from contextvars import ContextVar
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict
 
-from src.core.worker_runtime import EXPLOIT_WORKERS, EXPLORE_WORKERS
+from src.core.agent_registry import get_workflow_agent_names
 
 # ContextVar 用来把“当前协程属于哪个 run/第几轮”挂到异步上下文里，
 # 这样日志函数和事件函数不需要层层传 run_id 参数。
@@ -21,19 +23,19 @@ RUN_EVENTS: Dict[str, list[Dict[str, Any]]] = {}
 RUN_AGENT_OUTPUTS: Dict[str, Dict[str, list[Dict[str, Any]]]] = {}
 RUN_AGENT_STATUS: Dict[str, Dict[str, str]] = {}
 RUN_FILES: Dict[str, list[Dict[str, str]]] = {}
+RUN_FACTS: Dict[str, list[Dict[str, Any]]] = {}
+RUN_EVIDENCE: Dict[str, list[Dict[str, Any]]] = {}
+RUN_SCENES: Dict[str, list[Dict[str, Any]]] = {}
+RUN_TASK_GRAPH: Dict[str, Dict[str, Any]] = {}
+RUN_SESSIONS: Dict[str, list[Dict[str, Any]]] = {}
 RUN_PAUSE_GATES: Dict[str, asyncio.Event] = {}
 RUN_SUBSCRIBERS: Dict[str, list[asyncio.Queue]] = {}
+_subscribers_lock = threading.Lock()
 RUN_RESULTS: Dict[str, Dict[str, Any]] = {}
+RUN_MILESTONES: Dict[str, list[Dict[str, Any]]] = {}
 RUN_STATE_FILE_NAME = "run_state.json"
 
-WORKFLOW_AGENT_NAMES = [
-    "information-gathering-main",
-    *EXPLORE_WORKERS.keys(),
-    "path-planner",
-    "exploitation-main",
-    *EXPLOIT_WORKERS.keys(),
-    "context-summarizer",
-]
+WORKFLOW_AGENT_NAMES = get_workflow_agent_names()
 
 
 def task_status_from_result(result: Dict[str, Any]) -> str:
@@ -71,6 +73,11 @@ def init_run_state(run_id: str) -> None:
     RUN_AGENT_OUTPUTS[run_id] = {agent_name: [] for agent_name in WORKFLOW_AGENT_NAMES}
     RUN_AGENT_STATUS[run_id] = {agent_name: "idle" for agent_name in WORKFLOW_AGENT_NAMES}
     RUN_FILES[run_id] = []
+    RUN_FACTS[run_id] = []
+    RUN_EVIDENCE[run_id] = []
+    RUN_SCENES[run_id] = []
+    RUN_TASK_GRAPH[run_id] = {}
+    RUN_SESSIONS[run_id] = []
     RUN_PAUSE_GATES[run_id] = asyncio.Event()
     RUN_PAUSE_GATES[run_id].set()
     RUN_SUBSCRIBERS[run_id] = []
@@ -196,19 +203,98 @@ def emit_workflow_progress(event_name: str, agent_name: str = "", data: Dict[str
             ]
             file_items.append({"file_path": node_file_path, "file_kind": "node"})
 
-    for queue in list(RUN_SUBSCRIBERS.get(run_id, [])):
+    dead: list[asyncio.Queue] = []
+    with _subscribers_lock:
+        subscribers = list(RUN_SUBSCRIBERS.get(run_id, []))
+    for queue in subscribers:
         try:
-            # 对每个 SSE 订阅者做非阻塞推送，避免某个慢客户端拖住后台工作流。
             queue.put_nowait(event)
         except Exception:
-            # 队列写失败通常意味着连接已断开，顺手清理无效订阅者。
-            RUN_SUBSCRIBERS[run_id].remove(queue)
+            dead.append(queue)
+    if dead:
+        with _subscribers_lock:
+            sub_list = RUN_SUBSCRIBERS.get(run_id)
+            if sub_list is not None:
+                for q in dead:
+                    try:
+                        sub_list.remove(q)
+                    except ValueError:
+                        pass
 
     persist_run_state(run_id)
 
 
-def emit_agent_output(agent_name: str, message: str) -> None:
-    """记录一条 agent 原始输出日志事件，并推送给前端右侧日志面板。"""
+def emit_workflow_milestone(
+    stage: str,
+    status: str,
+    summary: str = "",
+    *,
+    metrics: Dict[str, Any] | None = None,
+) -> None:
+    """发送一个阶段级里程碑事件，供前端概览面板展示工作流宏观进展。
+
+    Parameters:
+        stage: 阶段名 (supervisor/recon/mapper/planner/execution/writeup)
+        status: started | completed | failed
+        summary: 该阶段的简短文字摘要（如发现了什么、计划了多少任务等）
+        metrics: 可选数值指标 dict（如 findings_count, tasks_count, flags 等）
+    """
+    run_id = CURRENT_RUN_ID.get()
+    if not run_id:
+        return
+    milestone = {
+        "stage": stage,
+        "status": status,
+        "summary": summary,
+        "round_index": CURRENT_ROUND_INDEX.get(),
+        "timestamp": datetime.now().isoformat(),
+    }
+    if metrics:
+        milestone["metrics"] = metrics
+    RUN_MILESTONES.setdefault(run_id, []).append(milestone)
+
+    # 通过现有 SSE 通道推送给前端
+    emit_workflow_progress("workflow_milestone", data={"milestone": milestone})
+
+
+def set_run_structured_state(
+    run_id: str,
+    *,
+    facts: list[Dict[str, Any]] | None = None,
+    evidence: list[Dict[str, Any]] | None = None,
+    scenes: list[Dict[str, Any]] | None = None,
+    task_graph: Dict[str, Any] | None = None,
+    sessions: list[Dict[str, Any]] | None = None,
+) -> None:
+    if not run_id:
+        return
+    if facts is not None:
+        RUN_FACTS[run_id] = list(facts)
+    if evidence is not None:
+        RUN_EVIDENCE[run_id] = list(evidence)
+    if scenes is not None:
+        RUN_SCENES[run_id] = list(scenes)
+    if task_graph is not None:
+        RUN_TASK_GRAPH[run_id] = dict(task_graph)
+    if sessions is not None:
+        RUN_SESSIONS[run_id] = list(sessions)
+    persist_run_state(run_id)
+
+
+def emit_agent_output(
+    agent_name: str,
+    message: str,
+    *,
+    structured: dict[str, Any] | None = None,
+) -> None:
+    """记录一条 agent 输出日志事件，并推送给前端右侧日志面板。
+
+    Args:
+        agent_name: 产生输出的 agent 名称。
+        message: 纯文本渲染的日志内容（兼容旧前端）。
+        structured: 可选结构化字段，前端优先用此字段渲染类型化卡片。
+            典型 keys: event, summary, payload, meta。
+    """
     run_id = CURRENT_RUN_ID.get()
     if not run_id:
         return
@@ -222,23 +308,38 @@ def emit_agent_output(agent_name: str, message: str) -> None:
         "timestamp": datetime.now().isoformat(),
         "message": message,
     }
+    if structured is not None:
+        event["structured"] = structured
 
     RUN_EVENTS.setdefault(run_id, []).append(event)
+    bucket_item: dict[str, Any] = {
+        "event_id": event["event_id"],
+        "round_index": event["round_index"],
+        "timestamp": event["timestamp"],
+        "message": message,
+    }
+    if structured is not None:
+        bucket_item["structured"] = structured
     # agent_outputs 是按 agent_name 分桶的历史日志，前端切换节点时直接取当前桶。
-    RUN_AGENT_OUTPUTS.setdefault(run_id, {}).setdefault(agent_name, []).append(
-        {
-            "event_id": event["event_id"],
-            "round_index": event["round_index"],
-            "timestamp": event["timestamp"],
-            "message": message,
-        }
-    )
+    RUN_AGENT_OUTPUTS.setdefault(run_id, {}).setdefault(agent_name, []).append(bucket_item)
 
-    for queue in list(RUN_SUBSCRIBERS.get(run_id, [])):
+    dead: list[asyncio.Queue] = []
+    with _subscribers_lock:
+        subscribers = list(RUN_SUBSCRIBERS.get(run_id, []))
+    for queue in subscribers:
         try:
             queue.put_nowait(event)
         except Exception:
-            RUN_SUBSCRIBERS[run_id].remove(queue)
+            dead.append(queue)
+    if dead:
+        with _subscribers_lock:
+            sub_list = RUN_SUBSCRIBERS.get(run_id)
+            if sub_list is not None:
+                for q in dead:
+                    try:
+                        sub_list.remove(q)
+                    except ValueError:
+                        pass
 
     persist_run_state(run_id)
 
@@ -251,6 +352,12 @@ def snapshot_run(run_id: str) -> Dict[str, Any]:
         "agent_status": RUN_AGENT_STATUS.get(run_id, {}),
         "agent_outputs": RUN_AGENT_OUTPUTS.get(run_id, {}),
         "files": RUN_FILES.get(run_id, []),
+        "facts": RUN_FACTS.get(run_id, []),
+        "evidence": RUN_EVIDENCE.get(run_id, []),
+        "scenes": RUN_SCENES.get(run_id, []),
+        "task_graph": RUN_TASK_GRAPH.get(run_id, {}),
+        "sessions": RUN_SESSIONS.get(run_id, []),
+        "milestones": RUN_MILESTONES.get(run_id, []),
         "result": export_run_result(RUN_RESULTS.get(run_id, {})),
     }
 
@@ -269,12 +376,32 @@ def persist_run_state(run_id: str) -> None:
         "agent_outputs": RUN_AGENT_OUTPUTS.get(run_id, {}),
         "agent_status": RUN_AGENT_STATUS.get(run_id, {}),
         "files": RUN_FILES.get(run_id, []),
+        "facts": RUN_FACTS.get(run_id, []),
+        "evidence": RUN_EVIDENCE.get(run_id, []),
+        "scenes": RUN_SCENES.get(run_id, []),
+        "task_graph": RUN_TASK_GRAPH.get(run_id, {}),
+        "sessions": RUN_SESSIONS.get(run_id, []),
+        "milestones": RUN_MILESTONES.get(run_id, []),
         "result": export_run_result(RUN_RESULTS.get(run_id, {})),
     }
-    state_path.write_text(
+    _atomic_write_text(
+        state_path,
         json.dumps(payload, ensure_ascii=False, indent=2, default=str),
-        encoding="utf-8",
     )
+
+
+def _atomic_write_text(target_path: Path, content: str) -> None:
+    """原子式覆盖文本文件，避免前端和恢复逻辑读到半截 run_state.json。"""
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = target_path.with_name(
+        f".{target_path.name}.tmp-{os.getpid()}-{CURRENT_RUN_ID.get() or 'global'}"
+    )
+    try:
+        tmp_path.write_text(content, encoding="utf-8")
+        os.replace(tmp_path, target_path)
+    finally:
+        if tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
 
 
 def restore_run_state(run_id: str, workspace_dir: str | Path) -> None:
@@ -312,6 +439,36 @@ def restore_run_state(run_id: str, workspace_dir: str | Path) -> None:
     RUN_FILES[run_id] = (
         payload.get("files", [])
         if isinstance(payload.get("files"), list)
+        else []
+    )
+    RUN_FACTS[run_id] = (
+        payload.get("facts", [])
+        if isinstance(payload.get("facts"), list)
+        else []
+    )
+    RUN_EVIDENCE[run_id] = (
+        payload.get("evidence", [])
+        if isinstance(payload.get("evidence"), list)
+        else []
+    )
+    RUN_SCENES[run_id] = (
+        payload.get("scenes", [])
+        if isinstance(payload.get("scenes"), list)
+        else []
+    )
+    RUN_TASK_GRAPH[run_id] = (
+        payload.get("task_graph", {})
+        if isinstance(payload.get("task_graph"), dict)
+        else {}
+    )
+    RUN_SESSIONS[run_id] = (
+        payload.get("sessions", [])
+        if isinstance(payload.get("sessions"), list)
+        else []
+    )
+    RUN_MILESTONES[run_id] = (
+        payload.get("milestones", [])
+        if isinstance(payload.get("milestones"), list)
         else []
     )
     RUN_PAUSE_GATES[run_id] = asyncio.Event()

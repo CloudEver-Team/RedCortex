@@ -398,7 +398,7 @@
 
     .content-grid {
       display: grid;
-      grid-template-columns: minmax(660px, 760px) 12px minmax(420px, 1fr);
+      grid-template-columns: minmax(340px, 420px) 12px minmax(420px, 1fr);
       gap: 14px;
       align-items: stretch;
       height: 100%;
@@ -433,12 +433,153 @@
     }
 
     .workspace-panel {
-      display: grid;
-      grid-template-rows: minmax(0, 1fr) minmax(170px, 26%);
-      gap: 12px;
+      display: flex;
+      flex-direction: column;
       height: 100%;
       min-height: 0;
       overflow: hidden;
+      background: rgba(255, 253, 248, 0.88);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+    }
+
+    .chat-list-header {
+      padding: 16px 18px 10px;
+      border-bottom: 1px solid var(--line);
+      flex-shrink: 0;
+    }
+
+    .chat-list-header h2 {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0;
+      color: var(--ink);
+    }
+
+    .chat-list-header p {
+      font-size: 12px;
+      color: var(--ink-light);
+      margin: 4px 0 0;
+    }
+
+    .chat-list-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px;
+    }
+
+    /* ── 对话气泡样式 ── */
+    .chat-bubble-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 14px;
+      cursor: pointer;
+      transition: transform 120ms ease;
+    }
+
+    .chat-bubble-row:hover {
+      transform: translateX(2px);
+    }
+
+    .chat-bubble-row.is-selected {
+      transform: translateX(4px);
+    }
+
+    .chat-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+      flex-shrink: 0;
+      text-transform: uppercase;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+    }
+
+    .chat-bubble {
+      flex: 1;
+      min-width: 0;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 4px 16px 16px 16px;
+      padding: 10px 14px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+      transition: border-color 180ms ease, box-shadow 180ms ease;
+    }
+
+    .chat-bubble-row.is-selected .chat-bubble {
+      border-color: #0f8a5f;
+      box-shadow: 0 0 0 2px rgba(15, 138, 95, 0.15), 0 2px 8px rgba(0,0,0,0.06);
+    }
+
+    .chat-bubble-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+      gap: 8px;
+    }
+
+    .chat-agent-name {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .chat-bubble-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10px;
+      color: var(--ink-light);
+    }
+
+    .chat-bubble-time {
+      font-size: 10px;
+      color: var(--ink-light);
+    }
+
+    .chat-bubble-summary {
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--ink);
+      word-break: break-word;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+    }
+
+    .chat-bubble-badges {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 6px;
+      flex-wrap: wrap;
+    }
+
+    .chat-status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .chat-status-dot.running { background: #f39c12; animation: pulse 1.5s infinite; }
+    .chat-status-dot.done { background: #27ae60; }
+    .chat-status-dot.error { background: #e74c3c; }
+    .chat-status-dot.idle { background: #95a5a6; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
     }
 
     .graph-panel {
@@ -454,7 +595,7 @@
     .detail-panel {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
       min-width: 0;
       height: 100%;
       min-height: 0;
@@ -550,6 +691,90 @@
       background: #fdfbf6;
       margin-bottom: 6px;
       overflow: hidden;
+      border-left: 3px solid transparent;
+    }
+
+    /* ── 结构化消息类型颜色条 ── */
+    .agent-log-card.event-llm-request {
+      border-left-color: #4a90d9;
+    }
+    .agent-log-card.event-llm-response {
+      border-left-color: #27ae60;
+    }
+    .agent-log-card.event-tool-call {
+      border-left-color: #e67e22;
+    }
+    .agent-log-card.event-tool-result {
+      border-left-color: #95a5a6;
+    }
+    .agent-log-card.event-tool-recovered {
+      border-left-color: #f1c40f;
+    }
+    .agent-log-card.event-agent-error {
+      border-left-color: #e74c3c;
+      background: #fef5f5;
+    }
+
+    .log-event-icon {
+      font-size: 12px;
+      margin-right: 4px;
+      flex-shrink: 0;
+    }
+
+    .log-event-type-pill {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 999px;
+      margin-right: 4px;
+      flex-shrink: 0;
+    }
+    .log-event-type-pill.event-llm-request {
+      background: #e8f0fe;
+      color: #3367d6;
+    }
+    .log-event-type-pill.event-llm-response {
+      background: #e6f4ea;
+      color: #1e8e3e;
+    }
+    .log-event-type-pill.event-tool-call {
+      background: #fef3e2;
+      color: #c46b10;
+    }
+    .log-event-type-pill.event-tool-result {
+      background: #f0f0f0;
+      color: #5f6368;
+    }
+    .log-event-type-pill.event-tool-recovered {
+      background: #fef9e7;
+      color: #9a7b0e;
+    }
+    .log-event-type-pill.event-agent-error {
+      background: #fce8e6;
+      color: #c5221f;
+    }
+
+    .log-duration-badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: #f0f0f0;
+      color: #5f6368;
+      margin-left: 4px;
+    }
+
+    .log-token-usage-badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: #e8f0fe;
+      color: #3367d6;
+      margin-left: 4px;
     }
 
     .agent-log-summary {
@@ -841,8 +1066,8 @@
 
     /* ─── 概览面板 ─── */
     .overview-panel {
-      flex: 1;
       overflow-y: auto;
+      min-height: 0;
       padding: 14px;
       font-size: 12.5px;
       line-height: 1.6;
@@ -1000,6 +1225,328 @@
       color: var(--note);
       font-style: italic;
       padding: 8px 0;
+    }
+
+    /* ─── Milestone Timeline ─── */
+    .milestone-timeline {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .milestone-item {
+      display: flex;
+      gap: 10px;
+      min-height: 48px;
+    }
+
+    .milestone-dot-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      flex-shrink: 0;
+      width: 16px;
+    }
+
+    .milestone-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      margin-top: 4px;
+    }
+
+    .milestone-line {
+      width: 2px;
+      flex: 1;
+      background: #e5e7eb;
+      min-height: 12px;
+    }
+
+    .milestone-content {
+      flex: 1;
+      padding-bottom: 10px;
+    }
+
+    .milestone-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .milestone-icon {
+      font-size: 14px;
+    }
+
+    .milestone-stage {
+      font-weight: 700;
+      font-size: 12px;
+      color: var(--ink);
+      text-transform: uppercase;
+    }
+
+    .milestone-status-badge {
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .milestone-status-badge.completed { color: #22c55e; }
+    .milestone-status-badge.started { color: #3b82f6; }
+    .milestone-status-badge.failed { color: #ef4444; }
+
+    .milestone-round {
+      font-size: 10px;
+      padding: 1px 5px;
+      background: #f0f0f0;
+      border-radius: 4px;
+      color: #666;
+    }
+
+    .milestone-time {
+      font-size: 10px;
+      color: #999;
+      margin-left: auto;
+    }
+
+    .milestone-summary {
+      font-size: 12px;
+      color: #555;
+      margin-top: 3px;
+      line-height: 1.5;
+      word-break: break-word;
+    }
+
+    .milestone-metrics {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+    .metric-tag {
+      font-size: 10px;
+      padding: 1px 6px;
+      background: #f0f4f8;
+      border-radius: 4px;
+      color: #475569;
+      font-family: monospace;
+    }
+
+    .flag-chip {
+      background: #fef3c7 !important;
+      color: #92400e !important;
+      font-weight: 700;
+    }
+
+    /* ─── 增强概览：进度概要 ─── */
+    .overview-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .overview-summary-card {
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: #f8f9fa;
+      border: 1px solid #e9ecef;
+      text-align: center;
+    }
+    .overview-summary-card .card-value {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--ink);
+      line-height: 1.2;
+    }
+    .overview-summary-card .card-label {
+      font-size: 10px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .overview-summary-card.card-running .card-value { color: var(--running); }
+    .overview-summary-card.card-flag .card-value { color: #92400e; }
+    .overview-summary-card.card-error .card-value { color: var(--error); }
+    .overview-summary-card.card-done .card-value { color: var(--done); }
+
+    /* ─── 增强概览：Agent 状态矩阵 ─── */
+    .agent-matrix-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+      margin-bottom: 14px;
+    }
+    .agent-matrix-table th {
+      text-align: left;
+      padding: 5px 6px;
+      background: #f4f6f5;
+      font-weight: 600;
+      color: var(--muted);
+      border-bottom: 1px solid var(--line);
+      white-space: nowrap;
+      font-size: 10px;
+    }
+    .agent-matrix-table td {
+      padding: 4px 6px;
+      border-bottom: 1px solid #f0f0f0;
+      color: var(--ink);
+      word-break: break-word;
+    }
+    .agent-matrix-table tr:hover td {
+      background: #fafcfb;
+    }
+    .agent-matrix-table tr.matrix-row-selected td {
+      background: #e8f7ee;
+    }
+    .agent-matrix-table .agent-name-cell {
+      max-width: 120px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .agent-matrix-table .agent-name-cell:hover {
+      color: var(--running);
+    }
+    .msg-count-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 22px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #eef0f5;
+      color: #4b5c7b;
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    /* ─── 增强概览：Facts 面板 ─── */
+    .facts-group-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 0;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .facts-group-header:hover { color: var(--running); }
+    .facts-group-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: #e8f7ee;
+      color: var(--running);
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .fact-item {
+      padding: 3px 0 3px 16px;
+      font-size: 11px;
+      color: #444;
+      line-height: 1.5;
+      border-bottom: 1px solid #f5f5f5;
+      word-break: break-word;
+    }
+    .fact-item:last-child { border-bottom: none; }
+    .fact-key { font-weight: 600; color: var(--ink); }
+    .fact-confidence {
+      display: inline-block;
+      margin-left: 4px;
+      padding: 0 4px;
+      border-radius: 4px;
+      font-size: 9px;
+      font-weight: 700;
+      background: #f0f4f8;
+      color: #475569;
+    }
+
+    /* ─── 增强概览：可折叠区块 ─── */
+    .overview-collapsible { margin-bottom: 12px; }
+    .overview-collapsible summary {
+      list-style: none;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+      padding: 6px 0;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .overview-collapsible summary::-webkit-details-marker { display: none; }
+    .overview-collapsible summary::before {
+      content: "▶";
+      font-size: 9px;
+      transition: transform 200ms;
+      color: var(--muted);
+    }
+    .overview-collapsible[open] summary::before {
+      transform: rotate(90deg);
+    }
+    .overview-collapsible-body {
+      padding: 6px 0;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+
+    /* ─── 增强消息：Token 徽章 ─── */
+    .log-token-badge {
+      border-radius: 999px;
+      padding: 2px 7px;
+      background: #f0f4f8;
+      color: #475569;
+      font-size: 9px;
+      font-weight: 700;
+      white-space: nowrap;
+      font-family: monospace;
+    }
+
+    /* ─── 增强消息：Turn 分隔线 ─── */
+    .log-turn-divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 8px 0;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 600;
+    }
+    .log-turn-divider::before,
+    .log-turn-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--line);
+    }
+
+    /* ─── 增强消息：头部消息计数 ─── */
+    .panel-msg-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 26px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--running);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      margin-left: 6px;
+    }
+
+    .status-chip {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      background: #fff;
+      border-radius: 6px;
+      border: 1px solid #e5e7eb;
     }
 
     .task-status-badge {
@@ -1182,11 +1729,8 @@
       }
 
       .content-grid {
-        grid-template-rows: 520px auto;
-      }
-
-      .graph-panel {
-        min-height: 520px;
+        grid-template-columns: 1fr;
+        grid-template-rows: minmax(300px, 40vh) auto;
       }
 
       .detail-panel {
@@ -1194,8 +1738,131 @@
         min-height: 780px;
       }
     }
+
+    /* ═══ Invocation Cards ═══ */
+    .invocation-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .invocation-card {
+      border: 1px solid #d4d0c8;
+      border-radius: 8px;
+      background: var(--panel);
+      overflow: hidden;
+      transition: box-shadow 0.15s, border-color 0.15s;
+    }
+    .invocation-card:hover {
+      border-color: #94a3b8;
+    }
+    .invocation-card.is-expanded {
+      border-color: var(--running);
+      box-shadow: 0 2px 8px rgba(15, 138, 95, 0.1);
+    }
+    .invocation-card.done .invocation-header {
+      border-left: 3px solid var(--done);
+    }
+    .invocation-card.running .invocation-header {
+      border-left: 3px solid var(--running);
+    }
+    .invocation-card.error .invocation-header {
+      border-left: 3px solid var(--error);
+    }
+    .invocation-card.idle .invocation-header {
+      border-left: 3px solid var(--idle);
+    }
+
+    .invocation-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      cursor: pointer;
+      user-select: none;
+      gap: 8px;
+    }
+    .invocation-header:hover {
+      background: rgba(0, 0, 0, 0.02);
+    }
+    .invocation-header-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .invocation-header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .invocation-seq {
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--running);
+      min-width: 24px;
+    }
+    .invocation-status-emoji {
+      font-size: 14px;
+    }
+    .invocation-agent-name {
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .invocation-msg-count {
+      font-size: 11px;
+      color: #84938d;
+      background: #f0ede5;
+      padding: 1px 6px;
+      border-radius: 8px;
+      white-space: nowrap;
+    }
+    .invocation-time {
+      font-size: 11px;
+      color: #84938d;
+      font-variant-numeric: tabular-nums;
+    }
+    .invocation-arrow {
+      font-size: 12px;
+      color: #84938d;
+      transition: transform 0.2s;
+      display: inline-block;
+    }
+    .invocation-arrow.open {
+      transform: rotate(90deg);
+    }
+
+    .invocation-summary {
+      padding: 0 14px 8px 14px;
+      font-size: 12.5px;
+      color: #61706a;
+      line-height: 1.5;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .invocation-card.is-expanded .invocation-summary {
+      white-space: normal;
+    }
+
+    .invocation-messages {
+      border-top: 1px solid #e8e4dc;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-height: 600px;
+      overflow-y: auto;
+    }
   </style>
-</head>
+  </head>
 <body>
   <div id="root"></div>
   <script type="module">
@@ -1591,7 +2258,10 @@
       return "结构化消息，点开查看原始版";
     }
 
-    function isRequestLog(message) {
+    function isRequestLog(message, structured) {
+      if (structured?.event) {
+        return ["llm_request"].includes(structured.event);
+      }
       const eventType = getLogEventType(message);
       if (eventType) {
         return [
@@ -1610,7 +2280,10 @@
       return false;
     }
 
-    function isResponseLog(message) {
+    function isResponseLog(message, structured) {
+      if (structured?.event) {
+        return ["llm_response", "agent_error"].includes(structured.event);
+      }
       const eventType = getLogEventType(message);
       if (eventType) {
         return [
@@ -1627,7 +2300,10 @@
       return false;
     }
 
-    function isToolResultLog(message) {
+    function isToolResultLog(message, structured) {
+      if (structured?.event) {
+        return ["tool_call", "tool_result"].includes(structured.event);
+      }
       const eventType = getLogEventType(message);
       if (eventType) {
         return [
@@ -1749,7 +2425,109 @@
       return `本轮结束：${parts.join(" / ")}`;
     }
 
-    function buildLogSummary(message) {
+    // ── 结构化消息事件类型常量 ──
+    const STRUCTURED_EVENT_ICONS = {
+      llm_request: "📤",
+      llm_response: "📥",
+      tool_call: "🔧",
+      tool_result: "📋",
+      text_tool_call_recovered: "⚠️",
+      agent_error: "❌",
+    };
+
+    const STRUCTURED_EVENT_LABELS = {
+      llm_request: "LLM 请求",
+      llm_response: "LLM 响应",
+      tool_call: "工具调用",
+      tool_result: "工具返回",
+      text_tool_call_recovered: "文本工具修复",
+      agent_error: "错误",
+    };
+
+    const STRUCTURED_EVENT_CSS_CLASS = {
+      llm_request: "event-llm-request",
+      llm_response: "event-llm-response",
+      tool_call: "event-tool-call",
+      tool_result: "event-tool-result",
+      text_tool_call_recovered: "event-tool-recovered",
+      agent_error: "event-agent-error",
+    };
+
+    function getStructuredEventClass(structured) {
+      if (!structured || !structured.event) return "";
+      return STRUCTURED_EVENT_CSS_CLASS[structured.event] || "";
+    }
+
+    function buildStructuredSummary(structured) {
+      if (!structured || !structured.event) return null;
+      const ev = structured.event;
+      const summary = structured.summary || "";
+      const payload = structured.payload || {};
+      const meta = structured.meta || {};
+      const icon = STRUCTURED_EVENT_ICONS[ev] || "📝";
+      const label = STRUCTURED_EVENT_LABELS[ev] || ev;
+
+      if (ev === "llm_request") {
+        const model = payload.model || meta.model || "";
+        const turn = payload.turn || meta.turn || "";
+        const parts = [
+          model ? `model=${model}` : "",
+          turn ? `turn=${turn}` : "",
+        ].filter(Boolean);
+        return `${icon} ${label}：${parts.join(" / ") || summary || "发送请求"}`;
+      }
+
+      if (ev === "llm_response") {
+        const usage = payload.usage || meta.usage || {};
+        const promptTokens = usage.prompt_tokens || usage.input_tokens || 0;
+        const completionTokens = usage.completion_tokens || usage.output_tokens || 0;
+        const hasToolCalls = payload.message?.tool_calls?.length > 0;
+        const parts = [
+          (promptTokens || completionTokens) ? `🪙 ${promptTokens}→${completionTokens}` : "",
+          hasToolCalls ? `tool_calls=${payload.message.tool_calls.length}` : "",
+        ].filter(Boolean);
+        return `${icon} ${label}：${parts.join(" / ") || summary || "已返回"}`;
+      }
+
+      if (ev === "tool_call") {
+        const toolName = payload.tool_name || meta.tool_name || summary || "";
+        const args = payload.arguments || {};
+        const argSnippet = typeof args === "object"
+          ? Object.entries(args).slice(0, 2).map(([k, v]) => `${k}=${truncateText(String(v), 60)}`).join(", ")
+          : truncateText(String(args), 80);
+        return `${icon} ${formatToolName(toolName)}：${argSnippet || "执行调用"}`;
+      }
+
+      if (ev === "tool_result") {
+        const toolName = payload.tool_name || meta.tool_name || summary || "";
+        const durationMs = payload.duration_ms || meta.duration_ms;
+        const durationText = durationMs ? `${(Number(durationMs) / 1000).toFixed(1)}s` : "";
+        const resultText = typeof payload.result === "string"
+          ? truncateText(payload.result, 100)
+          : truncateText(JSON.stringify(payload.result || ""), 100);
+        const parts = [durationText, resultText].filter(Boolean);
+        return `${icon} ${formatToolName(toolName)} 返回：${parts.join(" / ") || "有结果"}`;
+      }
+
+      if (ev === "text_tool_call_recovered") {
+        const count = Array.isArray(payload.recovered_tool_calls) ? payload.recovered_tool_calls.length : 0;
+        return `${icon} 修复了 ${count} 个文本工具调用`;
+      }
+
+      if (ev === "agent_error") {
+        return `${icon} ${summary || "Agent 异常"}`;
+      }
+
+      return `${icon} ${label}：${summary || ""}`;
+    }
+
+    function buildLogSummary(message, structured) {
+      // 优先使用结构化路径
+      if (structured) {
+        const structuredResult = buildStructuredSummary(structured);
+        if (structuredResult) return structuredResult;
+      }
+
       const rawMessage = String(message || "").trim();
       if (!rawMessage) {
         return "暂无输出内容";
@@ -1826,23 +2604,8 @@
       );
     }
 
-    function LargeMessagePre({ message, forceExpand }) {
-      const isLarge = message && message.length > 2000;
-      const [expanded, setExpanded] = useState(false);
-      if (!isLarge || expanded || forceExpand) {
-        return h("pre", null, message);
-      }
-      return h(
-        React.Fragment,
-        null,
-        h("div", { className: "log-raw-truncated" },
-          h("pre", null, message.slice(0, 2000)),
-        ),
-        h("button", {
-          className: "log-raw-expand-btn",
-          onClick: (e) => { e.stopPropagation(); setExpanded(true); },
-        }, `展开完整内容（${(message.length / 1024).toFixed(1)} KB）`),
-      );
+    function LargeMessagePre({ message }) {
+      return h("pre", null, message);
     }
 
     function formatMessageSize(len) {
@@ -1851,180 +2614,242 @@
       return null;
     }
 
-    /* =================== Overview Panel =================== */
-    function OverviewPanel({ taskResult, agentStatus, agentOutputs, taskGraph, factsData, scenesData }) {
-      const STAGE_ORDER = ["supervisor", "recon", "mapper", "planner", "execution", "writeup"];
-      const stageLabel = { supervisor: "Supervisor", recon: "Recon", mapper: "Mapper", planner: "Planner", execution: "Execution", writeup: "Writeup" };
+    /* =================== Overview Panel (Enhanced) =================== */
+    function OverviewPanel({ milestones, taskResult, agentStatus, taskGraph, factsData, scenesData, evidenceData, agentOutputs }) {
+      const STAGE_ICONS = {
+        supervisor: "🎯", recon: "🔍", mapper: "🗺️", planner: "📋",
+        execution: "⚡", writeup: "📝",
+      };
+      const STATUS_COLORS = {
+        started: "#3b82f6", completed: "#22c55e", failed: "#ef4444",
+      };
+      const AGENT_STATUS_EMOJI = {
+        idle: "⏸️", running: "🔄", done: "✅", error: "❌",
+      };
 
-      // --- counts ---
-      const tasks = taskGraph?.tasks || [];
-      const tasksDone = tasks.filter(t => t.status === "done" || t.status === "success").length;
-      const flags = tasks.filter(t => t.flag).length;
-      const factsList = Array.isArray(factsData) ? factsData : Object.entries(factsData || {}).map(([k, v]) => ({ key: k, ...(typeof v === "object" ? v : { value: v }) }));
+      const [collapsedSections, setCollapsedSections] = useState({});
+      const toggleSection = (key) => setCollapsedSections(prev => ({ ...prev, [key]: !prev[key] }));
+
       const roundIndex = taskResult?.round_index || 1;
       const maxRounds = taskResult?.max_rounds || 1;
+      const tasks = taskGraph?.tasks || [];
+      const tasksDone = tasks.filter(t => t.status === "done" || t.status === "success").length;
+      const flagsCount = tasks.filter(t => t.flag).length;
+      const agentStatusMap = agentStatus || {};
+      const agentOutputsMap = agentOutputs || {};
 
-      // --- agent message counts ---
-      const agentMsgCounts = {};
-      Object.entries(agentOutputs || {}).forEach(([name, msgs]) => {
-        agentMsgCounts[name] = Array.isArray(msgs) ? msgs.length : 0;
-      });
+      const totalAgents = Object.keys(agentStatusMap).length;
+      const runningAgents = Object.values(agentStatusMap).filter(s => s === "running").length;
+      const doneAgents = Object.values(agentStatusMap).filter(s => s === "done").length;
+      const errorAgents = Object.values(agentStatusMap).filter(s => s === "error").length;
+      const totalMessages = Object.values(agentOutputsMap).reduce((sum, arr) => sum + (Array.isArray(arr) ? arr.length : 0), 0);
 
-      // --- determine stage status ---
-      function stageStatus(stage) {
-        const statusVal = agentStatus?.[stage] || agentStatus?.[stage + "_agent"] || "";
-        if (typeof statusVal === "string") {
-          if (statusVal === "running" || statusVal === "in_progress") return "running";
-          if (statusVal === "done" || statusVal === "completed" || statusVal === "success") return "done";
-          if (statusVal === "error" || statusVal === "failed") return "error";
-        }
-        // Check if any agent in this stage is running
-        const stageAgents = Object.entries(agentStatus || {}).filter(([k]) => k.startsWith(stage));
-        if (stageAgents.some(([, v]) => v === "running" || v === "in_progress")) return "running";
-        if (stageAgents.some(([, v]) => v === "done" || v === "completed")) return "done";
-        return "pending";
+      function fmtTime(ts) {
+        if (!ts) return "";
+        try {
+          const d = new Date(ts);
+          return d.toLocaleTimeString("zh-CN", { hour12: false });
+        } catch { return ts; }
       }
 
-      return React.createElement("div", { className: "overview-panel" },
-        // --- Status Bar ---
-        React.createElement("div", { className: "overview-status-bar" },
-          React.createElement("span", { className: "status-chip" }, `🔄 Round ${roundIndex}/${maxRounds}`),
-          React.createElement("span", { className: "status-chip" }, `🚩 Flags: ${flags}`),
-          React.createElement("span", { className: "status-chip" }, `✅ Tasks: ${tasksDone}/${tasks.length}`),
-          React.createElement("span", { className: "status-chip" }, `🧠 Facts: ${factsList.length}`),
-        ),
+      // --- Collapsible section helper ---
+      function collapsibleSection(key, title, count, children) {
+        const isOpen = !collapsedSections[key];
+        return h("div", { className: "overview-collapsible", key },
+          h("div", {
+            className: "overview-collapsible-header",
+            onClick: () => toggleSection(key),
+            style: { cursor: "pointer", userSelect: "none" },
+          },
+            h("span", { className: `overview-collapsible-arrow ${isOpen ? "open" : ""}` }),
+            h("span", null, title),
+            count != null && h("span", { className: "msg-count-pill" }, count),
+          ),
+          isOpen && children,
+        );
+      }
 
-        // --- Pipeline Progress ---
-        React.createElement("div", { className: "overview-section" },
-          React.createElement("h4", null, "Pipeline Progress"),
-          React.createElement("div", { className: "pipeline-stages" },
-            ...STAGE_ORDER.map((s, i) => {
-              const st = stageStatus(s);
-              return React.createElement(React.Fragment, { key: s },
-                i > 0 && React.createElement("span", { className: "pipeline-arrow" }, "→"),
-                React.createElement("div", { className: `pipeline-stage ${st}` },
-                  React.createElement("span", { className: `stage-dot ${st}` }),
-                  React.createElement("span", null, stageLabel[s]),
-                ),
-              );
-            }),
+      return h("div", { className: "overview-panel" },
+        // === Progress Summary Grid ===
+        h("div", { className: "overview-summary-grid" },
+          h("div", { className: "overview-summary-card" },
+            h("div", { className: "summary-card-value" }, `${roundIndex}/${maxRounds}`),
+            h("div", { className: "summary-card-label" }, "当前轮次"),
+          ),
+          h("div", { className: "overview-summary-card" },
+            h("div", { className: "summary-card-value" }, `${doneAgents}/${totalAgents}`),
+            h("div", { className: "summary-card-label" }, "Agent完成"),
+          ),
+          h("div", { className: "overview-summary-card" },
+            h("div", { className: "summary-card-value" }, String(totalMessages)),
+            h("div", { className: "summary-card-label" }, "总消息数"),
+          ),
+          h("div", { className: "overview-summary-card" },
+            h("div", { className: "summary-card-value" }, `${tasksDone}/${tasks.length}`),
+            h("div", { className: "summary-card-label" }, "任务完成"),
+          ),
+          flagsCount > 0 && h("div", { className: "overview-summary-card" },
+            h("div", { className: "summary-card-value", style: { color: "#22c55e" } }, `🚩 ${flagsCount}`),
+            h("div", { className: "summary-card-label" }, "Flags"),
+          ),
+          errorAgents > 0 && h("div", { className: "overview-summary-card" },
+            h("div", { className: "summary-card-value", style: { color: "#ef4444" } }, `${errorAgents}`),
+            h("div", { className: "summary-card-label" }, "错误Agent"),
           ),
         ),
 
-        // --- Task Graph Table ---
-        tasks.length > 0 && React.createElement("div", { className: "overview-section" },
-          React.createElement("h4", null, `Task Graph (${tasks.length} tasks)`),
-          React.createElement("div", { style: { overflowX: "auto" } },
-            React.createElement("table", { className: "overview-table" },
-              React.createElement("thead", null,
-                React.createElement("tr", null,
-                  React.createElement("th", null, "ID"),
-                  React.createElement("th", null, "Owner"),
-                  React.createElement("th", null, "Stage"),
-                  React.createElement("th", null, "Status"),
-                  React.createElement("th", null, "Flag"),
-                ),
-              ),
-              React.createElement("tbody", null,
-                ...tasks.slice(0, 50).map((t, i) =>
-                  React.createElement("tr", { key: i },
-                    React.createElement("td", null, t.id || t.task_id || `#${i+1}`),
-                    React.createElement("td", null, t.owner || t.agent || "-"),
-                    React.createElement("td", null, t.stage || "-"),
-                    React.createElement("td", null,
-                      React.createElement("span", {
-                        className: `task-status-badge ${t.status || "pending"}`
-                      }, t.status || "pending"),
+        // === Agent Status Matrix ===
+        collapsibleSection("agents", "🤖 Agent 状态矩阵", totalAgents,
+          totalAgents > 0
+            ? h("div", { style: { overflowX: "auto" } },
+                h("table", { className: "agent-matrix-table" },
+                  h("thead", null,
+                    h("tr", null,
+                      h("th", null, "Agent"),
+                      h("th", null, "状态"),
+                      h("th", null, "消息数"),
+                      h("th", null, "最后活动"),
                     ),
-                    React.createElement("td", null, t.flag ? "🚩" : ""),
+                  ),
+                  h("tbody", null,
+                    ...Object.keys(agentStatusMap).sort().map(name => {
+                      const status = agentStatusMap[name] || "idle";
+                      const outputs = agentOutputsMap[name] || [];
+                      const msgCount = Array.isArray(outputs) ? outputs.length : 0;
+                      const lastOutput = Array.isArray(outputs) && outputs.length > 0 ? outputs[outputs.length - 1] : null;
+                      const lastTime = lastOutput?.timestamp ? fmtTime(lastOutput.timestamp) : "-";
+                      return h("tr", { key: name },
+                        h("td", null, name),
+                        h("td", null, `${AGENT_STATUS_EMOJI[status] || "⏸️"} ${status}`),
+                        h("td", null, String(msgCount)),
+                        h("td", null, lastTime),
+                      );
+                    }),
                   ),
                 ),
-              ),
-            ),
-          ),
+              )
+            : h("div", { className: "overview-empty" }, "暂无Agent状态"),
         ),
 
-        // --- Key Facts ---
-        factsList.length > 0 && React.createElement("div", { className: "overview-section" },
-          React.createElement("h4", null, `Key Facts (${factsList.length})`),
-          React.createElement("table", { className: "overview-table" },
-            React.createElement("thead", null,
-              React.createElement("tr", null,
-                React.createElement("th", null, "Type"),
-                React.createElement("th", null, "Key"),
-                React.createElement("th", null, "Value"),
-                React.createElement("th", { style: { width: "80px" } }, "Conf."),
-              ),
-            ),
-            React.createElement("tbody", null,
-              ...factsList
-                .sort((a, b) => (b.confidence || 0) - (a.confidence || 0))
-                .slice(0, 30)
-                .map((f, i) => {
-                  const val = typeof f.value === "object" ? JSON.stringify(f.value) : String(f.value || "");
-                  const conf = f.confidence != null ? f.confidence : 1;
-                  return React.createElement("tr", { key: i },
-                    React.createElement("td", null, f.type || f.category || "-"),
-                    React.createElement("td", null, f.key || "-"),
-                    React.createElement("td", { title: val }, val.length > 60 ? val.slice(0, 60) + "…" : val),
-                    React.createElement("td", null,
-                      React.createElement("div", { className: "confidence-bar" },
-                        React.createElement("div", {
-                          className: "confidence-fill",
-                          style: { width: `${Math.round(conf * 100)}%` },
-                        }),
+        // === Facts Panel ===
+        collapsibleSection("facts", "📋 发现的事实", factsData?.length || 0,
+          factsData && factsData.length > 0
+            ? h("div", { className: "facts-panel-content" },
+                ...(() => {
+                  const grouped = {};
+                  factsData.forEach(f => {
+                    const type = f.type || f.category || "other";
+                    if (!grouped[type]) grouped[type] = [];
+                    grouped[type].push(f);
+                  });
+                  return Object.entries(grouped).map(([type, items]) =>
+                    h("div", { key: type },
+                      h("div", { className: "facts-group-header" }, `${type} (${items.length})`),
+                      ...items.map((f, i) =>
+                        h("div", { className: "fact-item", key: i },
+                          h("span", { className: "fact-key" }, f.key || f.name || f.id || `#${i + 1}`),
+                          h("span", null, " — "),
+                          h("span", null, f.value || f.description || JSON.stringify(f)),
+                          f.confidence != null && h("span", { className: "fact-confidence" }, `${Math.round(f.confidence * 100)}%`),
+                        ),
+                      ),
+                    ),
+                  );
+                })(),
+              )
+            : h("div", { className: "overview-empty" }, "暂无发现"),
+        ),
+
+        // === Evidence Panel ===
+        collapsibleSection("evidence", "🔐 证据/凭证", evidenceData?.length || 0,
+          evidenceData && evidenceData.length > 0
+            ? h("div", { className: "facts-panel-content" },
+                ...evidenceData.map((ev, i) =>
+                  h("div", { className: "fact-item", key: i },
+                    h("span", { className: "fact-key" }, ev.type || ev.name || `证据 #${i + 1}`),
+                    h("span", null, " — "),
+                    h("span", null, ev.value || ev.description || ev.content || JSON.stringify(ev)),
+                  ),
+                ),
+              )
+            : h("div", { className: "overview-empty" }, "暂无证据"),
+        ),
+
+        // === Task Graph Table ===
+        collapsibleSection("taskgraph", "📊 任务图", tasks.length,
+          tasks.length > 0
+            ? h("div", { style: { overflowX: "auto" } },
+                h("table", { className: "agent-matrix-table" },
+                  h("thead", null,
+                    h("tr", null,
+                      h("th", null, "ID"),
+                      h("th", null, "阶段"),
+                      h("th", null, "负责人"),
+                      h("th", null, "状态"),
+                      h("th", null, "描述"),
+                    ),
+                  ),
+                  h("tbody", null,
+                    ...tasks.map((t, i) =>
+                      h("tr", { key: t.id || i },
+                        h("td", null, t.id || `#${i + 1}`),
+                        h("td", null, t.stage || "-"),
+                        h("td", null, t.owner || t.agent || "-"),
+                        h("td", null, t.status || "pending"),
+                        h("td", { style: { maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, t.description || t.title || "-"),
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            : h("div", { className: "overview-empty" }, "暂无任务"),
+        ),
+
+        // === Milestone Timeline ===
+        collapsibleSection("milestones", "📅 里程碑时间线", milestones.length,
+          milestones.length > 0
+            ? h("div", { className: "milestone-timeline" },
+                ...[...milestones].reverse().map((m, i) => {
+                  const icon = STAGE_ICONS[m.stage] || "⚙️";
+                  const color = STATUS_COLORS[m.status] || "#6b7280";
+                  const statusLabel = m.status === "started" ? "开始" : m.status === "completed" ? "完成" : "失败";
+                  return h("div", {
+                    key: i,
+                    className: `milestone-item ${m.status}`,
+                  },
+                    h("div", { className: "milestone-dot-col" },
+                      h("div", {
+                        className: "milestone-dot",
+                        style: { backgroundColor: color },
+                      }),
+                      i < milestones.length - 1 && h("div", { className: "milestone-line" }),
+                    ),
+                    h("div", { className: "milestone-content" },
+                      h("div", { className: "milestone-header" },
+                        h("span", { className: "milestone-icon" }, icon),
+                        h("span", { className: "milestone-stage" }, m.stage),
+                        h("span", {
+                          className: `milestone-status-badge ${m.status}`,
+                          style: { color },
+                        }, statusLabel),
+                        m.round_index > 0 && h("span", { className: "milestone-round" }, `R${m.round_index}`),
+                        h("span", { className: "milestone-time" }, fmtTime(m.timestamp)),
+                      ),
+                      m.summary && h("div", { className: "milestone-summary" }, m.summary),
+                      m.metrics && Object.keys(m.metrics).length > 0 && h("div", { className: "milestone-metrics" },
+                        ...Object.entries(m.metrics).map(([k, v]) =>
+                          h("span", { key: k, className: "metric-tag" }, `${k}: ${v}`),
+                        ),
                       ),
                     ),
                   );
                 }),
-            ),
-          ),
-        ),
-
-        // --- Agent Activity ---
-        Object.keys(agentMsgCounts).length > 0 && React.createElement("div", { className: "overview-section" },
-          React.createElement("h4", null, "Agent Activity"),
-          React.createElement("table", { className: "overview-table" },
-            React.createElement("thead", null,
-              React.createElement("tr", null,
-                React.createElement("th", null, "Agent"),
-                React.createElement("th", null, "Status"),
-                React.createElement("th", null, "Messages"),
-              ),
-            ),
-            React.createElement("tbody", null,
-              ...Object.entries(agentMsgCounts)
-                .sort((a, b) => b[1] - a[1])
-                .map(([name, count]) =>
-                  React.createElement("tr", { key: name },
-                    React.createElement("td", null, name),
-                    React.createElement("td", null,
-                      React.createElement("span", {
-                        className: `stage-dot ${agentStatus?.[name] === "running" ? "running" : agentStatus?.[name] === "done" ? "done" : "pending"}`
-                      }),
-                      " ", agentStatus?.[name] || "idle",
-                    ),
-                    React.createElement("td", null, count),
-                  ),
-                ),
-            ),
-          ),
-        ),
-
-        // --- Scenes/Evidence ---
-        scenesData && Object.keys(scenesData).length > 0 && React.createElement("div", { className: "overview-section" },
-          React.createElement("h4", null, "Evidence / Scenes"),
-          React.createElement("ul", { className: "evidence-list" },
-            ...Object.entries(scenesData).slice(0, 20).map(([k, v]) =>
-              React.createElement("li", { key: k },
-                React.createElement("strong", null, k + ": "),
-                typeof v === "object" ? JSON.stringify(v).slice(0, 100) : String(v).slice(0, 100),
-              ),
-            ),
-          ),
+              )
+            : h("div", { className: "overview-empty" }, "等待工作流启动..."),
         ),
       );
     }
+
 
     function App() {
       // 任务表单、任务列表、当前任务详情、节点状态、日志桶、文件预览和 SSE 连接状态。
@@ -2032,6 +2857,7 @@
       const [target, setTarget] = useState(defaultTarget);
       const [workflowOptions, setWorkflowOptions] = useState(fallbackWorkflowOptions);
       const [workflowId, setWorkflowId] = useState(defaultWorkflowId);
+      const [expectedFlagCount, setExpectedFlagCount] = useState(1);
       const [tasks, setTasks] = useState([]);
       const [activeTaskId, setActiveTaskId] = useState("");
       const [agentStatus, setAgentStatus] = useState(buildIdleAgentStatus);
@@ -2041,6 +2867,8 @@
       const [logFilterMode, setLogFilterMode] = useState("request");
       const [selectedSequenceFilter, setSelectedSequenceFilter] = useState("all");
       const [expandAllLogs, setExpandAllLogs] = useState(false);
+      const [expandedSequenceId, setExpandedSequenceId] = useState(null);
+      const [invocationFilterMode, setInvocationFilterMode] = useState("all");
       const [files, setFiles] = useState([]);
       const [selectedFilePath, setSelectedFilePath] = useState("");
       const [selectedFileContent, setSelectedFileContent] = useState("");
@@ -2051,11 +2879,13 @@
       const [submitting, setSubmitting] = useState(false);
       const [searchQuery, setSearchQuery] = useState("");
       const [displayLimit, setDisplayLimit] = useState(100);
-      const [scrollLocked, setScrollLocked] = useState(true);
+      const [scrollLocked, setScrollLocked] = useState(false);
       const [rightPanelTab, setRightPanelTab] = useState("overview");
       const [taskGraph, setTaskGraph] = useState({});
       const [factsData, setFactsData] = useState([]);
       const [scenesData, setScenesData] = useState([]);
+      const [evidenceData, setEvidenceData] = useState([]);
+      const [milestones, setMilestones] = useState([]);
       // 保存当前 SSE 连接实例，便于任务切换或组件卸载时主动关闭旧连接。
       const eventSourceRef = useRef(null);
       // 已处理 event_id 去重集合，避免 snapshot 历史数据和 SSE 增量事件重复追加。
@@ -2155,6 +2985,81 @@
 
         return { globalLogs, logsByAgent, sequenceIdsByAgent };
       }, [agentOutputs]);
+
+      // ── 按调用次序 (sequence_id) 分组的 Agent 调用列表 ──
+      const invocations = useMemo(() => {
+        const globalLogs = sequencedAgentOutputs.globalLogs || [];
+        if (!globalLogs.length) return [];
+
+        const groups = [];
+        let currentGroup = null;
+
+        globalLogs.forEach((item) => {
+          const seqId = item.sequence_id;
+          if (!currentGroup || currentGroup.sequence_id !== seqId) {
+            currentGroup = {
+              sequence_id: seqId,
+              agent_name: item.agent_name,
+              messages: [],
+              firstTimestamp: item.timestamp,
+              lastTimestamp: item.timestamp,
+            };
+            groups.push(currentGroup);
+          }
+          currentGroup.messages.push(item);
+          currentGroup.lastTimestamp = item.timestamp;
+        });
+
+        // 为每个调用提取摘要和结构化统计
+        groups.forEach((group) => {
+          const msgs = group.messages;
+          // 优先从 ResultMessage 提取最终结论
+          let summary = "";
+          for (let i = msgs.length - 1; i >= 0; i--) {
+            const msgType = getLogMessageType(msgs[i].message);
+            if (msgType === "ResultMessage") {
+              summary = buildResultSummary(msgs[i].message);
+              break;
+            }
+          }
+          // 没有 ResultMessage 则从最后一条 AssistantMessage 提取
+          if (!summary) {
+            for (let i = msgs.length - 1; i >= 0; i--) {
+              const msgType = getLogMessageType(msgs[i].message);
+              if (msgType === "AssistantMessage") {
+                summary = buildAssistantSummaryFromContent(getLogContentBlock(msgs[i].message));
+                break;
+              }
+            }
+          }
+          group.summary = summary || "执行中...";
+          group.messageCount = msgs.length;
+          // 状态推断
+          const status = agentStatus[group.agent_name] || "idle";
+          const hasResult = msgs.some((m) => getLogMessageType(m.message) === "ResultMessage");
+          group.status = hasResult ? "done" : status;
+
+          // 结构化统计：汇总 token 用量和工具调用次数
+          let totalInputTokens = 0;
+          let totalOutputTokens = 0;
+          let toolCallCount = 0;
+          msgs.forEach((m) => {
+            if (m.structured?.event === "llm_response") {
+              const usage = m.structured.payload?.usage || {};
+              totalInputTokens += (usage.prompt_tokens || usage.input_tokens || 0);
+              totalOutputTokens += (usage.completion_tokens || usage.output_tokens || 0);
+            }
+            if (m.structured?.event === "tool_call") {
+              toolCallCount += 1;
+            }
+          });
+          group.totalInputTokens = totalInputTokens;
+          group.totalOutputTokens = totalOutputTokens;
+          group.toolCallCount = toolCallCount;
+        });
+
+        return groups;
+      }, [sequencedAgentOutputs, agentStatus]);
 
       const nodes = useMemo(
         // 基于固定节点模板 + 当前节点运行态/选中态，生成 ReactFlow 节点数组。
@@ -2384,6 +3289,8 @@
             setTaskGraph(snapshot.task_graph || {});
             setFactsData(Array.isArray(snapshot.facts) ? snapshot.facts : []);
             setScenesData(Array.isArray(snapshot.scenes) ? snapshot.scenes : []);
+            setEvidenceData(Array.isArray(snapshot.evidence) ? snapshot.evidence : []);
+            setMilestones(Array.isArray(snapshot.milestones) ? snapshot.milestones : []);
 
             if (eventSourceRef.current) {
               eventSourceRef.current.close();
@@ -2459,6 +3366,8 @@
                     round_index: payload.data.round || current.round_index,
                     max_rounds: payload.data.max_rounds || current.max_rounds,
                   }));
+                } else if (payload.event_name === "workflow_milestone" && payload.data?.milestone) {
+                  setMilestones((prev) => [...prev, payload.data.milestone]);
                 } else if (payload.event_name === "run_finished") {
                   // 任务成功结束 -> 更新 flag/状态，刷新左侧任务卡片，并关闭 SSE。
                   setTaskResult((current) => ({
@@ -2532,6 +3441,7 @@
                   round_index: payload.round_index,
                   timestamp: payload.timestamp,
                   message: payload.message || "",
+                  structured: payload.structured || null,
                 });
                 if (!sseFlushTimerRef.current) {
                   sseFlushTimerRef.current = setTimeout(() => {
@@ -2548,6 +3458,7 @@
                             round_index: item.round_index,
                             timestamp: item.timestamp,
                             message: item.message,
+                            structured: item.structured,
                           },
                         ];
                       }
@@ -2586,9 +3497,9 @@
       const sequenceScopedLogs = selectedSequenceFilter === "all"
         ? baseLogs
         : baseLogs.filter((item) => Number(item.sequence_id) === Number(selectedSequenceFilter));
-      const requestSelectedLogs = sequenceScopedLogs.filter((item) => isRequestLog(item.message));
-      const responseSelectedLogs = sequenceScopedLogs.filter((item) => isResponseLog(item.message));
-      const toolResultSelectedLogs = sequenceScopedLogs.filter((item) => isToolResultLog(item.message));
+      const requestSelectedLogs = sequenceScopedLogs.filter((item) => isRequestLog(item.message, item.structured));
+      const responseSelectedLogs = sequenceScopedLogs.filter((item) => isResponseLog(item.message, item.structured));
+      const toolResultSelectedLogs = sequenceScopedLogs.filter((item) => isToolResultLog(item.message, item.structured));
       const selectedLogs = logFilterMode === "all"
         ? sequenceScopedLogs
         : logFilterMode === "tool_result"
@@ -2600,7 +3511,7 @@
       const searchFilteredLogs = searchQuery.trim()
         ? selectedLogs.filter((item) => {
             const q = searchQuery.trim().toLowerCase();
-            return buildLogSummary(item.message).toLowerCase().includes(q)
+            return buildLogSummary(item.message, item.structured).toLowerCase().includes(q)
               || String(item.message || "").toLowerCase().includes(q);
           })
         : selectedLogs;
@@ -2650,6 +3561,7 @@
               task_name: taskName.trim() || target.trim() || defaultTaskName,
               target,
               workflow: workflowId,
+              expected_flag_count: Math.max(1, Number(expectedFlagCount) || 1),
             }),
           });
           const payload = await response.json();
@@ -2735,20 +3647,9 @@
         setSearchQuery("");
       }, [activeTaskId, selectedAgentName, logScopeMode, logFilterMode, selectedSequenceFilter]);
 
-      // 滚动锚定：新消息到达时自动滚到底部
-      useEffect(() => {
-        if (!scrollLocked) return;
-        const el = logListRef.current;
-        if (el) {
-          requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; });
-        }
-      }, [agentOutputs, scrollLocked]);
+      // 滚动锚定已禁用，消息默认从顶部开始显示
 
-      const handleLogScroll = useCallback((event) => {
-        const el = event.target;
-        const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
-        setScrollLocked(atBottom);
-      }, []);
+      const handleLogScroll = useCallback(() => {}, []);
 
       function renderTaskCard(task) {
         // 左侧任务卡片：展示任务名、目标、轮次、flag、创建时间，以及终止/删除按钮。
@@ -2843,74 +3744,68 @@
             ref: contentGridRef,
             style: contentGridStyle,
           },
+          // ── 左栏：对话式调用列表 ──
           h(
             "section",
             { className: "workspace-panel" },
-            h(
-              "section",
-              { className: "graph-panel" },
-              h(
-                ReactFlow,
-                {
-                  nodes,
-                  edges,
-                  nodeTypes,
-                  onNodeClick: (event, node) => {
-                    event.stopPropagation();
-                    setSelectedAgentName(node.id);
-                  },
-                  nodesDraggable: false,
-                  nodesConnectable: false,
-                  panOnDrag: [1, 2],
-                  panOnScroll: true,
-                  fitView: true,
-                  minZoom: 0.3,
-                  maxZoom: 1.4,
-                },
-                h(Background, { color: "#b7c5bf", gap: 28 }),
-                h(Controls, null),
-              ),
+            h("div", { className: "chat-list-header" },
+              h("h2", null, "Agent 调用记录 ", h("span", { className: "panel-msg-count" }, invocations.length)),
+              h("p", null, `共 ${invocations.length} 次调用，${sequencedAgentOutputs.globalLogs.length} 条消息`),
             ),
-            h(
-              "section",
-              { className: "file-viewer-panel" },
-              h(
-                "div",
-                { className: "panel-head" },
-                h("h2", null, "拓扑/节点文件"),
-                h("p", null, "底部小面板，滚动左侧文件列表即可快速切换"),
-              ),
-              h(
-                "div",
-                { className: "file-section" },
-                h(
-                  "div",
-                  { className: "file-layout" },
-                  h(
-                    "div",
-                    { className: "file-list" },
-                    files.length
-                      ? files.map((file) =>
-                          h(
-                            "button",
-                            {
-                              key: file.file_path,
-                              type: "button",
-                              className: `file-item ${selectedFilePath === file.file_path ? "is-active" : ""}`,
-                              onClick: () => openFile(file.file_path).catch((error) => alert(error.message || String(error))),
-                            },
-                            `${file.file_kind || "file"}\n${file.file_path}`,
+            h("div", { className: "chat-list-scroll", ref: logListRef },
+              invocations.length
+                ? invocations
+                    .filter((inv) => {
+                      if (!searchQuery.trim()) return true;
+                      const q = searchQuery.trim().toLowerCase();
+                      return inv.agent_name.toLowerCase().includes(q)
+                        || inv.summary.toLowerCase().includes(q)
+                        || inv.messages.some((m) => String(m.message || "").toLowerCase().includes(q));
+                    })
+                    .map((inv) => {
+                      const isSelected = expandedSequenceId === inv.sequence_id;
+                      const STATUS_EMOJI = { done: "✅", running: "🔄", error: "❌", idle: "⏸️" };
+                      const statusEmoji = STATUS_EMOJI[inv.status] || "⏸️";
+                      const AGENT_COLORS = ["#0f8a5f", "#3367d6", "#e67e22", "#8e44ad", "#c0392b", "#16a085", "#2c3e50"];
+                      const agentDisplayName = formatAgentDisplayName(inv.agent_name);
+                      const avatarColor = AGENT_COLORS[Math.abs(inv.agent_name.split("").reduce((a, c) => a + c.charCodeAt(0), 0)) % AGENT_COLORS.length];
+                      const avatarLetter = agentDisplayName.charAt(0).toUpperCase();
+
+                      return h("div", {
+                        key: `chat-${inv.sequence_id}`,
+                        className: `chat-bubble-row ${isSelected ? "is-selected" : ""}`,
+                        onClick: () => {
+                          setExpandedSequenceId(isSelected ? null : inv.sequence_id);
+                          setInvocationFilterMode("all");
+                          setSelectedAgentName(inv.agent_name);
+                        },
+                      },
+                        h("div", {
+                          className: "chat-avatar",
+                          style: { background: avatarColor },
+                        }, avatarLetter),
+                        h("div", { className: "chat-bubble" },
+                          h("div", { className: "chat-bubble-header" },
+                            h("span", { className: "chat-agent-name" }, `${statusEmoji} ${agentDisplayName}`),
+                            h("span", { className: "chat-bubble-time" }, (() => {
+                              try { return new Date(inv.firstTimestamp).toLocaleTimeString("zh-CN", { hour12: false }); } catch { return ""; }
+                            })()),
                           ),
-                        )
-                      : h("p", { className: "empty-detail" }, "暂无文件更新"),
-                  ),
-                  h(
-                    "div",
-                    { className: "file-content" },
-                    h("pre", null, selectedFileContent || "未选择文件"),
-                  ),
-                ),
-              ),
+                          h("div", { className: "chat-bubble-summary" }, inv.summary),
+                          h("div", { className: "chat-bubble-badges" },
+                            h("span", { className: `chat-status-dot ${inv.status}` }),
+                            h("span", { className: "log-duration-badge" }, `${inv.messageCount}条`),
+                            inv.toolCallCount > 0
+                              ? h("span", { className: "log-duration-badge" }, `🔧×${inv.toolCallCount}`)
+                              : null,
+                            (inv.totalInputTokens > 0 || inv.totalOutputTokens > 0)
+                              ? h("span", { className: "log-token-usage-badge" }, `🪙 ${inv.totalInputTokens}→${inv.totalOutputTokens}`)
+                              : null,
+                          ),
+                        ),
+                      );
+                    })
+                : h("p", { className: "empty-detail" }, "当前任务暂时还没有任何 Agent 调用记录。"),
             ),
           ),
           !isNarrowLayout
@@ -2922,250 +3817,189 @@
                 "aria-orientation": "vertical",
               })
             : null,
+          // ── 右栏：选中调用的详情 ──
           h(
             "aside",
             { className: "detail-panel" },
-            // --- Tab Bar ---
-            h("div", { className: "detail-panel-tabs" },
-              h("button", {
-                className: `detail-panel-tab ${rightPanelTab === "overview" ? "is-active" : ""}`,
-                onClick: () => setRightPanelTab("overview"),
-              }, "📊 概览"),
-              h("button", {
-                className: `detail-panel-tab ${rightPanelTab === "messages" ? "is-active" : ""}`,
-                onClick: () => setRightPanelTab("messages"),
-              }, "💬 消息"),
-            ),
-            // --- Overview Tab ---
-            rightPanelTab === "overview" && h(OverviewPanel, {
-              taskResult,
-              agentStatus,
-              agentOutputs,
-              taskGraph,
-              factsData,
-              scenesData,
-            }),
-            // --- Messages Tab ---
-            rightPanelTab === "messages" && h(
-	              "section",
-	              { className: "agent-output-panel" },
-	              h(
-	                "div",
-	                { className: "panel-head" },
-	                h(
-	                  "div",
-	                  { className: "panel-head-row" },
-	                  h(
-	                    "div",
-	                    { className: "panel-head-copy" },
-	                    h("h2", null, logScopeTitle),
-	                    h("p", null, logFilterSummaryText),
-	                  ),
-	                  h(
-	                    "div",
-	                    { className: "panel-head-actions" },
-	                    h(
-	                      "div",
-	                      { className: "log-filter-toggle" },
-	                      h(
-	                        "select",
-	                        {
-	                          className: "log-sequence-select",
-	                          value: selectedSequenceFilter,
-	                          onChange: (event) => setSelectedSequenceFilter(event.target.value),
-	                          title: "按序号过滤消息",
-	                        },
-	                        [
-	                          h("option", { key: "all", value: "all" }, `全部序号 ${baseLogs.length}`),
-	                          ...availableSequenceIds.map((sequenceId) =>
-	                            h("option", { key: String(sequenceId), value: String(sequenceId) }, `序号 ${sequenceId}`)
-	                          ),
-	                        ],
-	                      ),
-	                    ),
-	                    h(
-	                      "div",
-	                      { className: "log-filter-toggle" },
-	                      h(
-	                        "button",
-	                        {
-	                          type: "button",
-	                          className: `log-filter-button ${logScopeMode === "selected" ? "is-active" : ""}`,
-	                          onClick: () => setLogScopeMode("selected"),
-	                        },
-	                        "当前节点",
-	                      ),
-	                      h(
-	                        "button",
-	                        {
-	                          type: "button",
-	                          className: `log-filter-button ${logScopeMode === "global" ? "is-active" : ""}`,
-	                          onClick: () => setLogScopeMode("global"),
-	                        },
-	                        "全局消息",
-	                      ),
-	                    ),
-	                    h(
-	                      "div",
-	                      { className: "log-filter-toggle" },
-	                      h(
-	                        "button",
-	                        {
-	                          type: "button",
-	                          className: `log-filter-button ${expandAllLogs ? "is-active" : ""}`,
-	                          onClick: () => setExpandAllLogs((current) => !current),
-	                        },
-	                        expandAllLogs ? "全部收起" : "全部展开",
-	                      ),
-	                      h(
-	                        "button",
-	                        {
-	                          type: "button",
-	                          className: `scroll-anchor-btn ${scrollLocked ? "is-locked" : ""}`,
-	                          onClick: () => {
-	                            setScrollLocked((v) => !v);
-	                            if (!scrollLocked && logListRef.current) {
-	                              requestAnimationFrame(() => {
-	                                logListRef.current.scrollTop = logListRef.current.scrollHeight;
-	                              });
-	                            }
-	                          },
-	                        },
-	                        scrollLocked ? "🔒 锁定底部" : "🔓 自由浏览",
-	                      ),
-	                    ),
-	                    h(
-	                      "div",
-	                      { className: "log-filter-toggle" },
-	                      h(
-	                        "button",
-	                        {
-	                          type: "button",
-	                          className: `log-filter-button ${logFilterMode === "request" ? "is-active" : ""}`,
-	                          onClick: () => setLogFilterMode("request"),
-	                        },
-	                        `请求消息 ${requestSelectedLogs.length}`,
-	                      ),
-	                      h(
-	                        "button",
-	                        {
-	                          type: "button",
-	                          className: `log-filter-button ${logFilterMode === "response" ? "is-active" : ""}`,
-	                          onClick: () => setLogFilterMode("response"),
-	                        },
-	                        `响应输出消息 ${responseSelectedLogs.length}`,
-	                      ),
-	                      h(
-	                        "button",
-	                        {
-	                          type: "button",
-	                          className: `log-filter-button ${logFilterMode === "tool_result" ? "is-active" : ""}`,
-	                          onClick: () => setLogFilterMode("tool_result"),
-	                        },
-	                        `MCP执行结果消息 ${toolResultSelectedLogs.length}`,
-	                      ),
-	                      h(
-	                        "button",
-	                        {
-	                          type: "button",
-	                          className: `log-filter-button ${logFilterMode === "all" ? "is-active" : ""}`,
-	                          onClick: () => setLogFilterMode("all"),
-	                        },
-	                        `所有消息 ${baseLogs.length}`,
-	                      ),
-	                    ),
-	                  ),
-	                ),
-	              ),
-	              h(
-	                "div",
-	                { className: "log-search-bar" },
-	                h("input", {
-	                  className: "log-search-input",
-	                  type: "text",
-	                  placeholder: "搜索日志内容（关键字过滤）...",
-	                  value: searchQuery,
-	                  onChange: (event) => {
-	                    setSearchQuery(event.target.value);
-	                    setDisplayLimit(100);
-	                  },
-	                }),
-	              ),
-	              h(
-	                "div",
-	                { className: "agent-log-list", ref: logListRef, onScroll: handleLogScroll },
-	                hasMoreLogs
-	                  ? h(
-	                      "div",
-	                      { className: "load-more-bar" },
-	                      h(
-	                        "button",
-	                        {
-	                          type: "button",
-	                          className: "load-more-btn",
-	                          onClick: () => setDisplayLimit((v) => v + 200),
-	                        },
-	                        `加载更早的消息（还有 ${totalFilteredCount - displayLimit} 条）`,
-	                      ),
-	                    )
-	                  : null,
-	                displayedLogs.length
-	                  ? displayedLogs.map((item, index) =>
-	                      h(
-	                        "details",
-	                        {
-	                          className: "agent-log-card",
-	                          key: `${logScopeMode}-${item.event_id || item.timestamp}-${index}`,
-	                          open: expandAllLogs ? true : undefined,
-	                        },
-	                        h(
-	                          "summary",
-	                          { className: "agent-log-summary" },
-	                          h(
-	                            "div",
-	                            { className: "log-meta-row" },
-	                            h(
-	                              "div",
-	                              { className: "log-meta-left" },
-	                              h("span", { className: "log-message-index" }, `序号 ${item.sequence_id || 0}`),
-	                              logScopeMode === "global"
-	                                ? h("span", { className: "log-agent-pill" }, formatAgentDisplayName(item.agent_name))
-	                                : null,
-	                              h("span", null, `round ${item.round_index}`),
-	                              getLogMessageType(item.message)
-	                                ? h("span", { className: "log-type-pill" }, getLogMessageType(item.message))
-	                                : null,
-	                              (() => {
-	                                const sz = formatMessageSize(String(item.message || "").length);
-	                                return sz ? h("span", { className: `log-size-badge ${sz.cls}` }, sz.text) : null;
-	                              })(),
-	                            ),
-	                            h("span", null, item.timestamp),
-	                          ),
-	                          h(
-	                            "div",
-	                            { className: "log-simple-row" },
-	                            h("div", { className: "log-simple-text" }, buildLogSummary(item.message)),
-	                            h("span", { className: "log-mode-pill" }, "点开原始版"),
-	                          ),
-	                        ),
-	                        h(
-	                          "div",
-	                          { className: "log-raw-wrap" },
-	                          h("div", { className: "log-raw-label" }, "原始版"),
-	                          h(LargeMessagePre, { message: item.message, forceExpand: expandAllLogs }),
-	                        ),
-	                      ),
-	                    )
-	                  : h(
-	                      "p",
-	                      { className: "empty-detail" },
-	                      searchQuery.trim()
-	                        ? `没有匹配"${searchQuery.trim()}"的消息。`
-	                        : emptyLogFilterText,
-	                    ),
-	              ),
-	            ),
+            (() => {
+              // 找到选中的 invocation
+              const selectedInv = expandedSequenceId !== null
+                ? invocations.find((inv) => inv.sequence_id === expandedSequenceId)
+                : null;
+
+              if (!selectedInv) {
+                return h(
+                  "section",
+                  { className: "agent-output-panel" },
+                  h("div", { style: { display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: "var(--ink-light)", fontSize: "14px" } },
+                    "← 点击左侧调用记录查看详情",
+                  ),
+                );
+              }
+
+              const STATUS_EMOJI = { done: "✅", running: "🔄", error: "❌", idle: "⏸️" };
+              const statusEmoji = STATUS_EMOJI[selectedInv.status] || "⏸️";
+
+              // 过滤消息
+              const filteredMessages = selectedInv.messages.filter((item) => {
+                if (invocationFilterMode === "all") return true;
+                if (invocationFilterMode === "request") return isRequestLog(item.message, item.structured);
+                if (invocationFilterMode === "response") return isResponseLog(item.message, item.structured);
+                if (invocationFilterMode === "tool_result") return isToolResultLog(item.message, item.structured);
+                return true;
+              });
+
+              return h(
+                "section",
+                { className: "agent-output-panel" },
+                // ── Header ──
+                h(
+                  "div",
+                  { className: "panel-head" },
+                  h(
+                    "div",
+                    { className: "panel-head-row" },
+                    h(
+                      "div",
+                      { className: "panel-head-copy" },
+                      h("h2", null,
+                        `${statusEmoji} #${selectedInv.sequence_id} ${formatAgentDisplayName(selectedInv.agent_name)}`,
+                        h("span", { className: "panel-msg-count" }, selectedInv.messageCount),
+                      ),
+                      h("p", null,
+                        `${selectedInv.messageCount}条消息`,
+                        selectedInv.toolCallCount > 0 ? ` · 🔧×${selectedInv.toolCallCount}` : "",
+                        (selectedInv.totalInputTokens > 0 || selectedInv.totalOutputTokens > 0)
+                          ? ` · 🪙 ${selectedInv.totalInputTokens}→${selectedInv.totalOutputTokens}`
+                          : "",
+                      ),
+                    ),
+                    h(
+                      "div",
+                      { className: "panel-head-actions" },
+                      h(
+                        "div",
+                        { className: "log-filter-toggle" },
+                        h("button", {
+                          type: "button",
+                          className: `log-filter-button ${invocationFilterMode === "all" ? "is-active" : ""}`,
+                          onClick: () => setInvocationFilterMode("all"),
+                        }, "全部"),
+                        h("button", {
+                          type: "button",
+                          className: `log-filter-button ${invocationFilterMode === "request" ? "is-active" : ""}`,
+                          onClick: () => setInvocationFilterMode("request"),
+                        }, "请求"),
+                        h("button", {
+                          type: "button",
+                          className: `log-filter-button ${invocationFilterMode === "response" ? "is-active" : ""}`,
+                          onClick: () => setInvocationFilterMode("response"),
+                        }, "响应"),
+                        h("button", {
+                          type: "button",
+                          className: `log-filter-button ${invocationFilterMode === "tool_result" ? "is-active" : ""}`,
+                          onClick: () => setInvocationFilterMode("tool_result"),
+                        }, "工具结果"),
+                      ),
+                    ),
+                  ),
+                ),
+                // ── Messages ──
+                h(
+                  "div",
+                  { className: "agent-log-list" },
+                  filteredMessages.length
+                    ? filteredMessages.map((item, index) => {
+                        const tokenBadge = (() => {
+                          try {
+                            const metaStr = extractLogFieldValue(item.message, "meta");
+                            if (metaStr) {
+                              const meta = typeof metaStr === "string" ? JSON.parse(metaStr) : metaStr;
+                              const usage = meta?.usage;
+                              if (usage && (usage.input_tokens || usage.output_tokens)) {
+                                const inp = usage.input_tokens || 0;
+                                const out = usage.output_tokens || 0;
+                                return h("span", { className: "log-token-badge" }, `🪙 ${inp}→${out}`);
+                              }
+                            }
+                          } catch {}
+                          return null;
+                        })();
+
+                        const eventCssClass = getStructuredEventClass(item.structured);
+                        const eventIcon = item.structured?.event ? (STRUCTURED_EVENT_ICONS[item.structured.event] || "") : "";
+                        const eventLabel = item.structured?.event ? (STRUCTURED_EVENT_LABELS[item.structured.event] || "") : "";
+
+                        const structuredTokenBadge = (() => {
+                          if (item.structured?.event === "llm_response") {
+                            const usage = item.structured.payload?.usage || {};
+                            const inp = usage.prompt_tokens || usage.input_tokens || 0;
+                            const out = usage.completion_tokens || usage.output_tokens || 0;
+                            if (inp || out) {
+                              return h("span", { className: "log-token-usage-badge" }, `🪙 ${inp}→${out}`);
+                            }
+                          }
+                          return tokenBadge;
+                        })();
+
+                        const durationBadge = (() => {
+                          if (item.structured?.event === "tool_result") {
+                            const ms = item.structured.payload?.duration_ms || item.structured.meta?.duration_ms;
+                            if (ms) {
+                              return h("span", { className: "log-duration-badge" }, `⏱ ${(Number(ms) / 1000).toFixed(1)}s`);
+                            }
+                          }
+                          return null;
+                        })();
+
+                        return h(
+                          "details",
+                          {
+                            key: `detail-msg-${selectedInv.sequence_id}-${item.event_id || index}`,
+                            className: `agent-log-card ${eventCssClass}`,
+                          },
+                          h(
+                            "summary",
+                            { className: "agent-log-summary" },
+                            h(
+                              "div",
+                              { className: "log-meta-row" },
+                              h(
+                                "div",
+                                { className: "log-meta-left" },
+                                h("span", { className: "log-message-index" }, `${index + 1}/${filteredMessages.length}`),
+                                eventLabel
+                                  ? h("span", { className: `log-event-type-pill ${eventCssClass}` }, `${eventIcon} ${eventLabel}`)
+                                  : (getLogMessageType(item.message)
+                                      ? h("span", { className: "log-type-pill" }, getLogMessageType(item.message))
+                                      : null),
+                                (() => {
+                                  const sz = formatMessageSize(String(item.message || "").length);
+                                  return sz ? h("span", { className: `log-size-badge ${sz.cls}` }, sz.text) : null;
+                                })(),
+                                structuredTokenBadge,
+                                durationBadge,
+                              ),
+                              h("span", null, item.timestamp),
+                            ),
+                            h(
+                              "div",
+                              { className: "log-simple-row" },
+                              h("div", { className: "log-simple-text" }, buildLogSummary(item.message, item.structured)),
+                              h("span", { className: "log-mode-pill" }, "点击展开"),
+                            ),
+                          ),
+                          h(
+                            "div",
+                            { className: "log-raw-wrap" },
+                            h(LargeMessagePre, { message: item.message }),
+                          ),
+                        );
+                      })
+                    : h("p", { className: "empty-detail" }, "当前过滤条件下没有消息"),
+                ),
+              );
+            })(),
           ),
         );
       }
@@ -3205,6 +4039,17 @@
               value: target,
               onChange: (event) => setTarget(event.target.value),
               placeholder: "优先输入 IP / IP:Port / URL，也可输入任务描述",
+            }),
+            h("input", {
+              className: "text-input",
+              type: "number",
+              min: "1",
+              step: "1",
+              value: expectedFlagCount,
+              onChange: (event) => setExpectedFlagCount(Math.max(1, parseInt(event.target.value) || 1)),
+              placeholder: "预计 Flag 数",
+              style: { width: "120px", flexShrink: 0 },
+              title: "预计需要获取的 Flag 数量，系统达到该数量后自动停止",
             }),
             h(
               "select",

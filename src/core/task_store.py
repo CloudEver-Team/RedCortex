@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
 import threading
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Dict, List
 
 from src.core.project_paths import DEFAULT_TASK_DATA_ROOT
@@ -30,10 +32,22 @@ def _read_task_index() -> Dict[str, Dict[str, Any]]:
 def _write_task_index(task_index: Dict[str, Dict[str, Any]]) -> None:
     """把完整任务索引原子式重写回磁盘，目录缺失时先创建父目录。"""
     TASK_DATA_ROOT.mkdir(parents=True, exist_ok=True)
-    TASK_INDEX_FILE.write_text(
+    _atomic_write_text(
+        TASK_INDEX_FILE,
         json.dumps(task_index, ensure_ascii=False, indent=2),
-        encoding="utf-8",
     )
+
+
+def _atomic_write_text(target_path: Path, content: str) -> None:
+    """原子式覆盖文本文件，避免并发读取时读到半截 JSON。"""
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = target_path.with_name(f".{target_path.name}.tmp-{os.getpid()}-{threading.get_ident()}")
+    try:
+        tmp_path.write_text(content, encoding="utf-8")
+        os.replace(tmp_path, target_path)
+    finally:
+        if tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
 
 
 def upsert_task(task_id: str, task_payload: Dict[str, Any]) -> Dict[str, Any]:

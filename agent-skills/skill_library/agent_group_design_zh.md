@@ -2,7 +2,7 @@
 
 ## 信息收集 Agent 群（information-gathering）
 - IG-01-asset-recon-discovery: 资产发现、暴露面盘点、外部侦察
-- IG-02-important-field-extraction: 有价值字段提取
+- IG-02-traffic-protocol-analysis: 流量与协议分析（DNS/HTTP/TLS/NetFlow/Zeek）
 - IG-03-log-forensics-hunting: 日志分析、取证调查、威胁狩猎
 - IG-04-config-baseline-audit: 配置审计、基线核查、权限与策略评估
 - IG-05-threat-modeling-intel: 威胁建模与情报整理

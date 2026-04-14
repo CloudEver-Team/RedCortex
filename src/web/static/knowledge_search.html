@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>知识库检索</title>
+  <style>
+    :root {
+      --bg: #f4efe4;
+      --panel: rgba(255, 252, 246, 0.92);
+      --ink: #16231f;
+      --muted: #68766f;
+      --line: #d9d1c1;
+      --accent: #165fbe;
+      --accent-2: #0f8a5f;
+      --error: #be3d27;
+      --shadow: 0 20px 48px rgba(22, 35, 31, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      min-height: 100%;
+      height: 100%;
+      background:
+        radial-gradient(circle at top left, #d2ead8, transparent 28%),
+        radial-gradient(circle at top right, #f1ddbf, transparent 22%),
+        linear-gradient(180deg, #f8f4ec 0%, #e9f0ea 100%);
+      color: var(--ink);
+      font-family: "Trebuchet MS", "Avenir Next", sans-serif;
+    }
+
+    .page {
+      width: 100%;
+      min-height: 100dvh;
+      height: 100dvh;
+      padding: 18px;
+      display: grid;
+      grid-template-columns: minmax(320px, 25%) minmax(0, 75%);
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    .search-panel, .result-panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 28px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+      min-height: 0;
+    }
+
+    .ghost-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 42px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 700;
+      background: #fcfaf4;
+    }
+
+    .search-panel {
+      padding: 20px;
+      display: grid;
+      grid-template-rows: auto auto 1fr;
+      gap: 16px;
+      height: 100%;
+      overflow: auto;
+    }
+
+    .search-head {
+      display: grid;
+      gap: 10px;
+    }
+
+    .search-head h1 {
+      margin: 0;
+      font-size: 30px;
+      letter-spacing: -0.05em;
+    }
+
+    .search-head p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.65;
+    }
+
+    .search-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .search-form {
+      display: grid;
+      gap: 14px;
+    }
+
+    .field {
+      display: grid;
+      gap: 6px;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+
+    .input, .textarea, .select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 12px 14px;
+      font: inherit;
+      font-size: 14px;
+      color: var(--ink);
+      background: #fffdf8;
+      outline: none;
+    }
+
+    .textarea {
+      min-height: 180px;
+      resize: vertical;
+      line-height: 1.5;
+    }
+
+    .input:focus, .textarea:focus, .select:focus {
+      border-color: var(--accent-2);
+      box-shadow: 0 0 0 3px rgba(15, 138, 95, 0.14);
+    }
+
+    .row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: end;
+    }
+
+    .row .field {
+      flex: 1 1 200px;
+    }
+
+    .run-button {
+      border: none;
+      border-radius: 16px;
+      min-height: 46px;
+      padding: 0 18px;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 800;
+      color: #fcfaf4;
+      background: linear-gradient(135deg, #13231f 0%, #165fbe 100%);
+      cursor: pointer;
+    }
+
+    .run-button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .hint {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .status {
+      min-height: 22px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .status.error {
+      color: var(--error);
+    }
+
+    .result-panel {
+      padding: 18px 20px;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: 14px;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .result-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 2px 4px 0;
+    }
+
+    .result-head h2 {
+      margin: 0;
+      font-size: 24px;
+      letter-spacing: -0.05em;
+    }
+
+    .result-head p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.55;
+      max-width: 720px;
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: 14px;
+      align-items: stretch;
+      min-height: 0;
+      height: 100%;
+    }
+
+    .result-column {
+      min-width: 0;
+      display: grid;
+      gap: 12px;
+      min-height: 0;
+    }
+
+    .result-column.main {
+      grid-row: 1 / span 2;
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: #fffdf8;
+      overflow: hidden;
+    }
+
+    .card-head {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+      background: #f6f1e6;
+    }
+
+    .card-head h2, .card-head h3 {
+      margin: 0;
+      font-size: 15px;
+      letter-spacing: -0.03em;
+    }
+
+    .card-head p {
+      margin: 5px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .card-body {
+      padding: 14px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .documents-card,
+    .documents-card .card-body {
+      min-height: 0;
+      height: 100%;
+    }
+
+    .badge-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      padding: 0 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fff;
+      background: var(--accent);
+    }
+
+    .doc-card {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: #fffdf8;
+      overflow: hidden;
+    }
+
+    #documents {
+      overflow: auto;
+      align-content: start;
+    }
+
+    .doc-meta {
+      display: grid;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .doc-path {
+      color: var(--ink);
+      font-weight: 700;
+      word-break: break-all;
+    }
+
+    .doc-reason {
+      color: var(--accent-2);
+      font-weight: 700;
+    }
+
+    .doc-content {
+      margin: 0;
+      padding: 14px;
+      border-top: 1px solid var(--line);
+      background: #13231f;
+      color: #f5f1e8;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 12px;
+      line-height: 1.58;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      max-height: none;
+    }
+
+    .json-view {
+      margin: 0;
+      padding: 14px;
+      background: #f7f3ea;
+      color: #20322d;
+      border-radius: 16px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 12px;
+      line-height: 1.56;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      min-height: 240px;
+      max-height: calc(100dvh - 240px);
+    }
+
+    .empty {
+      padding: 22px;
+      border: 1px dashed var(--line);
+      border-radius: 18px;
+      color: var(--muted);
+      background: #fcfaf4;
+      line-height: 1.6;
+    }
+
+    @media (max-width: 1080px) {
+      .page,
+      .result-grid {
+        grid-template-columns: 1fr;
+        height: auto;
+      }
+
+      .result-column.main {
+        grid-row: auto;
+      }
+
+      .result-panel {
+        overflow: visible;
+        height: auto;
+      }
+
+      .page {
+        padding: 12px;
+      }
+
+      .documents-card,
+      .documents-card .card-body,
+      #documents {
+        height: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <section class="search-panel">
+      <div class="search-head">
+        <h1>知识库检索</h1>
+        <p>这个页面直接调用后端的本地知识库检索接口。你输入检索主题、任务上下文、显式来源和返回文档数，底层会走独立 `MCP knowledge_search` 对应的同一套核心检索逻辑，并把最终内容完整返回。</p>
+      </div>
+      <div class="search-actions">
+        <a class="ghost-link" href="/">返回任务看板</a>
+      </div>
+      <div class="search-form">
+        <div class="field">
+          <label for="query">Query</label>
+          <textarea id="query" class="textarea" placeholder="例如：jwt alg confusion&#10;oauth redirect_uri bypass&#10;bloodhound privilege escalation"></textarea>
+        </div>
+        <div class="field">
+          <label for="taskContext">Task Context</label>
+          <textarea id="taskContext" class="textarea" placeholder="例如：正在验证登录态 JWT 签名算法混淆，怀疑可以通过 alg 头部降级到 HS256，目标是 Web 登录接口。"></textarea>
+        </div>
+        <div class="field">
+          <label for="sources">Sources</label>
+          <input id="sources" class="input" type="text" value="patt,skill" placeholder="例如：ht 或 patt,skill" />
+        </div>
+        <div class="field">
+          <label for="maxDocs">Max Docs</label>
+          <select id="maxDocs" class="select">
+            <option value="1">1</option>
+            <option value="2" selected>2</option>
+            <option value="3">3</option>
+          </select>
+        </div>
+        <div class="row">
+          <button id="searchButton" class="run-button" type="button">开始检索</button>
+        </div>
+        <p class="hint">`sources` 必须显式传值，可用来源：`ht`、`hth`、`patt`、`skill`，也支持逗号组合，例如 `ht,skill`。</p>
+        <div id="status" class="status"></div>
+      </div>
+    </section>
+
+    <section class="result-panel">
+      <div class="result-head">
+        <div>
+          <h2>检索结果</h2>
+          <p>右侧区域会优先展示命中文档全文，摘要和原始 JSON 作为辅助信息保留在侧边。</p>
+        </div>
+      </div>
+      <div class="result-grid">
+        <div class="result-column main">
+          <div class="card documents-card">
+            <div class="card-head">
+              <h2>命中文档</h2>
+              <p>这里会展开 `selected_docs`，包括来源、路径、命中原因和完整内容。</p>
+            </div>
+            <div id="documents" class="card-body">
+              <div class="empty">还没有检索结果。</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="result-column side">
+          <div class="card">
+            <div class="card-head">
+              <h2>检索摘要</h2>
+              <p>展示这次实际选择的来源、候选数量和提示信息。</p>
+            </div>
+            <div id="summary" class="card-body">
+              <div class="empty">提交检索后，这里会显示来源和摘要。</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="result-column side">
+          <div class="card">
+            <div class="card-head">
+              <h2>原始 JSON</h2>
+              <p>保留服务端原始返回，便于你对照字段结构。</p>
+            </div>
+            <div class="card-body">
+              <pre id="rawJson" class="json-view">{}</pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const queryInput = document.getElementById("query");
+    const taskContextInput = document.getElementById("taskContext");
+    const sourcesInput = document.getElementById("sources");
+    const maxDocsInput = document.getElementById("maxDocs");
+    const searchButton = document.getElementById("searchButton");
+    const statusNode = document.getElementById("status");
+    const summaryNode = document.getElementById("summary");
+    const documentsNode = document.getElementById("documents");
+    const rawJsonNode = document.getElementById("rawJson");
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function setStatus(message, isError = false) {
+      statusNode.textContent = message || "";
+      statusNode.className = isError ? "status error" : "status";
+    }
+
+    function renderSummary(result) {
+      const selectedSources = Array.isArray(result.selected_sources) ? result.selected_sources : [];
+      const message = result.message ? `<p>${escapeHtml(result.message)}</p>` : "";
+      const badges = selectedSources.length
+        ? `<div class="badge-row">${selectedSources.map((item) => `<span class="badge">${escapeHtml(item.source_id)} · ${escapeHtml(item.label)}</span>`).join("")}</div>`
+        : `<div class="empty">没有选中的来源。</div>`;
+
+      summaryNode.innerHTML = `
+        ${badges}
+        <div class="doc-meta">
+          <div><strong>candidate_count:</strong> ${escapeHtml(result.candidate_count ?? 0)}</div>
+          <div><strong>selected_docs:</strong> ${escapeHtml((result.selected_docs || []).length)}</div>
+        </div>
+        ${message}
+      `;
+    }
+
+    function renderDocuments(result) {
+      const docs = Array.isArray(result.selected_docs) ? result.selected_docs : [];
+      if (!docs.length) {
+        documentsNode.innerHTML = '<div class="empty">没有命中文档。</div>';
+        return;
+      }
+
+      documentsNode.innerHTML = docs.map((doc) => `
+        <article class="doc-card">
+          <div class="card-body">
+            <div class="badge-row">
+              <span class="badge">${escapeHtml(doc.source_id)} · ${escapeHtml(doc.source_label)}</span>
+            </div>
+            <div class="doc-meta">
+              <div class="doc-path">${escapeHtml(doc.path)}</div>
+              <div class="doc-reason">${escapeHtml(doc.reason || "")}</div>
+            </div>
+          </div>
+          <pre class="doc-content">${escapeHtml(doc.content || "")}</pre>
+        </article>
+      `).join("");
+    }
+
+    async function runSearch() {
+      const payload = {
+        query: queryInput.value.trim(),
+        task_context: taskContextInput.value.trim(),
+        sources: sourcesInput.value.trim(),
+        max_docs: Number(maxDocsInput.value || 2),
+      };
+
+      searchButton.disabled = true;
+      setStatus("检索中...");
+
+      try {
+        const response = await fetch("/api/knowledge/search", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const result = await response.json();
+        rawJsonNode.textContent = JSON.stringify(result, null, 2);
+        renderSummary(result);
+        renderDocuments(result);
+        if (!response.ok) {
+          throw new Error(result.detail || "检索失败");
+        }
+        setStatus("检索完成。");
+      } catch (error) {
+        setStatus(error.message || "检索失败", true);
+      } finally {
+        searchButton.disabled = false;
+      }
+    }
+
+    searchButton.addEventListener("click", runSearch);
+  </script>
+</body>
+</html>

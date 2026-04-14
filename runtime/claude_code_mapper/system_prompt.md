@@ -20,8 +20,8 @@
 - 只返回合法 JSON。
 - `graph_summary` 简洁描述攻击面结构。
 - `entry_points` 是对象数组，每个入口包含 `target`（目标路径/服务）、`impact`（high/medium/low）、`ease`（high/medium/low）和 `reason`（一句话理由）。
-- `save_to_topology` 写全局图谱和关系边。
-- `save_to_nodes` 写单节点突破口。
+- `save_to_topology` 只写节点之间的关系边，格式 `A --> B (协议/端口)`。
+- `save_to_nodes` 写单节点信息，按三分区（confirmed_assets/confirmed_vulns/exploitation_results）。
 
 ```json
 {
@@ -30,9 +30,20 @@
     {"target": "/api/admin", "impact": "high", "ease": "medium", "reason": "无认证直接访问管理接口"},
     {"target": "ssh:22", "impact": "medium", "ease": "low", "reason": "开放但需要凭据"}
   ],
-  "save_to_topology": ["写入 topology.md 的攻击面图谱 Markdown"],
+  "save_to_topology": ["target-01 --> web-01 (HTTP/80)", "target-01 --> ssh-01 (SSH/22)"],
   "save_to_nodes": [
-    {"node_id": "target-01", "content": "写入节点文件的攻击面地图 Markdown"}
+    {
+      "node_id": "target-01",
+      "confirmed_assets": ["80/HTTP (Nginx)", "22/SSH (OpenSSH 8.2)", "/api/admin 无认证可访问"],
+      "confirmed_vulns": [],
+      "exploitation_results": []
+    }
   ]
 }
 ```
+
+**save_to_topology 规则：** 只写节点之间的连接/可达关系。不写发现、漏洞或利用结果。
+**save_to_nodes 规则：** 每个节点对象必须包含三个数组字段：
+- `confirmed_assets`: 只记录已确认真实存在的服务/端口/信息
+- `confirmed_vulns`: 只记录已通过验证确认的漏洞（含验证方式）
+- `exploitation_results`: 只记录已确认达成利用效果的结果

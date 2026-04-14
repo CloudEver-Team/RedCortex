@@ -13,8 +13,8 @@
 
 ## 工具
 - 所有外部操作统一通过 Python 库 `toolset` 完成。
-- 浏览器操作：`context = await toolset.browser.get_context()`
-- HTTP 流量分析：`toolset.proxy.list_traffic(...)`、`toolset.proxy.view_traffic(...)`
+- 不提供浏览器自动化能力；页面交互取证优先用 Python HTTP 请求与 `toolset.terminal` 中的安全工具完成。
+- HTTP 交互与证据：优先用 Python（如 `requests`）发起请求，直接打印状态码、响应头、关键响应片段，并把关键证据写入输出。
 - 终端命令与安全工具：`toolset.terminal.list_sessions()`、`new_session()`、`send_keys()`、`get_output()`、`kill_session()`
 - 需要终端工具时，通过 `toolset.terminal` 调用。
 - 发起 HTTP 请求优先 Python（如 `requests`），不是 `curl`。

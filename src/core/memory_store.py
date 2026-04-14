@@ -1,18 +1,15 @@
-"""Typed memory store persisted in the task workspace state directory."""
+"""Simplified memory store: topology files are the primary knowledge carrier.
+
+This module only manages operational JSONL records (flags, actions, decisions)
+and plan/task-graph JSON. All knowledge context comes from topology.md + node files.
+"""
 
 from __future__ import annotations
 
 import json
-import re
 from datetime import datetime
 from pathlib import Path
 from typing import Any
-
-from src.core.arena_profiles import get_arena_memory_limits
-
-URL_PATTERN = re.compile(r"https?://[^\s)\]>\"']+")
-PORT_PATTERN = re.compile(r"\b(?:(?:[1-9]\d{0,4}))\b")
-COOKIE_PATTERN = re.compile(r"(?i)\b(cookie|session|csrf|token|bearer)\b")
 
 
 def _ensure_dir(path: Path) -> Path:
@@ -21,17 +18,16 @@ def _ensure_dir(path: Path) -> Path:
 
 
 class MemoryStore:
-    def __init__(self, state_dir: str | Path) -> None:
+    def __init__(self, state_dir: str | Path, *, topology_file: str | Path | None = None) -> None:
         self.state_dir = _ensure_dir(Path(state_dir))
-        self.facts_path = self.state_dir / "facts.jsonl"
         self.plan_path = self.state_dir / "plan.json"
         self.task_graph_path = self.state_dir / "task_graph.json"
-        self.scenes_path = self.state_dir / "scenes.json"
-        self.sessions_path = self.state_dir / "sessions.json"
         self.decisions_path = self.state_dir / "decisions.jsonl"
         self.actions_path = self.state_dir / "actions.jsonl"
-        self.stalls_path = self.state_dir / "stalls.jsonl"
-        self.rejected_path = self.state_dir / "rejected.jsonl"
+        self.flags_path = self.state_dir / "flags.jsonl"
+        self.topology_file: Path | None = Path(topology_file) if topology_file else None
+
+    # ── generic helpers ──────────────────────────────────────────
 
     def _load_json(self, path: Path, default: Any) -> Any:
         if not path.exists():
@@ -48,58 +44,12 @@ class MemoryStore:
             encoding="utf-8",
         )
 
-    def append_fact(self, fact: dict[str, Any]) -> None:
-        """Upsert a fact: if a fact with the same ``key`` exists, update it in place; otherwise append."""
-        fact = dict(fact)
-        key = str(fact.get("key") or "").strip()
-        fact.setdefault("id", f"fact-{datetime.now().strftime('%Y%m%d%H%M%S%f')}")
-        fact.setdefault("created_at", datetime.now().isoformat())
-        fact["updated_at"] = datetime.now().isoformat()
-
-        if key:
-            existing = self.load_facts()
-            replaced = False
-            updated: list[dict[str, Any]] = []
-            for old in existing:
-                old_key = str(old.get("key") or "").strip()
-                if old_key == key:
-                    merged = dict(old)
-                    # Always update metadata fields
-                    for meta_key in ("source_task", "evidence", "status", "type", "updated_at"):
-                        if fact.get(meta_key):
-                            merged[meta_key] = fact[meta_key]
-                    # Only update value/confidence if new confidence >= old
-                    try:
-                        new_conf = float(fact.get("confidence") or 0)
-                        old_conf = float(old.get("confidence") or 0)
-                    except (TypeError, ValueError):
-                        new_conf, old_conf = 0.0, 0.0
-                    if new_conf >= old_conf:
-                        merged["value"] = fact.get("value", old.get("value", ""))
-                        merged["confidence"] = fact.get("confidence", old.get("confidence"))
-                    updated.append(merged)
-                    replaced = True
-                else:
-                    updated.append(old)
-            if replaced:
-                self._save_facts(updated)
-                return
-        # New key or empty key — append
-        with self.facts_path.open("a", encoding="utf-8") as file_obj:
-            file_obj.write(json.dumps(fact, ensure_ascii=False, default=str) + "\n")
-
-    def _save_facts(self, facts: list[dict[str, Any]]) -> None:
-        """Rewrite the entire facts file (used after upsert merges)."""
-        with self.facts_path.open("w", encoding="utf-8") as file_obj:
-            for fact in facts:
-                file_obj.write(json.dumps(fact, ensure_ascii=False, default=str) + "\n")
-
     def _append_jsonl_record(self, path: Path, payload: dict[str, Any], *, prefix: str) -> dict[str, Any]:
         record = dict(payload)
         record.setdefault("id", f"{prefix}-{datetime.now().strftime('%Y%m%d%H%M%S%f')}")
         record.setdefault("created_at", datetime.now().isoformat())
-        with path.open("a", encoding="utf-8") as file_obj:
-            file_obj.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
         return record
 
     def _load_jsonl_records(self, path: Path) -> list[dict[str, Any]]:
@@ -117,25 +67,7 @@ class MemoryStore:
                 result.append(payload)
         return result
 
-    def append_facts(self, facts: list[dict[str, Any]]) -> None:
-        for fact in facts:
-            if isinstance(fact, dict):
-                self.append_fact(fact)
-
-    def load_facts(self) -> list[dict[str, Any]]:
-        if not self.facts_path.exists():
-            return []
-        result: list[dict[str, Any]] = []
-        for line in self.facts_path.read_text(encoding="utf-8").splitlines():
-            if not line.strip():
-                continue
-            try:
-                payload = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if isinstance(payload, dict):
-                result.append(payload)
-        return result
+    # ── plan & task graph ────────────────────────────────────────
 
     def save_plan(self, payload: dict[str, Any]) -> None:
         self._save_json(self.plan_path, payload)
@@ -151,48 +83,42 @@ class MemoryStore:
         payload = self._load_json(self.task_graph_path, {})
         return payload if isinstance(payload, dict) else {}
 
-    def save_scenes(self, scenes: list[dict[str, Any]]) -> None:
-        self._save_json(self.scenes_path, scenes)
+    # ── flags ────────────────────────────────────────────────────
 
-    def load_scenes(self) -> list[dict[str, Any]]:
-        payload = self._load_json(self.scenes_path, [])
-        return payload if isinstance(payload, list) else []
-
-    def save_sessions(self, sessions: list[dict[str, Any]]) -> None:
-        self._save_json(self.sessions_path, sessions)
-
-    def load_sessions(self) -> list[dict[str, Any]]:
-        payload = self._load_json(self.sessions_path, [])
-        return payload if isinstance(payload, list) else []
-
-    def upsert_session(self, session_payload: dict[str, Any]) -> None:
-        session_name = str(session_payload.get("session_name") or "").strip()
-        if not session_name:
+    def append_flag(self, value: str, *, source: str = "") -> None:
+        value = str(value).strip()
+        if not value:
             return
-        sessions = [item for item in self.load_sessions() if str(item.get("session_name") or "").strip() != session_name]
-        sessions.append({**session_payload, "updated_at": datetime.now().isoformat()})
-        self.save_sessions(sessions)
+        existing = set(self.load_flags())
+        if value in existing:
+            return
+        self._append_jsonl_record(self.flags_path, {
+            "value": value,
+            "source": source,
+        }, prefix="flag")
+
+    def load_flags(self) -> list[str]:
+        seen: set[str] = set()
+        values: list[str] = []
+        for rec in self._load_jsonl_records(self.flags_path):
+            v = str(rec.get("value") or "").strip()
+            if v and v not in seen:
+                seen.add(v)
+                values.append(v)
+        return values
+
+    # ── decisions ────────────────────────────────────────────────
 
     def append_decision(self, payload: dict[str, Any]) -> None:
         record = dict(payload)
         record.setdefault("created_at", datetime.now().isoformat())
-        with self.decisions_path.open("a", encoding="utf-8") as file_obj:
-            file_obj.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
+        with self.decisions_path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
 
     def load_decisions(self) -> list[dict[str, Any]]:
-        if not self.decisions_path.exists():
-            return []
-        result: list[dict[str, Any]] = []
-        for line in self.decisions_path.read_text(encoding="utf-8").splitlines():
-            if not line.strip():
-                continue
-            try:
-                payload = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if isinstance(payload, dict):
-                result.append(payload)
-        return result
+        return self._load_jsonl_records(self.decisions_path)
+
+    # ── actions (includes stalls & rejected as status variants) ──
 
     def append_action(self, payload: dict[str, Any]) -> dict[str, Any]:
         return self._append_jsonl_record(self.actions_path, payload, prefix="action")
@@ -200,87 +126,73 @@ class MemoryStore:
     def load_actions(self, *, limit: int | None = None) -> list[dict[str, Any]]:
         records = self._load_jsonl_records(self.actions_path)
         if limit is not None:
-            return records[-max(0, int(limit)) :]
+            return records[-max(0, int(limit)):]
         return records
 
+    # stall / rejected are now action records with special status
     def append_stall(self, payload: dict[str, Any]) -> dict[str, Any]:
-        return self._append_jsonl_record(self.stalls_path, payload, prefix="stall")
+        record = dict(payload)
+        record["status"] = "stall"
+        return self.append_action(record)
 
     def load_stalls(self, *, limit: int | None = None) -> list[dict[str, Any]]:
-        records = self._load_jsonl_records(self.stalls_path)
+        records = [r for r in self._load_jsonl_records(self.actions_path) if r.get("status") == "stall"]
         if limit is not None:
-            return records[-max(0, int(limit)) :]
+            return records[-max(0, int(limit)):]
         return records
 
     def append_rejected(self, payload: dict[str, Any]) -> dict[str, Any]:
-        return self._append_jsonl_record(self.rejected_path, payload, prefix="rejected")
+        record = dict(payload)
+        record["status"] = "rejected"
+        return self.append_action(record)
 
     def load_rejected(self, *, limit: int | None = None) -> list[dict[str, Any]]:
-        records = self._load_jsonl_records(self.rejected_path)
+        records = [r for r in self._load_jsonl_records(self.actions_path) if r.get("status") == "rejected"]
         if limit is not None:
-            return records[-max(0, int(limit)) :]
+            return records[-max(0, int(limit)):]
         return records
 
-    def load_flags(self) -> list[str]:
-        values: list[str] = []
-        seen: set[str] = set()
-        for fact in self.load_facts():
-            if str(fact.get("type") or "") != "flag":
-                continue
-            value = str(fact.get("value") or "").strip()
-            if not value or value in seen:
-                continue
-            seen.add(value)
-            values.append(value)
-        return values
+    # ── topology-based prompt context ────────────────────────────
 
-    def _compress_facts(self, facts: list[dict[str, Any]], *, limit: int) -> list[dict[str, Any]]:
-        ranked: list[dict[str, Any]] = []
-        seen_keys: set[str] = set()
-        for fact in reversed(facts):
-            if not isinstance(fact, dict):
-                continue
-            key = str(fact.get("key") or fact.get("id") or "").strip()
-            if key in seen_keys:
-                continue
-            seen_keys.add(key)
-            ranked.append(fact)
-            if len(ranked) >= limit:
-                break
-        return list(reversed(ranked))
+    def _read_topology_tail(self, max_chars: int = 6000) -> str:
+        if not self.topology_file or not self.topology_file.exists():
+            return ""
+        text = self.topology_file.read_text(encoding="utf-8", errors="replace")
+        if len(text) <= max_chars:
+            return text
+        return "... (truncated) ...\n" + text[-max_chars:]
+
+    def _list_node_summaries(self, max_nodes: int = 10) -> list[str]:
+        if not self.topology_file:
+            return []
+        nodes_dir = self.topology_file.parent / "nodes"
+        if not nodes_dir.is_dir():
+            return []
+        summaries: list[str] = []
+        for md in sorted(nodes_dir.glob("*.md"))[:max_nodes]:
+            first_lines = md.read_text(encoding="utf-8", errors="replace").strip().splitlines()[:3]
+            summaries.append(f"[{md.stem}] {' | '.join(first_lines)}")
+        return summaries
 
     def build_prompt_context(self, *, max_facts: int = 12, max_scenes: int = 4, arena_id: str = "") -> str:
-        limits = get_arena_memory_limits(arena_id or "")
-        max_facts = min(max_facts, limits["facts"])
-        max_scenes = min(max_scenes, limits["scenes"])
         lines: list[str] = []
-        scenes = self.load_scenes()
-        if scenes:
-            lines.append("[Structured Scenes]")
-            for scene in scenes[: max(1, max_scenes)]:
-                lines.append(f"- {scene.get('scene_id', '')}: {scene.get('title', '')}")
-                apis = ", ".join(str(item) for item in (scene.get("apis") or [])[:5])
-                if apis:
-                    lines.append(f"  apis: {apis}")
-                auth = ", ".join(str(item) for item in (scene.get("auth") or [])[:4])
-                if auth:
-                    lines.append(f"  auth: {auth}")
-                vulns = ", ".join(str(item) for item in (scene.get("candidate_vulns") or [])[:4])
-                if vulns:
-                    lines.append(f"  candidate_vulns: {vulns}")
-        facts = self._compress_facts(self.load_facts(), limit=max(1, max_facts))
-        if facts:
-            lines.append("[Typed Facts]")
-            for fact in facts:
-                lines.append(
-                    f"- {fact.get('type', 'fact')}::{fact.get('key', '')} = {fact.get('value', '')} "
-                    f"(confidence={fact.get('confidence', '')}, source={fact.get('source_task', '')})"
-                )
+        # topology snapshot
+        topo = self._read_topology_tail(max_chars=6000)
+        if topo:
+            lines.append("[Network Topology]")
+            lines.append(topo)
+        # node summaries
+        nodes = self._list_node_summaries(max_nodes=8)
+        if nodes:
+            lines.append("[Node Summaries]")
+            lines.extend(nodes)
+        # flags
         flags = self.load_flags()
         if flags:
             lines.append("[Verified Flags]")
-            for flag in flags[: limits["facts"]]:
+            for flag in flags:
                 lines.append(f"- {flag}")
+        # recent decisions
         decisions = self.load_decisions()
         if decisions:
             lines.append("[Recent Decisions]")
@@ -289,133 +201,78 @@ class MemoryStore:
                     f"- {item.get('stage', 'stage')}: {item.get('summary', '')} "
                     f"(status={item.get('status', '')})"
                 )
-        rejected_items = self.load_rejected(limit=4)
-        if rejected_items:
-            lines.append("[Rejected Strategies]")
-            for item in rejected_items:
-                lines.append(
-                    f"- {item.get('strategy', item.get('task_id', 'unknown'))}: {item.get('reason', '')} "
-                    f"(owner={item.get('owner', '')}, stage={item.get('stage', '')})"
-                )
-        stalls = self.load_stalls(limit=3)
-        if stalls:
-            lines.append("[Recent Stalls]")
-            for item in stalls:
-                lines.append(
-                    f"- {item.get('task_id', item.get('scope', 'unknown'))}: {item.get('message', '')} "
-                    f"(result_count={item.get('count', '')})"
-                )
-        actions = self.load_actions(limit=4)
+        # recent actions (including stalls and rejected)
+        actions = self.load_actions(limit=6)
         if actions:
-            lines.append("[Recent Action Attempts]")
+            lines.append("[Recent Actions]")
             for item in actions:
                 lines.append(
                     f"- {item.get('task_id', 'task')} owner={item.get('owner', '')} "
                     f"strategy={item.get('strategy', '')} status={item.get('status', '')} "
                     f"summary={item.get('summary', '')}"
                 )
-        sessions = self.load_sessions()
-        if sessions:
-            lines.append("[Active Sessions]")
-            for session in sessions[-limits["sessions"]:]:
-                lines.append(
-                    f"- {session.get('session_name', '')}: branch={session.get('branch_id', '')}, "
-                    f"session_key={session.get('session_key', '')}, status={session.get('status', '')}"
-                )
         return "\n".join(lines).strip()
 
-    def extract_facts_from_text(
-        self,
-        text: str,
-        *,
-        source_task: str,
-        evidence_ids: list[str] | None = None,
-        default_type: str = "asset",
-    ) -> list[dict[str, Any]]:
-        payload: list[dict[str, Any]] = []
-        evidence_refs = list(evidence_ids or [])
-        for url in URL_PATTERN.findall(text or "")[:10]:
-            payload.append(
-                {
-                    "type": default_type,
-                    "key": f"url::{url}",
-                    "value": url,
-                    "confidence": 0.6,
-                    "source_task": source_task,
-                    "evidence": evidence_refs,
-                    "status": "observed",
-                }
-            )
-        if COOKIE_PATTERN.search(text or ""):
-            payload.append(
-                {
-                    "type": "credential",
-                    "key": f"session-hint::{source_task}",
-                    "value": "session_or_token_observed",
-                    "confidence": 0.55,
-                    "source_task": source_task,
-                    "evidence": evidence_refs,
-                    "status": "candidate",
-                }
-            )
-        return payload
+    def build_round_failure_summary(self, *, max_items: int = 10) -> str:
+        actions = self.load_actions()
+        failed_actions = [a for a in actions if a.get("failure_level", "ok") != "ok"]
+        stalls = [a for a in actions if a.get("status") == "stall"]
+        rejected = [a for a in actions if a.get("status") == "rejected"]
 
-    def extract_facts_from_result(
-        self,
-        result: dict[str, Any],
-        *,
-        source_task: str,
-        evidence_ids: list[str] | None = None,
-    ) -> list[dict[str, Any]]:
-        facts: list[dict[str, Any]] = []
-        evidence_refs = list(evidence_ids or [])
-        for finding in result.get("findings", []) if isinstance(result.get("findings"), list) else []:
-            text = str(finding or "").strip()
-            if not text:
+        if not failed_actions and not stalls and not rejected:
+            return ""
+
+        lines: list[str] = ["[上轮失败分析 — 请据此调整本轮策略]"]
+
+        level_labels = {
+            "L0_empty": "L0 空结果（Agent 未产出任何发现）",
+            "L1_tool_error": "L1 工具/执行错误（超时、崩溃、连接失败）",
+            "L2_prerequisite": "L2 前置条件未满足（权限不足、认证缺失、WAF 拦截）",
+            "L3_wrong_hypothesis": "L3 假设错误（发现被裁决为可疑/无效）",
+        }
+        by_level: dict[str, list[dict]] = {}
+        for action in failed_actions:
+            level = str(action.get("failure_level") or "L0_empty")
+            by_level.setdefault(level, []).append(action)
+
+        items_emitted = 0
+        for level_key in ("L1_tool_error", "L2_prerequisite", "L3_wrong_hypothesis", "L0_empty"):
+            group = by_level.get(level_key, [])
+            if not group:
                 continue
-            facts.append(
-                {
-                    "type": "finding",
-                    "key": f"finding::{source_task}::{len(facts) + 1}",
-                    "value": text,
-                    "confidence": 0.75,
-                    "source_task": source_task,
-                    "evidence": evidence_refs,
-                    "status": "confirmed" if evidence_refs else "candidate",
-                }
-            )
-            facts.extend(self.extract_facts_from_text(text, source_task=source_task, evidence_ids=evidence_refs))
-        flag = str(result.get("flag", "")).strip()
-        if flag:
-            facts.append(
-                {
-                    "type": "flag",
-                    "key": "flag",
-                    "value": flag,
-                    "confidence": 1.0,
-                    "source_task": source_task,
-                    "evidence": evidence_refs,
-                    "status": "confirmed",
-                }
-            )
-        for item in result.get("flags", []) if isinstance(result.get("flags"), list) else []:
-            flag_item = str(item or "").strip()
-            if not flag_item:
-                continue
-            facts.append(
-                {
-                    "type": "flag",
-                    "key": f"flag::{flag_item}",
-                    "value": flag_item,
-                    "confidence": 1.0,
-                    "source_task": source_task,
-                    "evidence": evidence_refs,
-                    "status": "confirmed",
-                }
-            )
-        save_to_topology = result.get("save_to_topology", []) if isinstance(result.get("save_to_topology"), list) else []
-        for item in save_to_topology:
-            text = str(item or "").strip()
-            if text:
-                facts.extend(self.extract_facts_from_text(text, source_task=source_task, evidence_ids=evidence_refs))
-        return facts
+            label = level_labels.get(level_key, level_key)
+            lines.append(f"  [{label}]")
+            for action in group[-3:]:
+                if items_emitted >= max_items:
+                    break
+                task_id = action.get("task_id", "?")
+                owner = action.get("owner", "?")
+                strategy = action.get("strategy", "")
+                summary = str(action.get("result_summary") or action.get("summary") or "").strip()[:120]
+                lines.append(f"  - task={task_id} agent={owner} strategy={strategy}: {summary}")
+                items_emitted += 1
+
+        if stalls:
+            lines.append("  [停滞检测]")
+            for item in stalls[-3:]:
+                msg = str(item.get("message") or "").strip()[:140]
+                lines.append(f"  - {item.get('task_id', item.get('scope', '?'))}: {msg}")
+
+        if rejected:
+            lines.append("  [已拒绝策略 — 本轮不应重复]")
+            for item in rejected[-4:]:
+                strategy = item.get("strategy", item.get("task_id", "?"))
+                reason = str(item.get("reason") or "").strip()[:100]
+                lines.append(f"  - {strategy} (owner={item.get('owner', '?')}): {reason}")
+
+        lines.append("  [建议]")
+        if by_level.get("L1_tool_error"):
+            lines.append("  - L1 错误: 考虑换用备选工具或调整超时参数")
+        if by_level.get("L2_prerequisite"):
+            lines.append("  - L2 前置: 需要先获取凭据或绕过 WAF，然后再尝试当前攻击面")
+        if by_level.get("L3_wrong_hypothesis"):
+            lines.append("  - L3 假设: 当前攻击假设无效，应切换到完全不同的攻击面")
+        if by_level.get("L0_empty"):
+            lines.append("  - L0 空结果: 目标可能需要更深入的侦察或不同的扫描方式")
+
+        return "\n".join(lines).strip()

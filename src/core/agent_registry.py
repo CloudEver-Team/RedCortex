@@ -18,6 +18,7 @@ class AgentSpec:
     tool_profile: str = "web_specialist"
     use_execute_code: bool = True
     use_knowledge_search: bool = True
+    use_shell_exec: bool = False
     stage_group: str = "exploit"
     routable: bool = False
 
@@ -43,6 +44,8 @@ RECON_AGENT = AgentSpec(
     description="统一侦察与指纹识别，负责资产、端口、服务、页面、接口和内网基础信息收集。",
     runtime_subdir="claude_code_explore1",
     tool_profile="recon_light",
+    use_execute_code=False,
+    use_shell_exec=True,
     routable=True,
     stage_group="recon",
 )
@@ -54,6 +57,7 @@ FIELD_EXTRACTION_AGENT = AgentSpec(
     description="从请求、响应、流量和接口行为中提取有价值的字段、对象和边界条件（IG-02）。",
     runtime_subdir="claude_code_explore2",
     tool_profile="web_specialist",
+    use_shell_exec=True,
     routable=True,
     stage_group="recon",
 )
@@ -65,6 +69,7 @@ LOG_FORENSICS_AGENT = AgentSpec(
     description="从日志、审计记录、取证对象中提取横向移动、提权、持久化和利用验证的线索（IG-03）。",
     runtime_subdir="claude_code_explore3",
     tool_profile="host_domain_specialist",
+    use_shell_exec=True,
     routable=True,
     stage_group="recon",
 )
@@ -76,6 +81,7 @@ CONFIG_AUDIT_AGENT = AgentSpec(
     description="识别权限缺陷、高风险配置、策略偏差和公开暴露面（IG-04）。",
     runtime_subdir="claude_code_explore4",
     tool_profile="component_specialist",
+    use_shell_exec=True,
     routable=True,
     stage_group="recon",
 )
@@ -87,6 +93,7 @@ THREAT_MODELING_AGENT = AgentSpec(
     description="基于当前事实整理高价值目标、关系、优先验证方向和情报关联结论（IG-05）。",
     runtime_subdir="claude_code_explore5",
     tool_profile="recon_light",
+    use_shell_exec=True,
     routable=True,
     stage_group="recon",
 )
@@ -140,6 +147,7 @@ WEB_VULN_AGENT = AgentSpec(
     description="专注常规 Web 漏洞，包括 SQLi、XSS、文件包含、SSRF、上传、SSTI、反序列化和命令执行。",
     runtime_subdir="claude_code_exploit1",
     tool_profile="web_specialist",
+    use_shell_exec=True,
     routable=True,
 )
 
@@ -150,6 +158,7 @@ API_AUTH_LOGIC_AGENT = AgentSpec(
     description="专注 API、认证、授权、会话和业务逻辑缺陷，包括 IDOR、OAuth/SSO、RBAC/ABAC 绕过等。",
     runtime_subdir="claude_code_exploit2",
     tool_profile="web_specialist",
+    use_shell_exec=True,
     routable=True,
 )
 
@@ -160,6 +169,7 @@ CVE_EXPLOIT_AGENT = AgentSpec(
     description="专注版本识别、N-day/CVE 匹配、利用前提判断以及 POC/EXP 验证。",
     runtime_subdir="claude_code_cve",
     tool_profile="cve_specialist",
+    use_shell_exec=True,
     routable=True,
 )
 
@@ -170,6 +180,7 @@ CLOUD_CONTAINER_SECURITY_AGENT = AgentSpec(
     description="专注云权限、对象存储、Metadata、容器逃逸、K8s 配置、Secret 暴露与 CI/CD 暴露面。",
     runtime_subdir="claude_code_exploit3",
     tool_profile="component_specialist",
+    use_shell_exec=True,
     routable=True,
 )
 
@@ -180,6 +191,7 @@ AI_INFRA_LLM_SECURITY_AGENT = AgentSpec(
     description="专注推理服务、模型 API、Prompt Injection、工具调用注入、RAG 污染和 AI 基础设施组件漏洞。",
     runtime_subdir="claude_code_ai_infra",
     tool_profile="web_specialist",
+    use_shell_exec=True,
     routable=True,
 )
 
@@ -190,6 +202,7 @@ INITIAL_FOOTHOLD_AGENT = AgentSpec(
     description="专注复杂网络中的初始立足点获取，从 Web、VPN、OA、邮件或共享等入口拿到第一跳权限。",
     runtime_subdir="claude_code_exploit5",
     tool_profile="foothold_specialist",
+    use_shell_exec=True,
     routable=True,
 )
 
@@ -200,6 +213,7 @@ PRIVILEGE_ESCALATION_AGENT = AgentSpec(
     description="专注 Linux/Windows 本机提权、错误配置、服务提权、凭据滥用和权限链闭环。",
     runtime_subdir="claude_code_privilege",
     tool_profile="host_domain_specialist",
+    use_shell_exec=True,
     routable=True,
 )
 
@@ -210,6 +224,7 @@ LATERAL_MOVEMENT_AGENT = AgentSpec(
     description="专注 SMB、WinRM、RDP、SSH、WMI、PsExec 等横向移动、多跳转发和分段网络穿透。",
     runtime_subdir="claude_code_lateral",
     tool_profile="host_domain_specialist",
+    use_shell_exec=True,
     routable=True,
 )
 
@@ -220,6 +235,7 @@ AD_DOMAIN_AGENT = AgentSpec(
     description="专注域信息枚举、Roasting、ACL 滥用、委派、GPO、DCSync 与域控路径规划。",
     runtime_subdir="claude_code_exploit4",
     tool_profile="host_domain_specialist",
+    use_shell_exec=True,
     routable=True,
 )
 
@@ -230,6 +246,7 @@ PERSISTENCE_EVASION_AGENT = AgentSpec(
     description="专注持久化、规避检测、驻留策略、动作顺序控制和痕迹管理。",
     runtime_subdir="claude_code_persistence",
     tool_profile="host_domain_specialist",
+    use_shell_exec=True,
     routable=True,
 )
 
@@ -240,6 +257,7 @@ PAYLOAD_EXPLOIT_ENGINEERING_AGENT = AgentSpec(
     description="专注 payload 细节实现、过滤绕过、编码变形、memory shell/loader 与环境兼容性修复。",
     runtime_subdir="claude_code_payload",
     tool_profile="payload_specialist",
+    use_shell_exec=True,
     routable=True,
 )
 
@@ -297,10 +315,6 @@ def get_workflow_agent_names() -> list[str]:
     return [spec.name for spec in WORKFLOW_AGENT_SPECS]
 
 
-def get_routable_agents() -> dict[str, AgentSpec]:
-    return dict(ROUTABLE_AGENT_BY_NAME)
-
-
 def get_routable_agents_for_names(agent_names: Iterable[str] | None = None) -> dict[str, AgentSpec]:
     if agent_names is None:
         return dict(ROUTABLE_AGENT_BY_NAME)
@@ -318,10 +332,6 @@ def build_agent_catalog(specs: Iterable[AgentSpec]) -> str:
         f"- {spec.name}: {spec.label}。{spec.description}"
         for spec in specs
     )
-
-
-def build_routable_agent_catalog() -> str:
-    return build_agent_catalog(ROUTABLE_AGENT_SPECS)
 
 
 def infer_owner_from_text(

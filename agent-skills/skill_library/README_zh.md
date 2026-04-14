@@ -14,7 +14,7 @@
 ## 子Agent统计
 
 - information-gathering / IG-01-asset-recon-discovery / 资产发现与侦察: 9
-- information-gathering / IG-02-important-field-extraction / 重要字段提取与流量分析: 5
+- information-gathering / IG-02-traffic-protocol-analysis / 流量与协议分析: 5
 - information-gathering / IG-03-log-forensics-hunting / 日志取证与威胁狩猎: 10
 - information-gathering / IG-04-config-baseline-audit / 配置基线与权限审计: 9
 - information-gathering / IG-05-threat-modeling-intel / 威胁建模与漏洞评估: 10
