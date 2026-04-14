@@ -410,7 +410,8 @@ class DecisionAgent:
         for c in challenges_raw:
             if c.code in known_codes:
                 continue
-            if self.target_levels and c.level not in self.target_levels:
+            # 赛区过滤（高优先级赛区始终通过）
+            if self.target_levels and c.level not in self.target_levels and c.level not in self.priority_levels:
                 continue
             if c.is_solved:
                 continue
@@ -711,7 +712,11 @@ class DecisionAgent:
 
     async def _wait_for_completion(self, challenge: ChallengeProgress) -> bool:
         """等待任务完成或超时。期间持续扫描 flag 并提交，同时检测进展停滞。返回是否解出。"""
-        deadline = challenge.started_at + self.challenge_timeout_sec
+        # timeout_sec=0 表示不限时
+        if self.challenge_timeout_sec > 0:
+            deadline = challenge.started_at + self.challenge_timeout_sec
+        else:
+            deadline = float("inf")
         last_stall_check = time.time()
         last_memory_snapshot = self._snapshot_memory_counts(challenge.run_id)
         stall_strikes = 0
