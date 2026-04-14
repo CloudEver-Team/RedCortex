@@ -1,5 +1,17 @@
 # 🔐 多智能体渗透测试系统
 
+﻿ # 2. 去掉代理（避免干扰）
+ unset HTTP_PROXY HTTPS_PROXY http_proxy https_proxy
+ 
+ # 3. 启动 1 个沙箱容器（本地调试用 1 个就够）
+ cd /root/LLK/docker_tencent/tecent_penetration
+ bash scripts/mcp_container.sh start-pool 1
+ 
+ # 4. 启动主服务
+ PYTHONPATH=. python3 src/web/server.py
+
+ 
+
 > 分层能力型多智能体渗透工作流，面向 CTF / 渗透测试竞赛。
 
 ---

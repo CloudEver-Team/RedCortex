@@ -97,6 +97,7 @@ class DecisionAgent:
         max_parallel: int = 1,
         stall_check_interval_sec: int = 300,
         stall_max_strikes: int = 2,
+        flag_bonus_min: int = 20,
         data_dir: Path | None = None,
         workflow_id: str = "",
         arena_id: str = "",
@@ -119,6 +120,7 @@ class DecisionAgent:
         self.max_parallel = max(1, max_parallel)
         self.stall_check_interval_sec = stall_check_interval_sec
         self.stall_max_strikes = stall_max_strikes
+        self.flag_bonus_sec = flag_bonus_min * 60
         self.data_dir = data_dir or Path("data/competition")
         self.workflow_id = workflow_id
         self.arena_id = arena_id
@@ -587,7 +589,11 @@ class DecisionAgent:
 
             if task is None or task.done():
                 # 任务已结束，做一次 flag 扫描
-                await self._scan_and_submit_flags(challenge)
+                new_flags = await self._scan_and_submit_flags(challenge)
+                if new_flags > 0 and self.flag_bonus_sec > 0:
+                    deadline += new_flags * self.flag_bonus_sec
+                    self._log("extend", challenge.code,
+                               f"🎯 提交 {new_flags} 个flag，延长 {new_flags * self.flag_bonus_sec // 60} 分钟")
                 # 刷新平台状态
                 if await self._check_solved_on_platform(challenge):
                     return True
@@ -597,7 +603,11 @@ class DecisionAgent:
                 return False
 
             # 任务仍在运行，扫描 flag
-            await self._scan_and_submit_flags(challenge)
+            new_flags = await self._scan_and_submit_flags(challenge)
+            if new_flags > 0 and self.flag_bonus_sec > 0:
+                deadline += new_flags * self.flag_bonus_sec
+                self._log("extend", challenge.code,
+                           f"🎯 提交 {new_flags} 个flag，延长 {new_flags * self.flag_bonus_sec // 60} 分钟")
 
             # 检查平台状态
             if await self._check_solved_on_platform(challenge):
@@ -670,23 +680,26 @@ class DecisionAgent:
                 diffs.append(f"{labels.get(key, key)}+{delta}")
         return ", ".join(diffs) if diffs else "微小变化"
 
-    async def _scan_and_submit_flags(self, challenge: ChallengeProgress) -> None:
-        """从任务输出中扫描 flag 并提交。"""
+    async def _scan_and_submit_flags(self, challenge: ChallengeProgress) -> int:
+        """从任务输出中扫描 flag 并提交。返回本次新提交正确的 flag 数量。"""
         if not challenge.run_id:
-            return
+            return 0
 
         # 1) 从 run result 中提取 flag（原有逻辑）
         result = self._get_run_result(challenge.run_id)
         submissions = await self._submit_flags(self.client, challenge.code, result)
+        new_correct = 0
         for sub in submissions:
             flag = sub.get("flag", "")
             if flag and flag not in challenge.submitted_flags:
                 challenge.submitted_flags.append(flag)
                 correct = sub.get("correct", False)
                 if correct:
+                    new_correct += 1
                     self._log("flag_correct", challenge.code, f"✅ Flag 正确: {flag}")
                 else:
                     self._log("flag_wrong", challenge.code, f"❌ Flag 错误: {flag}")
+        return new_correct
 
     async def _check_solved_on_platform(self, challenge: ChallengeProgress) -> bool:
         """从平台刷新该题目状态，检查是否已解出。"""

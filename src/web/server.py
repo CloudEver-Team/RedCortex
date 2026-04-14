@@ -686,6 +686,9 @@ def _build_decision_agent(payload: dict) -> DecisionAgent:
     stall_check_interval = int(payload.get("stall_check_interval_sec", 300))
     stall_max_strikes = int(payload.get("stall_max_strikes", 2))
 
+    # flag 正确奖励延时
+    flag_bonus_min = int(payload.get("flag_bonus_min", 0)) or SETTINGS.competition.flag_bonus_min
+
     client = CompetitionClient(config)
 
     return DecisionAgent(
@@ -704,6 +707,7 @@ def _build_decision_agent(payload: dict) -> DecisionAgent:
         max_parallel=max_parallel,
         stall_check_interval_sec=stall_check_interval,
         stall_max_strikes=stall_max_strikes,
+        flag_bonus_min=flag_bonus_min,
         data_dir=TASK_DATA_ROOT / "competition",
         workflow_id=workflow_id,
         arena_id=arena_id,

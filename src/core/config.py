@@ -122,6 +122,7 @@ class CompetitionSettings:
     start_delay_min: int = 0
     duration_min: int = 0
     challenge_timeout_min: int = 30
+    flag_bonus_min: int = 20
     order: str = "easy_first"  # easy_first / hard_first / platform
     max_parallel: int = 3
     target_levels: tuple[int, ...] = ()
@@ -244,6 +245,7 @@ class Settings:
             start_delay_min=int(raw.get("start_delay_min", 0)),
             duration_min=int(raw.get("duration_min", 0)),
             challenge_timeout_min=int(raw.get("challenge_timeout_min", 30)),
+            flag_bonus_min=int(raw.get("flag_bonus_min", 20)),
             order=str(raw.get("order", "easy_first")).strip(),
             max_parallel=int(raw.get("max_parallel", 3)),
             target_levels=levels,
