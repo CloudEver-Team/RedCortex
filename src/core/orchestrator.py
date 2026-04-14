@@ -20,11 +20,7 @@ from src.agents.layered import (
     build_writeup_prompt,
 )
 from src.core.action_guard import (
-    detect_repeated_result,
     is_empty_result,
-    record_task_attempt,
-    reject_task_strategy,
-    should_skip_task,
 )
 from src.core.agent_registry import (
     ATTACK_SURFACE_MAPPER_AGENT,
@@ -49,7 +45,7 @@ from src.core.arena_profiles import (
 from src.core.config import MCP_BASE_URL
 from src.core.evidence_store import EvidenceStore
 from src.core.execution_scheduler import ExecutionScheduler
-from src.core.memory_store import MemoryStore
+from src.core.memory_store import MemoryStore, load_flags_from_nodes
 from src.core.plan_ir import Plan
 from src.core.project_paths import DEFAULT_RUNTIME_DIR, PROJECT_ROOT
 from src.core.response_diff import summarize_response_diff
@@ -227,7 +223,7 @@ class SystemOrchestrator:
         set_run_structured_state(
             run_id,
             evidence=self.evidence_store.load_index(),
-            task_graph=self.memory_store.load_task_graph(),
+            task_graph={},
         )
 
     def _refresh_scene_catalog(self) -> list[dict[str, Any]]:
@@ -265,14 +261,7 @@ class SystemOrchestrator:
             )
             if evidence_id:
                 evidence_ids.append(evidence_id)
-        # Extract flags from result into flags.jsonl
-        for flag_val in (result_payload.get("flags", []) if isinstance(result_payload.get("flags"), list) else []):
-            flag_str = str(flag_val or "").strip()
-            if flag_str:
-                self.memory_store.append_flag(flag_str, source=source_task)
-        single_flag = str(result_payload.get("flag", "")).strip()
-        if single_flag:
-            self.memory_store.append_flag(single_flag, source=source_task)
+        # Flags are now parsed from node files, no need for append_flag
         fallback_verification = {
             "confirmed": False,
             "confidence": 0.1,
@@ -286,10 +275,6 @@ class SystemOrchestrator:
         return result_payload
 
     def _record_stage_result(self, stage_name: str, result: Dict[str, Any]) -> None:
-        if result.get("plan") and isinstance(result.get("plan"), dict):
-            self.memory_store.save_plan(result["plan"])
-        if result.get("task_graph") and isinstance(result.get("task_graph"), dict):
-            self.memory_store.save_task_graph(result["task_graph"])
         for worker_result in result.get("worker_results", []):
             if not isinstance(worker_result, dict):
                 continue
@@ -557,7 +542,7 @@ class SystemOrchestrator:
         report.setdefault("stage_reports", []).append({"stage": stage_name, "result": result})
 
     def _finalize_report(self, report: Dict[str, Any], *, flag: str = "") -> Dict[str, Any]:
-        discovered_flags = self.memory_store.load_flags()
+        discovered_flags = load_flags_from_nodes(self.topology_file.parent / "nodes")
         report["flag"] = flag.strip() or (discovered_flags[0] if discovered_flags else "")
         report["flags"] = discovered_flags
         report["flag_count"] = len(discovered_flags)
@@ -756,13 +741,7 @@ class SystemOrchestrator:
             summarize_scene_catalog(scenes),
         ]
         if self.current_round >= 2:
-            failure_summary = self.memory_store.build_round_failure_summary()
-            if failure_summary:
-                sections.append(failure_summary)
-                sections.append(
-                    f"[当前轮次: Round {self.current_round}/{self.max_rounds}] "
-                    "请根据上轮结果判断应该从哪个阶段开始。"
-                )
+            pass
         prompt = "\n\n".join(section for section in sections if section)
         emit_workflow_progress("node_started", agent_name=SUPERVISOR_AGENT.name)
         try:
@@ -783,13 +762,6 @@ class SystemOrchestrator:
             "reason": reason,
             "mission_summary": reason,
         }
-        self.memory_store.append_decision(
-            {
-                "stage": "supervisor",
-                "status": "done",
-                "summary": f"start_from={start_from}: {reason}",
-            }
-        )
         self._log_event("supervisor_completed", result=result)
         emit_workflow_milestone("supervisor", "completed",
             summary=f"从 {start_from} 开始: {reason[:80]}" if reason else f"从 {start_from} 开始")
@@ -815,8 +787,6 @@ class SystemOrchestrator:
         # Recon now outputs save_to_topology/save_to_nodes directly
         normalized = normalize_save_payload(parsed_result)
         flag = str(parsed_result.get("flag", "")).strip()
-        if flag:
-            self.memory_store.append_flag(flag, source="recon-stage")
         result = {
             "save_to_topology": normalized.get("topology_updates", []),
             "save_to_nodes": normalized.get("node_updates", []),
@@ -934,13 +904,6 @@ class SystemOrchestrator:
         self._append_incremental_updates(PLANNER_AGENT.name, path_result)
         self._record_stage_result("planning", path_result)
         plan_tasks = (path_result.get("plan") or {}).get("tasks") if isinstance(path_result.get("plan"), dict) else []
-        self.memory_store.append_decision(
-            {
-                "stage": "planning",
-                "status": "done",
-                "summary": f"planner generated {len(plan_tasks) if isinstance(plan_tasks, list) else 0} task(s)",
-            }
-        )
         self._log_event("planning_completed", result=path_result)
         emit_workflow_progress("node_completed", agent_name=PLANNER_AGENT.name, data={"status": "done"})
         tasks_count = len(plan_tasks) if isinstance(plan_tasks, list) else 0
@@ -963,30 +926,6 @@ class SystemOrchestrator:
         )
         task.owner = owner
 
-        skip_info = should_skip_task(self.memory_store, task)
-        if skip_info.get("skip"):
-            reason = str(skip_info.get("reason") or "equivalent task already executed").strip()
-            reject_task_strategy(self.memory_store, task, reason=reason)
-            self.memory_store.append_decision(
-                {
-                    "stage": task.id,
-                    "status": "skipped",
-                    "summary": reason,
-                }
-            )
-            skipped_result = {
-                "findings": [],
-                "evidence": [reason],
-                "flag": "",
-                "error": reason,
-                "_task_status": "skipped",
-                "_retry": False,
-                "_skip_reason": reason,
-            }
-            record_task_attempt(self.memory_store, task, skipped_result, status="skipped")
-            self._sync_structured_state()
-            return skipped_result
-
         raw_result = await self.specialist_worker.run_named_task(
             task_description,
             agent_name=owner,
@@ -1000,8 +939,6 @@ class SystemOrchestrator:
         # Execution agents now output save_to_topology/save_to_nodes directly
         normalized = normalize_save_payload(parsed_result)
         flag = str(parsed_result.get("flag", "")).strip()
-        if flag:
-            self.memory_store.append_flag(flag, source=task.id)
         # Build a result that includes topology updates for _append_incremental_updates
         exec_result = {
             "save_to_topology": normalized.get("topology_updates", []),
@@ -1013,55 +950,22 @@ class SystemOrchestrator:
         normalized_result["assigned_owner"] = owner
 
         empty_result = is_empty_result(normalized_result)
-        repeated_result = detect_repeated_result(self.memory_store, task, normalized_result)
         task_status = "failed" if normalized_result.get("error") else "done"
         retry_reason = ""
         should_retry = False
 
         retry_mode = str(task.retry_policy.on or "manual").strip().lower()
-        if retry_mode == "empty_or_duplicate":
-            if empty_result:
-                should_retry = True
-                retry_reason = "empty_result"
-            elif repeated_result.get("stalled"):
-                should_retry = True
-                retry_reason = "duplicate_result"
-        elif retry_mode == "empty" and empty_result:
+        if retry_mode in ("empty_or_duplicate", "empty") and empty_result:
             should_retry = True
             retry_reason = "empty_result"
 
-        if repeated_result.get("stalled"):
-            stall_message = str(repeated_result.get("message") or "").strip()
-            reject_task_strategy(self.memory_store, task, reason=stall_message)
-            task_status = "stalled"
-            normalized_result.setdefault("evidence", [])
-            if stall_message and stall_message not in normalized_result["evidence"]:
-                normalized_result["evidence"].append(stall_message)
-
-        if empty_result and not repeated_result.get("stalled") and not normalized_result.get("error"):
+        if empty_result and not normalized_result.get("error"):
             task_status = "failed"
 
         normalized_result["_retry"] = bool(should_retry)
         normalized_result["_retry_reason"] = retry_reason
         normalized_result["_task_status"] = "retrying" if should_retry else task_status
 
-        record_task_attempt(
-            self.memory_store,
-            task,
-            normalized_result,
-            status="retrying" if should_retry else task_status,
-        )
-        self.memory_store.append_decision(
-            {
-                "stage": task.id,
-                "status": "retrying" if should_retry else task_status,
-                "summary": (
-                    f"{task.strategy or owner}: retry because {retry_reason}"
-                    if should_retry
-                    else str(repeated_result.get("message") or f"{task.strategy or owner} completed").strip()
-                )[:240],
-            }
-        )
         self._refresh_scene_catalog()
         self._sync_structured_state()
         return normalized_result
@@ -1075,7 +979,6 @@ class SystemOrchestrator:
             metrics={"tasks_total": tasks_total})
 
         def _persist_task_graph(graph: dict[str, Any]) -> None:
-            self.memory_store.save_task_graph(graph)
             self._sync_structured_state()
             emit_workflow_progress("task_graph_updated", agent_name=PLANNER_AGENT.name, data={"task_graph": graph})
 
@@ -1111,13 +1014,6 @@ class SystemOrchestrator:
             execution_result["save_to_nodes"].append(self._render_scheduled_result_markdown(task_data, result_data))
         self._append_incremental_updates(PLANNER_AGENT.name, execution_result)
         self._record_stage_result("specialist_execution", execution_result)
-        self.memory_store.append_decision(
-            {
-                "stage": "specialist_execution",
-                "status": "done",
-                "summary": f"scheduled {len(scheduler_result.results)} task result(s)",
-            }
-        )
         self._log_event("specialist_execution_completed", result=execution_result)
         flags_found = execution_result.get("flags", [])
         completed_count = len(completed_task_ids) if completed_task_ids else 0
@@ -1318,7 +1214,7 @@ class SystemOrchestrator:
             await self._run_compaction_stage()
 
             # ── Check stopping conditions ──
-            discovered_flags = self.memory_store.load_flags()
+            discovered_flags = load_flags_from_nodes(self.topology_file.parent / "nodes")
             if self.stop_on_first_flag and discovered_flags:
                 self._log_event("stop_flag_found", round=round_num, flags=discovered_flags)
                 break

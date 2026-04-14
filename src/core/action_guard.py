@@ -97,22 +97,6 @@ def is_empty_result(result: Any) -> bool:
     return not str(result.get("error", "") or "").strip()
 
 
-def should_skip_task(memory_store: Any, task: Any, *, max_repeat: int = 2, recent_window: int = 80) -> dict[str, Any]:
-    if memory_store is None:
-        return {"skip": False, "fingerprint": "", "repeat_count": 0}
-    fingerprint = fingerprint_task(task)
-    recent = memory_store.load_actions(limit=recent_window)
-    matches = [item for item in recent if item.get("fingerprint") == fingerprint]
-    if len(matches) >= max_repeat:
-        return {
-            "skip": True,
-            "fingerprint": fingerprint,
-            "repeat_count": len(matches),
-            "reason": f"等价任务已执行 {len(matches)} 次，需切换策略或参数空间。",
-        }
-    return {"skip": False, "fingerprint": fingerprint, "repeat_count": len(matches)}
-
-
 def classify_failure(result: Any) -> str:
     """Classify a task result into a failure level.
 
@@ -170,84 +154,5 @@ def classify_failure(result: Any) -> str:
     return "L0_empty"
 
 
-def record_task_attempt(memory_store: Any, task: Any, result: Any, *, status: str = "", source: str = "action_guard") -> dict[str, Any]:
-    if memory_store is None:
-        return {}
-    summary = _task_description_preview(getattr(task, "description", ""))
-    failure_level = classify_failure(result) if status not in ("done", "skipped") else "ok"
-    if status == "done" and failure_level != "ok":
-        failure_level = "ok"
-    return memory_store.append_action(
-        {
-            "source": source,
-            "task_id": str(getattr(task, "id", "") or "").strip(),
-            "stage": str(getattr(task, "stage", "") or "").strip(),
-            "owner": str(getattr(task, "owner", "") or "").strip(),
-            "strategy": str(getattr(task, "strategy", "") or "").strip(),
-            "branch_id": str(getattr(task, "branch_id", "") or "").strip(),
-            "session_key": str(getattr(task, "session_key", "") or "").strip(),
-            "status": status or ("failed" if isinstance(result, dict) and result.get("error") else "done"),
-            "failure_level": failure_level,
-            "summary": summary[:180],
-            "fingerprint": fingerprint_task(task),
-            "result_fingerprint": fingerprint_result(result),
-            "result_summary": summarize_result(result),
-        }
-    )
 
 
-def detect_repeated_result(memory_store: Any, task: Any, result: Any, *, same_result_limit: int = 3, recent_window: int = 80) -> dict[str, Any]:
-    if memory_store is None:
-        return {"stalled": False, "count": 0, "message": ""}
-    result_fp = fingerprint_result(result)
-    task_id = str(getattr(task, "id", "") or "").strip()
-    owner = str(getattr(task, "owner", "") or "").strip()
-    strategy = str(getattr(task, "strategy", "") or "").strip()
-    recent = memory_store.load_actions(limit=recent_window)
-    matches = [
-        item
-        for item in recent
-        if item.get("result_fingerprint") == result_fp
-        and (
-            item.get("task_id") == task_id
-            or (
-                owner
-                and strategy
-                and item.get("owner") == owner
-                and item.get("strategy") == strategy
-            )
-        )
-    ]
-    if len(matches) >= same_result_limit:
-        message = (
-            f"{task_id or strategy or 'task'} 连续得到等价结果 {len(matches)} 次，"
-            "应切换攻击面、变量空间或改走新的策略链。"
-        )
-        memory_store.append_stall(
-            {
-                "task_id": task_id,
-                "scope": strategy or owner or task_id,
-                "owner": owner,
-                "strategy": strategy,
-                "message": message,
-                "count": len(matches),
-                "result_fingerprint": result_fp,
-            }
-        )
-        return {"stalled": True, "count": len(matches), "message": message}
-    return {"stalled": False, "count": len(matches), "message": ""}
-
-
-def reject_task_strategy(memory_store: Any, task: Any, *, reason: str, source: str = "action_guard") -> dict[str, Any]:
-    if memory_store is None:
-        return {}
-    return memory_store.append_rejected(
-        {
-            "source": source,
-            "task_id": str(getattr(task, "id", "") or "").strip(),
-            "owner": str(getattr(task, "owner", "") or "").strip(),
-            "stage": str(getattr(task, "stage", "") or "").strip(),
-            "strategy": str(getattr(task, "strategy", "") or "").strip(),
-            "reason": str(reason or "").strip(),
-        }
-    )
