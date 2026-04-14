@@ -1674,6 +1674,25 @@
       position: relative;
     }
 
+    /* ─── 核心内容预览 ─── */
+    .log-core-preview {
+      padding: 8px 12px;
+      margin: 0;
+      background: #f5f2eb;
+      border-top: 1px solid #e8e2d6;
+      font-family: "SF Mono", "Fira Code", "Cascadia Code", monospace;
+      font-size: 0.82rem;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #3d3929;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+    .log-core-preview:empty {
+      display: none;
+    }
+
     .log-raw-truncated::after {
       content: "";
       position: absolute;
@@ -2564,6 +2583,86 @@
       return buildContentFieldSummary(contentBlock, "text")
         || buildContentFieldSummary(contentBlock, "content")
         || "结构化消息，点开查看原始版";
+    }
+
+    /**
+     * 从结构化消息中提取核心内容用于直接预览（不用展开即可看到）。
+     * 返回字符串或 null（无预览时不显示）。
+     */
+    function extractCorePreview(structured, maxLen) {
+      if (!structured || !structured.event) return null;
+      const ev = structured.event;
+      const payload = structured.payload || {};
+      const limit = maxLen || 500;
+
+      if (ev === "llm_response") {
+        const msg = payload.message || {};
+        const content = msg.content;
+        let text = "";
+        if (typeof content === "string") {
+          text = content;
+        } else if (Array.isArray(content)) {
+          text = content
+            .filter((b) => b && (b.type === "text" || !b.type))
+            .map((b) => b.text || "")
+            .join("\n");
+        }
+        // 也展示 tool_calls 摘要
+        const toolCalls = msg.tool_calls || [];
+        if (toolCalls.length > 0) {
+          const tcSummary = toolCalls.map((tc) => {
+            const name = tc.function?.name || tc.name || "unknown";
+            const args = tc.function?.arguments || tc.arguments || "";
+            const argStr = typeof args === "string" ? args : JSON.stringify(args);
+            return `🔧 ${name}(${truncateText(argStr, 120)})`;
+          }).join("\n");
+          text = text ? text + "\n\n" + tcSummary : tcSummary;
+        }
+        return text ? truncateText(text.trim(), limit) : null;
+      }
+
+      if (ev === "tool_call") {
+        const toolName = payload.tool_name || "";
+        const args = payload.arguments || {};
+        const argStr = typeof args === "string" ? args : JSON.stringify(args, null, 2);
+        return `🔧 ${toolName}\n${truncateText(argStr, limit)}`;
+      }
+
+      if (ev === "tool_result") {
+        const toolName = payload.tool_name || "";
+        const result = payload.result;
+        let resultStr = "";
+        if (typeof result === "string") {
+          resultStr = result;
+        } else if (result && typeof result === "object") {
+          if (result.error) {
+            resultStr = `❌ ${result.error}`;
+          } else if (result.output) {
+            resultStr = result.output;
+          } else if (result.content) {
+            if (typeof result.content === "string") {
+              resultStr = result.content;
+            } else if (Array.isArray(result.content)) {
+              resultStr = result.content
+                .filter((b) => b && (b.type === "text" || !b.type))
+                .map((b) => b.text || "")
+                .join("\n");
+            }
+          } else {
+            resultStr = JSON.stringify(result, null, 2);
+          }
+        }
+        const header = `📋 ${toolName} 返回`;
+        return resultStr ? `${header}\n${truncateText(resultStr.trim(), limit)}` : null;
+      }
+
+      if (ev === "agent_error") {
+        const summary = structured.summary || "";
+        const detail = payload.error || payload.message || "";
+        return detail ? `❌ ${summary}\n${truncateText(String(detail), limit)}` : null;
+      }
+
+      return null;
     }
 
     function WorkflowNode({ data }) {
@@ -3995,6 +4094,13 @@
                               h("span", { className: "log-mode-pill" }, "点击展开"),
                             ),
                           ),
+                          // ── 核心内容预览（不用展开就能看到） ──
+                          (() => {
+                            const preview = extractCorePreview(item.structured, 500);
+                            return preview
+                              ? h("div", { className: "log-core-preview" }, preview)
+                              : null;
+                          })(),
                           h(
                             "div",
                             { className: "log-raw-wrap" },
