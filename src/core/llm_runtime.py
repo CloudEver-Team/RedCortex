@@ -717,7 +717,10 @@ class AnthropicCompatibleLLM:
                 }
             ]
         if tools:
-            payload["tools"] = [tool.as_anthropic_tool() for tool in tools]
+            anthropic_tools = [tool.as_anthropic_tool() for tool in tools]
+            if anthropic_tools:
+                anthropic_tools[-1]["cache_control"] = {"type": "ephemeral"}
+            payload["tools"] = anthropic_tools
 
         async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT) as client:
             attempt = 0
@@ -729,6 +732,7 @@ class AnthropicCompatibleLLM:
                         headers={
                             "x-api-key": self.api_key,
                             "anthropic-version": self.ANTHROPIC_VERSION,
+                            "anthropic-beta": "prompt-caching-2024-07-31",
                             "content-type": "application/json",
                         },
                         json=payload,
