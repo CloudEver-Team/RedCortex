@@ -845,7 +845,7 @@ class SystemOrchestrator:
             raise
         emit_workflow_progress("node_completed", agent_name=SUPERVISOR_AGENT.name, data={"status": "done"})
         start_from = str(response.get("start_from") or "recon").strip().lower()
-        valid_stages = ("recon", "mapper", "planner", "execution")
+        valid_stages = ("recon", "mapper", "planner")
         if start_from not in valid_stages:
             start_from = "recon"
         reason = str(response.get("reason") or "").strip()
@@ -1267,7 +1267,7 @@ class SystemOrchestrator:
             start_from = str(supervisor_result.get("start_from") or "recon").strip().lower()
             if round_num == 1:
                 start_from = "recon"
-            stage_skip_map = {"recon": 0, "mapper": 1, "planner": 2, "execution": 3}
+            stage_skip_map = {"recon": 0, "mapper": 1, "planner": 2}
             stage_skip = stage_skip_map.get(start_from, 0)
             if stage_skip > 0:
                 self._log_event("supervisor_skip", round=round_num, start_from=start_from,
