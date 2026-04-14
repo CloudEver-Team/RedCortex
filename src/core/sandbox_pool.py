@@ -245,11 +245,11 @@ class SandboxPool:
                 capture_output=True, timeout=10,
             )
 
-            # 启动新容器
+            # 启动新容器（host 网络模式，Linux 原生 Docker）
             cmd = [
                 "docker", "run", "-dit",
                 "--name", slot.container_name,
-                "-p", f"{slot.port}:{slot.port}",
+                "--network", "host",
                 "-v", f"{self._project_root}:{self._workdir}",
                 "-e", f"PYTHONPATH={self._workdir}",
                 "-e", f"MCP_PORT={slot.port}",

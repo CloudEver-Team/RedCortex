@@ -157,7 +157,7 @@ cmd_start_pool() {
 
         docker run -dit \
             --name "${name}" \
-            -p "${port}:${port}" \
+            --network host \
             -v "${PROJECT_ROOT}:${CONTAINER_WORKDIR}" \
             -e "PYTHONPATH=${CONTAINER_WORKDIR}" \
             -e "MCP_PORT=${port}" \
