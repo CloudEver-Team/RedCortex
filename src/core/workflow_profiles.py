@@ -18,6 +18,7 @@ DEFAULT_WORKFLOW_ID = WORKFLOW_OPTIONS[0]["id"]
 LEGACY_WORKFLOW_ALIASES = {
     "classic-multi-agent": DEFAULT_WORKFLOW_ID,
     "compact-dual-agent": DEFAULT_WORKFLOW_ID,
+    "unified": DEFAULT_WORKFLOW_ID,
 }
 
 
