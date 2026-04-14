@@ -40,14 +40,14 @@ competition:
   enabled: true
   server: "http://10.0.0.44:8000"
   token: "b8257f7c084eeb4a23c150e7186be1ce59824f8e184f601e1844753ab2d681e2"
-  start_delay_min: 5               # DA启动后热身等待时间（分钟），0=立即开始
+  start_delay_min: 0               # DA启动后热身等待时间（分钟），0=立即开始
   duration_min: 0                  # 比赛总时长（分钟），0=不限制
-  challenge_timeout_min: 60        # 每道题超时时间（分钟）
+  challenge_timeout_min: 30        # 每道题超时时间（分钟）
   flag_bonus_min: 20               # 每提交一个正确flag延长时间（分钟）
   order: "easy_first"              # 做题顺序：easy_first / hard_first / platform
   max_parallel: 3                  # 最大并行任务数（对应容器数量）
-  target_levels: [3, 4]            # 只打第三和第四赛区
-  priority_levels: [4]             # 第四赛区高优先级，出现时抢占
+  target_levels: [0]               # demo 题 level=0
+  priority_levels: []              # 无优先级
 
 # ─── Agent 默认参数 ─────────────────────────────────────────────
 agent_defaults:
