@@ -65,7 +65,7 @@ SOURCE_REGISTRY: dict[str, KnowledgeSource] = {
         source_id='ht',
         label='HackTricks',
         description='General offensive methodology, infra, network, cloud, containers, AD, privesc, and protocol details.',
-        archive_stems=('ht',),
+        archive_stems=('ht', 'hacktricks'),
         aliases=('hacktricks', 'ht'),
         routing_terms=(
             'ad', 'active directory', 'kerberos', 'ldap', 'smb', 'windows', 'linux', 'pivot', 'lateral',
@@ -77,8 +77,8 @@ SOURCE_REGISTRY: dict[str, KnowledgeSource] = {
         source_id='hth',
         label='HowToHunt',
         description='Web/SRC hunting methodology, bug bounty patterns, auth and business logic testing ideas.',
-        archive_stems=('hth',),
-        aliases=('howtohunt', 'hth', 'bug bounty', 'src'),
+        archive_stems=('hth', 'how_to_hack'),
+        aliases=('howtohunt', 'hth', 'bug bounty', 'src', 'how_to_hack'),
         routing_terms=(
             'src', 'bug bounty', 'hunting', 'hunt', 'business logic', 'cors', 'idor', 'auth bypass',
             '2fa', 'otp', 'account takeover', 'session', 'hidden api', 'graphql', 'oauth',
@@ -89,7 +89,7 @@ SOURCE_REGISTRY: dict[str, KnowledgeSource] = {
         source_id='patt',
         label='PayloadsAllTheThings',
         description='Payload-oriented exploitation references and cheat sheets for common web and infra attack classes.',
-        archive_stems=('patt',),
+        archive_stems=('patt', 'payloadsallthethings'),
         aliases=('payloadsallthethings', 'payloads', 'patt'),
         routing_terms=(
             'payload', 'cheatsheet', 'cheat sheet', 'jwt', 'xss', 'sqli', 'sql injection', 'ssrf', 'ssti',
