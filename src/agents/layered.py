@@ -63,8 +63,41 @@ Execute Python code in the sandbox kernel. `toolset` is **already imported**.
 
 如果看到 `PermissionError` — **不要重试**，改用其他方法。
 
-⚠️ 系统命令（nmap/curl/dirsearch/nuclei/sqlmap 等）请使用 `shell_exec` 工具，不要在此工具中调用。
-此工具仅用于需要 Python 逻辑或 toolset 专属 API 的场景。
+## 系统命令执行 — toolset.terminal
+使用 `toolset.terminal` 执行所有系统命令（nmap/curl/dirsearch/nuclei/sqlmap 等）。
+**不要用 subprocess/os.system** — 统一用 toolset.terminal。
+
+```python
+import toolset
+t = toolset.terminal
+
+# 创建终端会话
+sid = t.new_session()
+
+# 执行命令（enter=True 自动回车）
+output = t.send_keys(sid, "nmap -sV 10.0.0.1", enter=True)
+print(output)  # 等1秒返回当前屏幕内容
+
+# 如果命令需要更长时间，用 get_output 重新读
+import time; time.sleep(10)
+output = t.get_output(sid)
+print(output)
+
+# 交互式工具（msfconsole/mysql/python REPL 等）
+t.send_keys(sid, "msfconsole -q", enter=True)
+time.sleep(5)
+output = t.get_output(sid)  # 查看当前状态
+t.send_keys(sid, "use exploit/multi/handler", enter=True)
+
+# 发送 Ctrl+C
+t.send_keys(sid, "C-c", enter=False)
+
+# 会话管理
+sessions = t.list_sessions()  # 查看所有会话
+t.kill_session(sid)            # 关闭会话
+```
+
+可用 CLI 工具: nmap, dirsearch, nuclei, sqlmap, ffuf, curl, httpx, katana, masscan, nc, ssh, wget, python3, crackmapexec, impacket-*
 """
 
 _TOOLSET_DOC_HTTP = """\
@@ -167,66 +200,6 @@ _CAPABILITY_TO_DOC: dict[str, str] = {
     "oob_ops": _TOOLSET_DOC_OOB,
     "ad_ops": _TOOLSET_DOC_AD,
 }
-
-# ---------------------------------------------------------------------------
-# Shell exec tool description — per-agent CLI tool reference
-# ---------------------------------------------------------------------------
-
-_SHELL_EXEC_DOC = """\
-在有状态的 shell 会话中执行系统命令。
-会话保持 cd 路径、环境变量、进程状态。不指定 session_id 时使用默认会话。
-
-**这是执行所有系统命令/CLI 工具的唯一方式。**不要在 execute_code 中用 subprocess 或 toolset.terminal。
-
-## 可用 CLI 工具
-| 工具 | 用途 | 示例 |
-|------|------|------|
-| `nmap` | 端口/服务扫描 | `nmap -sV -p 80,443,8080 10.0.0.1` |
-| `dirsearch` | 目录/路径发现 | `dirsearch -u http://target -e php,html,txt` |
-| `nuclei` | 漏洞扫描 | `nuclei -u http://target -severity critical,high` |
-| `sqlmap` | SQL 注入测试 | `sqlmap -u "http://target?id=1" --batch --dbs` |
-| `ffuf` | Web 模糊测试 | `ffuf -u http://target/FUZZ -w /usr/share/seclists/Discovery/Web-Content/common.txt` |
-| `curl` | HTTP 请求 | `curl -s -o /dev/null -w "%{http_code}" http://target` |
-| `httpx` | HTTP 探测 | `httpx -l urls.txt -status-code -title` |
-| `katana` | Web 爬虫 | `katana -u http://target -d 3` |
-| `masscan` | 快速端口扫描 | `masscan 10.0.0.0/24 -p 80,443 --rate 1000` |
-| `nc` | 网络连接/监听 | `nc -lvnp 4444` |
-| `ssh` | SSH 连接 | `ssh user@10.0.0.1` |
-| `wget` | 下载文件 | `wget http://target/file.txt` |
-| `python3` | Python 脚本 | `python3 exploit.py` |
-| `crackmapexec` | AD 横向移动 | `crackmapexec smb 10.0.0.0/24 -u admin -p pass` |
-| `impacket-*` | AD 攻击工具 | `impacket-psexec CORP/admin:pass@10.0.0.1` |
-
-## 会话管理
-同一 session_id 内多次调用共享状态：
-```
-调用1: shell_exec("cd /tmp && mkdir work", session_id="atk")
-调用2: shell_exec("pwd", session_id="atk")  → /tmp/work（状态保持）
-调用3: shell_exec("export TARGET=10.0.0.1", session_id="atk")
-调用4: shell_exec("nmap -sV $TARGET", session_id="atk")  → 环境变量可用
-```
-
-## 交互模式
-设置 `interactive=true` 可操作交互式工具（msfconsole, mysql, python REPL 等）。
-交互模式下命令直接发送到终端，等待 read_timeout 秒后返回当前输出。
-
-```
-# 启动 msfconsole
-shell_exec(command="msfconsole -q", session_id="msf", interactive=true, read_timeout=10)
-→ 返回 "msf6 > "
-
-# 发送后续命令
-shell_exec(command="use exploit/multi/handler", session_id="msf", interactive=true, read_timeout=5)
-→ 返回 "msf6 exploit(multi/handler) > "
-
-# 多条命令
-shell_exec(command="set LHOST 0.0.0.0\\nset LPORT 4444\\nexploit -j", session_id="msf", interactive=true, read_timeout=15)
-```
-
-非交互工具优先使用 --batch 模式：
-`sqlmap -u "http://target?id=1" --batch --level 5 --risk 3`
-"""
-
 
 _CAPABILITY_LABELS = {
     "http_ops": "HTTP 请求/对比/Fuzz/竞态 (toolset.pentest.http)",
@@ -352,219 +325,6 @@ def _build_execute_code_tool(session_name: str, *, agent_name: str = "", tool_pr
     )
 
 
-def _build_shell_exec_tool(session_name: str, *, agent_name: str = "") -> LLMTool:
-    """Build a stateful shell command execution tool backed by tmux sessions."""
-    import asyncio
-
-    _sessions: dict[str, int] = {}  # session_id → tmux local_id
-    _last_output_len: dict[str, int] = {}  # session_id → last output length (for incremental reads)
-
-    async def _get_or_create_session(session_id: str, terminal: Any) -> int:
-        """Get existing tmux session or create a new one."""
-        tmux_id = _sessions.get(session_id)
-        if tmux_id is not None:
-            entry = terminal._find_entry(tmux_id)
-            if entry is None:
-                tmux_id = None
-        if tmux_id is None:
-            tmux_id = await run_sync_in_thread(terminal.new_session)
-            _sessions[session_id] = tmux_id
-            _last_output_len[session_id] = 0
-        return tmux_id
-
-    async def _shell_exec(arguments: dict[str, Any]) -> Any:
-        command = str(arguments.get("command", "")).strip()
-        session_id = str(arguments.get("session_id") or f"{agent_name or 'default'}-shell").strip()
-        timeout = int(arguments.get("timeout") or 60)
-        interactive = bool(arguments.get("interactive", False))
-        read_timeout = int(arguments.get("read_timeout") or 5)
-
-        if not command:
-            return {"error": "command is required"}
-
-        try:
-            from toolset.src.toolset.terminal.terminal import Terminal
-        except ImportError:
-            if interactive:
-                return {"error": "Interactive mode requires tmux (toolset.terminal). Not available in fallback mode."}
-            return await _shell_exec_fallback(command, timeout, session_id)
-
-        terminal = Terminal()
-        tmux_id = await _get_or_create_session(session_id, terminal)
-
-        if interactive:
-            return await _shell_exec_interactive(
-                command, session_id, tmux_id, terminal, read_timeout
-            )
-        else:
-            return await _shell_exec_normal(
-                command, session_id, tmux_id, terminal, timeout
-            )
-
-    async def _shell_exec_interactive(
-        command: str, session_id: str, tmux_id: int, terminal: Any, read_timeout: int
-    ) -> dict:
-        """Interactive mode: send command raw, wait read_timeout seconds, return incremental output."""
-        import time as _time
-
-        # Snapshot current output length before sending
-        pre_output = await run_sync_in_thread(terminal.get_output, tmux_id, "-2000", "")
-        pre_len = len(pre_output)
-
-        # Send command raw (no end marker wrapping)
-        await run_sync_in_thread(terminal.send_keys, tmux_id, command, True)
-
-        # Wait for output to accumulate
-        await asyncio.sleep(min(read_timeout, 2))
-        deadline = _time.time() + max(read_timeout - 2, 0)
-        post_output = ""
-        while _time.time() < deadline:
-            await asyncio.sleep(1.0)
-            post_output = await run_sync_in_thread(terminal.get_output, tmux_id, "-2000", "")
-            if len(post_output) > pre_len + len(command) + 5:
-                # Got new output beyond the command echo, wait a bit more for stability
-                await asyncio.sleep(0.5)
-                post_output = await run_sync_in_thread(terminal.get_output, tmux_id, "-2000", "")
-                break
-
-        if not post_output:
-            post_output = await run_sync_in_thread(terminal.get_output, tmux_id, "-2000", "")
-
-        # Extract incremental output (new content after command)
-        new_output = post_output[pre_len:].strip() if len(post_output) > pre_len else post_output.strip()
-
-        # Remove the echoed command from the beginning if present
-        lines = new_output.split("\n")
-        result_lines = []
-        skip_first = True
-        for line in lines:
-            if skip_first and command.rstrip().split("\n")[0] in line:
-                skip_first = False
-                continue
-            result_lines.append(line)
-
-        stdout = "\n".join(result_lines).strip() or new_output
-
-        return {
-            "stdout": stdout,
-            "session_id": session_id,
-            "mode": "interactive",
-        }
-
-    async def _shell_exec_normal(
-        command: str, session_id: str, tmux_id: int, terminal: Any, timeout: int
-    ) -> dict:
-        """Normal mode: send command with end marker, wait for completion."""
-        import time as _time
-
-        end_marker = f"__SHELL_DONE_{id(command)}_{int(asyncio.get_event_loop().time() * 1000) % 100000}__"
-        wrapped = f'{command}; echo "EXIT_CODE=$?"; echo "{end_marker}"'
-        await run_sync_in_thread(terminal.send_keys, tmux_id, wrapped, True)
-
-        # Poll for completion
-        deadline = _time.time() + timeout
-        output = ""
-        while _time.time() < deadline:
-            await asyncio.sleep(1.0)
-            output = await run_sync_in_thread(terminal.get_output, tmux_id, "-500", "")
-            if end_marker in output:
-                break
-
-        # Parse output: extract between command echo and end marker
-        lines = output.split("\n")
-        result_lines = []
-        capture = False
-        exit_code = -1
-        for line in lines:
-            if end_marker in line:
-                capture = False
-                break
-            if capture:
-                if line.strip().startswith("EXIT_CODE="):
-                    try:
-                        exit_code = int(line.strip().split("=", 1)[1])
-                    except (ValueError, IndexError):
-                        pass
-                else:
-                    result_lines.append(line)
-            if command.rstrip() in line and not capture:
-                capture = True
-
-        stdout = "\n".join(result_lines).strip()
-        timed_out = end_marker not in output
-
-        result = {
-            "stdout": stdout if stdout else output.strip(),
-            "exit_code": exit_code,
-            "session_id": session_id,
-        }
-        if timed_out:
-            result["warning"] = f"Command did not complete within {timeout}s. Output may be partial. Use same session_id to continue."
-        return result
-
-    async def _shell_exec_fallback(command: str, timeout: int, session_id: str) -> dict:
-        """Fallback using asyncio subprocess when tmux is unavailable."""
-        import asyncio
-        try:
-            proc = await asyncio.create_subprocess_shell(
-                command,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-            )
-            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
-            return {
-                "stdout": stdout.decode(errors="replace").strip(),
-                "stderr": stderr.decode(errors="replace").strip(),
-                "exit_code": proc.returncode or 0,
-                "session_id": session_id,
-            }
-        except asyncio.TimeoutError:
-            proc.kill()
-            return {
-                "stdout": "",
-                "stderr": f"Command timed out after {timeout}s",
-                "exit_code": -1,
-                "session_id": session_id,
-                "warning": "timeout",
-            }
-
-    return LLMTool(
-        name="mcp__sandbox__shell_exec",
-        description=_SHELL_EXEC_DOC,
-        parameters={
-            "type": "object",
-            "properties": {
-                "command": {
-                    "type": "string",
-                    "description": "Shell command to execute or send to interactive session.",
-                },
-                "session_id": {
-                    "type": "string",
-                    "description": "Session ID for state persistence. Same ID shares cd/env. Default: auto-generated per agent.",
-                },
-                "timeout": {
-                    "type": "integer",
-                    "description": "Maximum wait time in seconds (normal mode). Default: 60.",
-                    "minimum": 1,
-                    "maximum": 600,
-                },
-                "interactive": {
-                    "type": "boolean",
-                    "description": "Enable interactive mode for tools like msfconsole/mysql/python. Sends command raw and returns output after read_timeout. Default: false.",
-                },
-                "read_timeout": {
-                    "type": "integer",
-                    "description": "Seconds to wait for output in interactive mode. Default: 5.",
-                    "minimum": 1,
-                    "maximum": 120,
-                },
-            },
-            "required": ["command"],
-            "additionalProperties": False,
-        },
-        handler=_shell_exec,
-    )
-
 
 def _build_knowledge_search_tool() -> LLMTool:
     async def _knowledge_search(arguments: dict[str, Any]) -> Any:
@@ -598,32 +358,20 @@ def _build_knowledge_search_tool() -> LLMTool:
 
 def _build_tool_decision_guide(spec: AgentSpec) -> str:
     """Generate tool-calling decision rules based on agent's available tools."""
-    has_shell = getattr(spec, "use_shell_exec", False)
     has_code = spec.use_execute_code
     has_ks = spec.use_knowledge_search
 
-    if not has_shell and not has_code and not has_ks:
+    if not has_code and not has_ks:
         return ""
 
     lines = ["[工具调用决策规则 — 严格遵守]"]
 
-    if has_shell and has_code:
+    if has_code:
         lines.extend([
-            "你同时拥有 shell_exec 和 execute_code 两个工具，职责互不重叠：",
-            "• 系统命令/CLI 工具 → 必须用 shell_exec（nmap, curl, sqlmap, nuclei, dirsearch, ssh, cat, whoami, find 等）",
-            "• Python 逻辑/结构化操作 → 必须用 execute_code（toolset.pentest.http/payload/oob/ad 等 Python API）",
-            "• 禁止在 execute_code 中用 subprocess/os.system/os.popen 运行系统命令",
-            "• 禁止在 execute_code 中用 toolset.terminal — 终端操作统一走 shell_exec",
-        ])
-    elif has_shell and not has_code:
-        lines.extend([
-            "你只有 shell_exec 工具，所有操作通过系统命令完成。",
-            "• 所有 CLI 工具、文件查看、网络操作都通过 shell_exec 执行",
-        ])
-    elif has_code and not has_shell:
-        lines.extend([
-            "你只有 execute_code 工具，所有操作通过 Python 代码完成。",
-            "• 使用 toolset 提供的 Python API 进行操作",
+            "你拥有 execute_code 工具，所有操作通过 Python 代码完成。",
+            "• 系统命令/CLI 工具 → 用 toolset.terminal（new_session / send_keys / get_output）",
+            "• 结构化操作 → 用 toolset.pentest.http/payload/oob/ad 等 Python API",
+            "• 禁止用 subprocess/os.system/os.popen — 统一用 toolset.terminal",
         ])
 
     if has_ks:
@@ -798,31 +546,30 @@ _PROFILE_TO_PY_LIBS: dict[str, tuple[tuple[str, ...], ...]] = {
 
 def _build_tool_inventory(spec: AgentSpec) -> str:
     """Build available tool inventory text based on agent's profile."""
-    if not getattr(spec, "use_shell_exec", False) and not spec.use_execute_code:
+    if not spec.use_execute_code:
         return ""
 
     profile = spec.tool_profile or ""
     sections: list[str] = ["[可用工具清单 — 已安装可直接使用]"]
 
-    if getattr(spec, "use_shell_exec", False):
-        cli_groups = _PROFILE_TO_CLI_TOOLS.get(profile, (_COMMON_CLI_TOOLS,))
-        seen: set[str] = set()
-        cli_lines: list[str] = []
-        for group in cli_groups:
-            for line in group:
-                if line not in seen:
-                    seen.add(line)
-                    cli_lines.append(line)
-        if cli_lines:
-            sections.append("CLI 工具 (通过 shell_exec 调用):")
-            sections.extend(cli_lines)
+    # CLI tools (via toolset.terminal)
+    cli_groups = _PROFILE_TO_CLI_TOOLS.get(profile, (_COMMON_CLI_TOOLS,))
+    seen: set[str] = set()
+    cli_lines: list[str] = []
+    for group in cli_groups:
+        for line in group:
+            if line not in seen:
+                seen.add(line)
+                cli_lines.append(line)
+    if cli_lines:
+        sections.append("CLI 工具 (通过 toolset.terminal 调用):")
+        sections.extend(cli_lines)
 
-    if spec.use_execute_code:
-        py_groups = _PROFILE_TO_PY_LIBS.get(profile, ())
-        if py_groups:
-            sections.append("Python 库 (通过 execute_code 使用):")
-            for group in py_groups:
-                sections.extend(group)
+    py_groups = _PROFILE_TO_PY_LIBS.get(profile, ())
+    if py_groups:
+        sections.append("Python 库 (通过 execute_code 使用):")
+        for group in py_groups:
+            sections.extend(group)
 
     if len(sections) <= 1:
         return ""
@@ -831,14 +578,6 @@ def _build_tool_inventory(spec: AgentSpec) -> str:
 
 def _build_tools_for_spec(spec: AgentSpec, session_name: str = "", arena_id: str = "") -> list[LLMTool]:
     tools: list[LLMTool] = []
-    # shell_exec: available to agents with use_shell_exec flag (or terminal-capable profiles)
-    if getattr(spec, "use_shell_exec", False):
-        tools.append(
-            _build_shell_exec_tool(
-                session_name,
-                agent_name=spec.name,
-            )
-        )
     if spec.use_execute_code:
         tools.append(
             _build_execute_code_tool(

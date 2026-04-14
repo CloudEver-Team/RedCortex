@@ -33,7 +33,6 @@ MAX_LOG_CHARS = 8_000
 MAX_TOOL_RESULT_CHARS = 16_000
 # Per-tool soft limits for smart compression (head + tail + key-lines)
 TOOL_OUTPUT_LIMITS: dict[str, int] = {
-    "shell_exec": 8_000,
     "execute_code": 6_000,
     "mcp__sandbox__execute_code": 6_000,
     "knowledge_search": 4_000,
