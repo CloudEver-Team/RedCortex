@@ -49,50 +49,6 @@ RECON_AGENT = AgentSpec(
     stage_group="recon",
 )
 
-FIELD_EXTRACTION_AGENT = AgentSpec(
-    name="field-extraction-agent",
-    label="Field Extraction Agent",
-    layer="specialist",
-    description="从请求、响应、流量和接口行为中提取有价值的字段、对象和边界条件（IG-02）。",
-    runtime_subdir="claude_code_explore2",
-    tool_profile="web_specialist",
-    routable=True,
-    stage_group="recon",
-)
-
-LOG_FORENSICS_AGENT = AgentSpec(
-    name="log-forensics-agent",
-    label="Log Forensics Agent",
-    layer="specialist",
-    description="从日志、审计记录、取证对象中提取横向移动、提权、持久化和利用验证的线索（IG-03）。",
-    runtime_subdir="claude_code_explore3",
-    tool_profile="host_domain_specialist",
-    routable=True,
-    stage_group="recon",
-)
-
-CONFIG_AUDIT_AGENT = AgentSpec(
-    name="config-audit-agent",
-    label="Config Audit Agent",
-    layer="specialist",
-    description="识别权限缺陷、高风险配置、策略偏差和公开暴露面（IG-04）。",
-    runtime_subdir="claude_code_explore4",
-    tool_profile="component_specialist",
-    routable=True,
-    stage_group="recon",
-)
-
-THREAT_MODELING_AGENT = AgentSpec(
-    name="threat-modeling-agent",
-    label="Threat Modeling Agent",
-    layer="specialist",
-    description="基于当前事实整理高价值目标、关系、优先验证方向和情报关联结论（IG-05）。",
-    runtime_subdir="claude_code_explore5",
-    tool_profile="recon_light",
-    routable=True,
-    stage_group="recon",
-)
-
 ATTACK_SURFACE_MAPPER_AGENT = AgentSpec(
     name="attack-surface-mapper-agent",
     label="Attack Surface Mapper Agent",
@@ -262,10 +218,6 @@ WRITEUP_SUBMISSION_AGENT = AgentSpec(
 WORKFLOW_AGENT_SPECS = [
     SUPERVISOR_AGENT,
     RECON_AGENT,
-    FIELD_EXTRACTION_AGENT,
-    LOG_FORENSICS_AGENT,
-    CONFIG_AUDIT_AGENT,
-    THREAT_MODELING_AGENT,
     ATTACK_SURFACE_MAPPER_AGENT,
     PLANNER_AGENT,
     WEB_VULN_AGENT,
@@ -332,10 +284,6 @@ def infer_owner_from_text(
     ]
     allowed = set(allowed_order)
     keyword_map = [
-        (FIELD_EXTRACTION_AGENT.name, ("field extraction", "字段提取", "参数提取", "response field", "boundary condition")),
-        (LOG_FORENSICS_AGENT.name, ("log forensic", "日志分析", "audit log", "取证", "threat hunting", "日志取证")),
-        (CONFIG_AUDIT_AGENT.name, ("config audit", "配置审计", "baseline", "基线", "policy", "策略偏差", "cors", "security header")),
-        (THREAT_MODELING_AGENT.name, ("threat model", "威胁建模", "情报整理", "attack path", "攻击路径整理")),
         (API_AUTH_LOGIC_AGENT.name, ("idor", "oauth", "sso", "rbac", "abac", "token", "session", "auth", "permission")),
         (CVE_EXPLOIT_AGENT.name, ("cve", "n-day", "漏洞编号", "版本", "component", "middleware", "known vuln")),
         (CLOUD_CONTAINER_SECURITY_AGENT.name, ("iam", "k8s", "kubernetes", "container", "docker", "metadata", "s3", "bucket", "eks", "aks", "gke", "ci/cd", "secret")),
@@ -347,6 +295,7 @@ def infer_owner_from_text(
         (PERSISTENCE_EVASION_AGENT.name, ("persistence", "驻留", "持久化", "evasion", "规避", "痕迹")),
         (PAYLOAD_EXPLOIT_ENGINEERING_AGENT.name, ("payload", "loader", "编码绕过", "bypass filter", "memory shell", "webshell")),
         (WEB_VULN_AGENT.name, ("sqli", "sql injection", "xss", "ssrf", "ssti", "lfi", "rfi", "upload", "deserialize", "cmd injection", "template", "web", "api")),
+        (RECON_AGENT.name, ("field extraction", "字段提取", "参数提取", "log forensic", "日志分析", "audit log", "取证", "config audit", "配置审计", "baseline", "基线", "threat model", "威胁建模", "情报整理")),
     ]
     for owner_name, keywords in keyword_map:
         if allowed and owner_name not in allowed:
