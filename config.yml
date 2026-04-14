@@ -18,7 +18,7 @@ model_pool:
   - id: claude-opus
     # 比赛服务器: base_url: "http://10.0.0.24/59_nay49l0n/v1"
     base_url: "https://pureopus.cc"
-    api_key: "sk-jsxEduk58ixjU1nekHZ88oVzlPLQNLqXj2QHQzr4vuCG4fyO"
+    api_key: "sk-8xJ36mjbNQ4i73b6eZPuU8INYy1afZUClDwS8TP7HDnDkyrX"
     model: "claude-opus-4-6"
     format: "anthropic"
     thinking: false
@@ -31,7 +31,7 @@ model_pool:
 # worker:   所有 Specialist Worker agent（执行层）
 # default:  兜底（未指定角色时）
 model_assignment:
-  decision: "minimax" #"claude-opus"
+  decision: "claude-opus" #"claude-opus"
   worker: "minimax"
   default: "minimax"
 

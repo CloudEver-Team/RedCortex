@@ -20,7 +20,14 @@ from src.core.repetition_guard import RepetitionGuard
 from src.core.run_events import CURRENT_RUN_ID, RUN_RESULTS
 
 logger = logging.getLogger(__name__)
-REQUEST_TIMEOUT = httpx.Timeout(180.0, connect=20.0)
+REQUEST_TIMEOUT = httpx.Timeout(600.0, connect=30.0)
+_RETRY_BACKOFF_BASE = 5       # first retry after 5s
+_RETRY_BACKOFF_MAX = 120      # cap at 2 min between retries
+
+
+class _RetryableAPIError(Exception):
+    """Raised for LLM API errors that should trigger automatic retry."""
+    pass
 DEFAULT_MAX_OUTPUT_TOKENS = 4096
 MAX_LOG_CHARS = 8_000
 MAX_TOOL_RESULT_CHARS = 16_000
@@ -511,30 +518,40 @@ class OpenAICompatibleLLM:
             payload["tool_choice"] = "auto"
 
         async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT) as client:
-            response = await client.post(
-                f"{self.base_url}/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {self.api_key}",
-                    "Content-Type": "application/json",
-                },
-                json=payload,
-            )
-        if response.is_error:
-            body = _truncate_text(response.text, limit=4000)
-            raise RuntimeError(
-                f"TokenHub chat/completions returned HTTP {response.status_code}: {body}"
-            )
-        data = response.json()
-        choices = data.get("choices") or []
-        if not choices:
-            raise RuntimeError("LLM returned no choices")
-        message = choices[0].get("message")
-        if not isinstance(message, dict):
-            raise RuntimeError("LLM returned an invalid assistant message")
-        return {
-            "message": message,
-            "usage": data.get("usage") or {},
-        }
+            attempt = 0
+            while True:
+                attempt += 1
+                try:
+                    response = await client.post(
+                        f"{self.base_url}/chat/completions",
+                        headers={
+                            "Authorization": f"Bearer {self.api_key}",
+                            "Content-Type": "application/json",
+                        },
+                        json=payload,
+                    )
+                    if response.status_code >= 500 or response.status_code == 429:
+                        raise _RetryableAPIError(f"HTTP {response.status_code}: {_truncate_text(response.text, limit=500)}")
+                    if response.is_error:
+                        body = _truncate_text(response.text, limit=4000)
+                        raise RuntimeError(
+                            f"TokenHub chat/completions returned HTTP {response.status_code}: {body}"
+                        )
+                    data = response.json()
+                    choices = data.get("choices") or []
+                    if not choices:
+                        raise _RetryableAPIError("LLM returned no choices")
+                    message = choices[0].get("message")
+                    if not isinstance(message, dict):
+                        raise _RetryableAPIError("LLM returned an invalid assistant message")
+                    return {
+                        "message": message,
+                        "usage": data.get("usage") or {},
+                    }
+                except (httpx.ReadTimeout, httpx.ConnectTimeout, httpx.ConnectError, httpx.RemoteProtocolError, _RetryableAPIError, json.JSONDecodeError) as exc:
+                    wait = min(_RETRY_BACKOFF_BASE * (2 ** (attempt - 1)), _RETRY_BACKOFF_MAX)
+                    logger.warning("LLM request attempt %d failed (%s: %s), retrying in %ds…", attempt, type(exc).__name__, str(exc)[:200], wait)
+                    await asyncio.sleep(wait)
 
 
 class AnthropicCompatibleLLM:
@@ -703,22 +720,32 @@ class AnthropicCompatibleLLM:
             payload["tools"] = [tool.as_anthropic_tool() for tool in tools]
 
         async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT) as client:
-            response = await client.post(
-                f"{self.base_url}/v1/messages",
-                headers={
-                    "x-api-key": self.api_key,
-                    "anthropic-version": self.ANTHROPIC_VERSION,
-                    "content-type": "application/json",
-                },
-                json=payload,
-            )
-        if response.is_error:
-            body = _truncate_text(response.text, limit=4000)
-            raise RuntimeError(
-                f"Anthropic Messages API returned HTTP {response.status_code}: {body}"
-            )
-        data = response.json()
-        return self._anthropic_response_to_openai(data)
+            attempt = 0
+            while True:
+                attempt += 1
+                try:
+                    response = await client.post(
+                        f"{self.base_url}/v1/messages",
+                        headers={
+                            "x-api-key": self.api_key,
+                            "anthropic-version": self.ANTHROPIC_VERSION,
+                            "content-type": "application/json",
+                        },
+                        json=payload,
+                    )
+                    if response.status_code >= 500 or response.status_code == 429:
+                        raise _RetryableAPIError(f"HTTP {response.status_code}: {_truncate_text(response.text, limit=500)}")
+                    if response.is_error:
+                        body = _truncate_text(response.text, limit=4000)
+                        raise RuntimeError(
+                            f"Anthropic Messages API returned HTTP {response.status_code}: {body}"
+                        )
+                    data = response.json()
+                    return self._anthropic_response_to_openai(data)
+                except (httpx.ReadTimeout, httpx.ConnectTimeout, httpx.ConnectError, httpx.RemoteProtocolError, _RetryableAPIError, json.JSONDecodeError) as exc:
+                    wait = min(_RETRY_BACKOFF_BASE * (2 ** (attempt - 1)), _RETRY_BACKOFF_MAX)
+                    logger.warning("LLM request attempt %d failed (%s: %s), retrying in %ds…", attempt, type(exc).__name__, str(exc)[:200], wait)
+                    await asyncio.sleep(wait)
 
 
 def create_llm_client(

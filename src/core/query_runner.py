@@ -96,7 +96,7 @@ def render_agent_event(
 # ── Structured payload safety limits ──────────────────────────────
 _SAFE_MAX_STR = 4_000        # max chars per string value in structured payload
 _SAFE_MAX_LIST_ITEMS = 30    # max items when serializing a list
-_SAFE_MAX_DEPTH = 4          # max nesting depth
+_SAFE_MAX_DEPTH = 8          # max nesting depth
 
 
 def _safe_serialize(obj: Any, *, _depth: int = 0) -> Any:

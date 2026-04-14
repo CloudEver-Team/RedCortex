@@ -8,9 +8,9 @@
  bash scripts/mcp_container.sh start-pool 1
  
  # 4. 启动主服务
- PYTHONPATH=. python3 src/web/server.py
+﻿PYTHONPATH=. python3 -m uvicorn src.web.server:app --host 0.0.0.0 --port 8080
 
- 
+
 
 > 分层能力型多智能体渗透工作流，面向 CTF / 渗透测试竞赛。
 

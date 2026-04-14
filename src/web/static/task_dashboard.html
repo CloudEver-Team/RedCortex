@@ -1686,7 +1686,6 @@
       white-space: pre-wrap;
       word-break: break-word;
       color: #3d3929;
-      max-height: 200px;
       overflow-y: auto;
     }
     .log-core-preview:empty {
@@ -2593,7 +2592,7 @@
       if (!structured || !structured.event) return null;
       const ev = structured.event;
       const payload = structured.payload || {};
-      const limit = maxLen || 500;
+      const limit = maxLen || Infinity;
 
       if (ev === "llm_response") {
         const msg = payload.message || {};
@@ -4090,17 +4089,10 @@
                             h(
                               "div",
                               { className: "log-simple-row" },
-                              h("div", { className: "log-simple-text" }, buildLogSummary(item.message, item.structured)),
+                              h("div", { className: "log-simple-text" }, extractCorePreview(item.structured) || buildLogSummary(item.message, item.structured)),
                               h("span", { className: "log-mode-pill" }, "点击展开"),
                             ),
                           ),
-                          // ── 核心内容预览（不用展开就能看到） ──
-                          (() => {
-                            const preview = extractCorePreview(item.structured, 500);
-                            return preview
-                              ? h("div", { className: "log-core-preview" }, preview)
-                              : null;
-                          })(),
                           h(
                             "div",
                             { className: "log-raw-wrap" },
