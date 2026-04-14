@@ -517,6 +517,7 @@ class SystemOrchestrator:
                 }
             )
 
+        scenes = self._refresh_scene_catalog()
         for index, scene in enumerate(scenes[:2], start=1):
             scene_text = json.dumps(scene, ensure_ascii=False, default=str)
             owner = self._normalize_task_owner_for_arena("", scene_text, stage="exploit")

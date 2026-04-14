@@ -88,23 +88,6 @@ class ChallengeOverride:
     bootstrap_writeups: list[dict[str, str]] = field(default_factory=list)
     tips: list[str] = field(default_factory=list)
 
-    @property
-    def available(self) -> bool:
-        """检查是否有空闲槽位。注意：外部应直接调用 acquire() 而非先检查 available 再 acquire。"""
-        with self._lock:
-            return self._active_count < self.max_concurrent
-
-    def acquire(self) -> bool:
-        with self._lock:
-            if self._active_count < self.max_concurrent:
-                self._active_count += 1
-                return True
-            return False
-
-    def release(self) -> None:
-        with self._lock:
-            self._active_count = max(0, self._active_count - 1)
-
 
 @dataclass
 class ModelAssignment:

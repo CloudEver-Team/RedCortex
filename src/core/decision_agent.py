@@ -633,16 +633,17 @@ class DecisionAgent:
         """基于文件统计各类计数，用于进展检测。"""
         try:
             from src.core.run_events import RUN_RESULTS
+            from pathlib import Path
             result = RUN_RESULTS.get(run_id, {})
-            topology_file = result.get("topology_file", "")
+            files_dir = result.get("files_dir", "")
             topo_lines = 0
             node_count = 0
-            if topology_file:
-                from pathlib import Path
-                tp = Path(topology_file)
-                if tp.exists():
-                    topo_lines = len(tp.read_text(encoding="utf-8", errors="replace").splitlines())
-                nodes_dir = tp.parent / "nodes"
+            if files_dir:
+                fp = Path(files_dir)
+                topology_file = fp / "topology.md"
+                if topology_file.exists():
+                    topo_lines = len(topology_file.read_text(encoding="utf-8", errors="replace").splitlines())
+                nodes_dir = fp / "nodes"
                 if nodes_dir.is_dir():
                     node_count = len(list(nodes_dir.glob("*.md")))
             flags_count = len(result.get("flags", []))

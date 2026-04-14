@@ -567,7 +567,10 @@ def _create_task_run(payload: dict) -> dict[str, Any]:
             )
         finally:
             # 释放沙箱容器
-            SANDBOX_POOL.release(run_id)
+            try:
+                SANDBOX_POOL.release(run_id)
+            except Exception:
+                logger.exception("failed to release sandbox for run %s", run_id)
 
     RUN_TASKS[run_id] = asyncio.create_task(workflow_task())
     return {"task_id": run_id, "run_id": run_id, "task": get_task(run_id)}
