@@ -814,16 +814,7 @@ class SystemOrchestrator:
 
     @staticmethod
     def _supervisor_says_halt(supervisor_result: Dict[str, Any]) -> bool:
-        """Check if supervisor explicitly requested a halt."""
-        mission = str(supervisor_result.get("mission_summary") or "").lower()
-        for keyword in ("halt", "停止", "结束", "no further action", "无需继续"):
-            if keyword in mission:
-                return True
-        stop_conditions = supervisor_result.get("stop_conditions") if isinstance(supervisor_result.get("stop_conditions"), list) else []
-        for cond in stop_conditions:
-            cond_text = str(cond).lower()
-            if any(kw in cond_text for kw in ("halt", "stop_now", "all_flags_captured", "停止")):
-                return True
+        """Disabled: rely on flag detection and time-based timeout instead."""
         return False
 
     async def _run_supervisor_stage(self) -> Dict[str, Any]:
