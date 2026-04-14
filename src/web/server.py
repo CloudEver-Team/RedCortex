@@ -337,7 +337,7 @@ def _build_task_creation_payload(payload: dict) -> dict[str, Any]:
     target = str(payload.get("target", "")).strip()
     if not target:
         raise HTTPException(status_code=400, detail="任务目标不能为空")
-    if Path(target).exists():
+    if len(target) < 260 and Path(target).exists():
         raise HTTPException(status_code=400, detail="不支持本地文件路径，请输入目标地址或任务描述")
 
     task_name = str(payload.get("task_name") or target).strip()
