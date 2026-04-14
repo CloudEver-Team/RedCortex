@@ -23,11 +23,7 @@ from src.core.competition_api import (
     CompetitionAPIError,
     CompetitionClient,
     CompetitionConfig,
-    CompetitionChallenge,
-    build_competition_target,
     extract_flag_candidates,
-    mask_token,
-    select_challenge_portfolio,
 )
 from src.core.config import (
     COMPETITION_AGENT_TOKEN,
@@ -92,21 +88,10 @@ TRUSTED_FILE_ROOTS = (
 )
 # 保存当前进程内仍在运行的后台任务协程句柄，用于 stop 接口取消任务。
 RUN_TASKS: dict[str, asyncio.Task] = {}
-COMPETITION_TASK: asyncio.Task | None = None
 DA_INSTANCE: DecisionAgent | None = None
 DA_TASK: asyncio.Task | None = None
 SANDBOX_POOL: SandboxPool = SandboxPool.from_settings(SETTINGS)
-COMPETITION_STATE: dict[str, Any] = {
-    "running": False,
-    "status": "idle",
-    "config": {},
-    "active_runs": {},
-    "submitted_flags": {},
-    "last_snapshot": {},
-    "last_error": "",
-    "started_at": "",
-    "updated_at": "",
-}
+_SUBMITTED_FLAGS: dict[str, list[str]] = {}
 MCP_LIFESPAN_STACK = AsyncExitStack()
 MCP_MANAGER_STARTED = False
 
@@ -147,34 +132,11 @@ async def startup_mcp_manager() -> None:
 @app.on_event("shutdown")
 async def shutdown_mcp_manager() -> None:
     """在 Web 服务退出时关闭 FastMCP session manager。"""
-    await _stop_competition_runner(cancel_local_tasks=True)
     await _stop_mcp_manager()
 
 
 def _utcnow_iso() -> str:
     return datetime.now().isoformat()
-
-
-def _update_competition_state(**values: Any) -> None:
-    COMPETITION_STATE.update(values)
-    COMPETITION_STATE["updated_at"] = _utcnow_iso()
-
-
-def _competition_status_payload() -> dict[str, Any]:
-    config = dict(COMPETITION_STATE.get("config") or {})
-    if config.get("agent_token"):
-        config["agent_token"] = mask_token(str(config.get("agent_token") or ""))
-    return {
-        "running": bool(COMPETITION_STATE.get("running")),
-        "status": str(COMPETITION_STATE.get("status") or "idle"),
-        "config": config,
-        "active_runs": dict(COMPETITION_STATE.get("active_runs") or {}),
-        "submitted_flags": dict(COMPETITION_STATE.get("submitted_flags") or {}),
-        "last_snapshot": dict(COMPETITION_STATE.get("last_snapshot") or {}),
-        "last_error": str(COMPETITION_STATE.get("last_error") or ""),
-        "started_at": str(COMPETITION_STATE.get("started_at") or ""),
-        "updated_at": str(COMPETITION_STATE.get("updated_at") or ""),
-    }
 
 
 def _coerce_positive_float(value: Any, default: float) -> float:
@@ -631,7 +593,7 @@ async def _submit_competition_flags(
     run_result: dict[str, Any],
 ) -> list[dict[str, Any]]:
     submissions: list[dict[str, Any]] = []
-    submitted_flags = COMPETITION_STATE.setdefault("submitted_flags", {}).setdefault(challenge_code, [])
+    submitted_flags = _SUBMITTED_FLAGS.setdefault(challenge_code, [])
     for flag in extract_flag_candidates(run_result):
         if flag in submitted_flags:
             continue
@@ -644,237 +606,6 @@ async def _submit_competition_flags(
             submitted_flags.append(flag)
         submissions.append({"flag": flag, **response})
     return submissions
-
-
-async def _stop_remote_challenge(client: CompetitionClient, challenge_code: str) -> None:
-    try:
-        await asyncio.to_thread(client.stop_challenge, challenge_code)
-    except CompetitionAPIError as exc:
-        logger.warning("competition stop_challenge failed code=%s error=%s", challenge_code, exc)
-
-
-async def _reap_finished_competition_runs(client: CompetitionClient) -> bool:
-    refreshed = False
-    active_runs = dict(COMPETITION_STATE.get("active_runs") or {})
-    for challenge_code, payload in active_runs.items():
-        run_id = str(payload.get("run_id") or "").strip()
-        if not run_id:
-            COMPETITION_STATE["active_runs"].pop(challenge_code, None)
-            refreshed = True
-            continue
-        result = RUN_RESULTS.get(run_id, {})
-        task = RUN_TASKS.get(run_id)
-        if task is not None and not task.done() and result.get("running"):
-            continue
-        submissions = await _submit_competition_flags(client, challenge_code, result)
-        await _stop_remote_challenge(client, challenge_code)
-        task_record = COMPETITION_STATE["active_runs"].pop(challenge_code, {})
-        task_record.update(
-            {
-                "run_id": run_id,
-                "status": task_status_from_result(result),
-                "success": bool(result.get("success")),
-                "flags": extract_flag_candidates(result),
-                "submissions": submissions,
-                "completed_at": _utcnow_iso(),
-            }
-        )
-        logger.info("competition challenge completed code=%s task=%s submissions=%s", challenge_code, run_id, submissions)
-        refreshed = True
-    return refreshed
-
-
-async def _stop_unmanaged_running_challenges(client: CompetitionClient, challenges: list[CompetitionChallenge]) -> None:
-    managed_codes = set(COMPETITION_STATE.get("active_runs") or {})
-    for challenge in challenges:
-        if not challenge.is_running or challenge.code in managed_codes or challenge.is_solved:
-            continue
-        await _stop_remote_challenge(client, challenge.code)
-
-
-async def _launch_competition_challenge(client: CompetitionClient, challenge: CompetitionChallenge, config: CompetitionConfig) -> None:
-    start_payload = {"entrypoint": list(challenge.entrypoint), "already_completed": False}
-    if not challenge.is_running or not challenge.entrypoint:
-        start_payload = await asyncio.to_thread(client.start_challenge, challenge.code)
-    if bool(start_payload.get("already_completed")):
-        return
-    entrypoints = list(start_payload.get("entrypoint") or [])
-    hint = ""
-    try:
-        hint = await asyncio.to_thread(client.view_hint, challenge.code)
-    except CompetitionAPIError as exc:
-        logger.warning("competition hint failed code=%s error=%s", challenge.code, exc)
-    task_payload = {
-        "task_name": f"[{challenge.difficulty}] {challenge.title} ({challenge.code})",
-        "target": build_competition_target(challenge, entrypoints=entrypoints, hint=hint),
-        "workflow": config.workflow_id,
-        "arena": config.arena_id,
-        "metadata": {
-            "source": "competition",
-            "challenge_code": challenge.code,
-            "challenge_title": challenge.title,
-            "challenge_difficulty": challenge.difficulty,
-            "challenge_level": challenge.level,
-            "expected_flag_count": challenge.flag_count or 1,
-            "stop_on_first_flag": (challenge.flag_count or 1) <= 1,
-            "challenge_entrypoints": entrypoints,
-            "challenge_hint": hint,
-        },
-    }
-    created = _create_task_run(task_payload)
-    COMPETITION_STATE.setdefault("active_runs", {})[challenge.code] = {
-        "run_id": created["run_id"],
-        "task_id": created["task_id"],
-        "task_name": task_payload["task_name"],
-        "difficulty": challenge.difficulty,
-        "title": challenge.title,
-        "entrypoints": entrypoints,
-        "hint": hint,
-        "started_at": _utcnow_iso(),
-        "status": "running",
-    }
-    logger.info("competition challenge started code=%s run_id=%s", challenge.code, created["run_id"])
-
-
-async def _competition_reconcile_once(client: CompetitionClient, config: CompetitionConfig) -> None:
-    snapshot = await asyncio.to_thread(client.list_challenges)
-    challenges = list(snapshot.get("challenges") or [])
-    COMPETITION_STATE["last_snapshot"] = {
-        "current_level": snapshot.get("current_level", 0),
-        "total_challenges": snapshot.get("total_challenges", len(challenges)),
-        "solved_challenges": snapshot.get("solved_challenges", 0),
-        "challenges": [
-            {
-                "code": item.code,
-                "title": item.title,
-                "difficulty": item.difficulty,
-                "level": item.level,
-                "flag_count": item.flag_count,
-                "flag_got_count": item.flag_got_count,
-                "instance_status": item.instance_status,
-                "entrypoint": list(item.entrypoint),
-            }
-            for item in challenges
-        ],
-    }
-
-    refreshed = await _reap_finished_competition_runs(client)
-    if refreshed:
-        snapshot = await asyncio.to_thread(client.list_challenges)
-        challenges = list(snapshot.get("challenges") or [])
-        COMPETITION_STATE["last_snapshot"] = {
-            "current_level": snapshot.get("current_level", 0),
-            "total_challenges": snapshot.get("total_challenges", len(challenges)),
-            "solved_challenges": snapshot.get("solved_challenges", 0),
-            "challenges": [
-                {
-                    "code": item.code,
-                    "title": item.title,
-                    "difficulty": item.difficulty,
-                    "level": item.level,
-                    "flag_count": item.flag_count,
-                    "flag_got_count": item.flag_got_count,
-                    "instance_status": item.instance_status,
-                    "entrypoint": list(item.entrypoint),
-                }
-                for item in challenges
-            ],
-        }
-
-    await _stop_unmanaged_running_challenges(client, challenges)
-
-    selected = select_challenge_portfolio(
-        challenges,
-        active_runs=COMPETITION_STATE.get("active_runs") or {},
-        limit=3,
-    )
-    for challenge in selected:
-        if len(COMPETITION_STATE.get("active_runs") or {}) >= 3:
-            break
-        try:
-            await _launch_competition_challenge(client, challenge, config)
-        except Exception as exc:
-            logger.exception("competition challenge launch failed code=%s", challenge.code)
-            _update_competition_state(last_error=f"launch {challenge.code} failed: {exc!r}")
-
-
-async def _competition_loop(config: CompetitionConfig) -> None:
-    client = CompetitionClient(config)
-    _update_competition_state(
-        running=True,
-        status="running",
-        config={
-            "server_url": config.server_url,
-            "agent_token": config.agent_token,
-            "workflow_id": config.workflow_id,
-            "arena_id": config.arena_id,
-            "rate_limit_seconds": config.rate_limit_seconds,
-            "poll_interval_seconds": config.poll_interval_seconds,
-        },
-        active_runs={},
-        submitted_flags={},
-        last_snapshot={},
-        last_error="",
-        started_at=_utcnow_iso(),
-    )
-    # 启动延迟
-    delay_sec = SETTINGS.competition.start_delay_min * 60
-    if delay_sec > 0:
-        _update_competition_state(status=f"waiting ({SETTINGS.competition.start_delay_min}min)")
-        logger.info("competition loop: waiting %d min before starting", SETTINGS.competition.start_delay_min)
-        await asyncio.sleep(delay_sec)
-    try:
-        while True:
-            await _competition_reconcile_once(client, config)
-            _update_competition_state(status="running")
-            await asyncio.sleep(max(1.0, float(config.poll_interval_seconds)))
-    except asyncio.CancelledError:
-        _update_competition_state(running=False, status="stopped")
-        raise
-    except Exception as exc:
-        logger.exception("competition loop failed")
-        _update_competition_state(running=False, status="failed", last_error=repr(exc))
-        raise
-
-
-async def _stop_competition_runner(*, cancel_local_tasks: bool = True) -> dict[str, Any]:
-    global COMPETITION_TASK
-    config_payload = dict(COMPETITION_STATE.get("config") or {})
-    remote_client: CompetitionClient | None = None
-    if config_payload.get("server_url") and config_payload.get("agent_token"):
-        try:
-            remote_client = CompetitionClient(
-                CompetitionConfig(
-                    server_url=str(config_payload.get("server_url") or "").strip(),
-                    agent_token=str(config_payload.get("agent_token") or "").strip(),
-                    rate_limit_seconds=float(config_payload.get("rate_limit_seconds") or COMPETITION_RATE_LIMIT_SECONDS),
-                    poll_interval_seconds=float(config_payload.get("poll_interval_seconds") or COMPETITION_POLL_INTERVAL_SECONDS),
-                    workflow_id=str(config_payload.get("workflow_id") or "").strip(),
-                    arena_id=str(config_payload.get("arena_id") or "").strip(),
-                )
-            )
-        except Exception:
-            remote_client = None
-    if cancel_local_tasks:
-        for challenge_code, payload in list((COMPETITION_STATE.get("active_runs") or {}).items()):
-            run_id = str(payload.get("run_id") or "").strip()
-            if run_id:
-                try:
-                    await _cancel_task_run(run_id)
-                except Exception:
-                    logger.exception("failed to cancel competition-managed task %s", run_id)
-            if remote_client is not None:
-                await _stop_remote_challenge(remote_client, challenge_code)
-    task = COMPETITION_TASK
-    COMPETITION_TASK = None
-    if task is not None and not task.done():
-        task.cancel()
-        try:
-            await task
-        except asyncio.CancelledError:
-            pass
-    _update_competition_state(running=False, status="stopped", active_runs={})
-    return _competition_status_payload()
 
 
 @app.get("/")
@@ -928,44 +659,7 @@ async def sandbox_status() -> JSONResponse:
     })
 
 
-@app.get("/api/competition/status")
-async def competition_status() -> JSONResponse:
-    """Return the current autonomous competition runner status."""
-    return JSONResponse({"competition": _competition_status_payload()})
-
-
-@app.post("/api/competition/start")
-async def start_competition(payload: dict | None = None) -> JSONResponse:
-    """Start autonomous competition mode: hard + medium + easy in parallel, hints first."""
-    global COMPETITION_TASK
-    if COMPETITION_TASK is not None and not COMPETITION_TASK.done():
-        raise HTTPException(status_code=409, detail="比赛模式已在运行")
-    config = _build_competition_config(payload or {})
-    _update_competition_state(
-        running=True,
-        status="starting",
-        config={
-            "server_url": config.server_url,
-            "agent_token": config.agent_token,
-            "workflow_id": config.workflow_id,
-            "arena_id": config.arena_id,
-            "rate_limit_seconds": config.rate_limit_seconds,
-            "poll_interval_seconds": config.poll_interval_seconds,
-        },
-        last_error="",
-        started_at=_utcnow_iso(),
-    )
-    COMPETITION_TASK = asyncio.create_task(_competition_loop(config))
-    return JSONResponse({"competition": _competition_status_payload()})
-
-
-@app.post("/api/competition/stop")
-async def stop_competition() -> JSONResponse:
-    """Stop autonomous competition mode and cancel competition-managed local tasks."""
-    return JSONResponse({"competition": await _stop_competition_runner(cancel_local_tasks=True)})
-
-
-# ── Decision Agent（顺序逐题竞赛调度器）API ──────────────────────
+# ── Decision Agent（竞赛调度器）API ──────────────────────
 
 def _build_decision_agent(payload: dict) -> DecisionAgent:
     """根据请求参数 + config.yml 构建 DecisionAgent 实例。"""
