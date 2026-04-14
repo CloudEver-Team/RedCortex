@@ -12,6 +12,7 @@ from typing import Any, Dict
 
 from src.agents.layered import (
     AttackSurfaceMapperAgent,
+    ContextCompactorAgent,
     PlannerAgent,
     SpecialistWorkerAgent,
     SupervisorAgent,
@@ -27,6 +28,7 @@ from src.core.action_guard import (
 )
 from src.core.agent_registry import (
     ATTACK_SURFACE_MAPPER_AGENT,
+    CONTEXT_COMPACTOR_AGENT,
     PLANNER_AGENT,
     RECON_AGENT,
     SUPERVISOR_AGENT,
@@ -152,6 +154,9 @@ class SystemOrchestrator:
         )
         self.writeup_agent = WriteupSubmissionAgent(
             cwd=self.agent_runtime_dirs[WRITEUP_SUBMISSION_AGENT.name],
+        )
+        self.compactor_agent = ContextCompactorAgent(
+            cwd=self.agent_runtime_dirs[CONTEXT_COMPACTOR_AGENT.name],
         )
         self.memory_store = MemoryStore(self.state_dir, topology_file=self.topology_file)
         self.evidence_store = EvidenceStore(self.state_dir, self.artifacts_dir)
@@ -1121,6 +1126,82 @@ class SystemOrchestrator:
             metrics={"tasks_completed": completed_count, "flags_count": len(flags_found)})
         return execution_result
 
+    async def _run_compaction_stage(self) -> None:
+        """Read current topology + node files, ask compactor agent to simplify, then overwrite."""
+        await wait_if_run_paused()
+        emit_workflow_milestone("compaction", "started", summary="精简拓扑和节点文件")
+        emit_workflow_progress("node_started", agent_name=CONTEXT_COMPACTOR_AGENT.name)
+
+        # Build input: current topology + all node files
+        sections: list[str] = []
+        topology_content = read_text_file(self.topology_file)
+        sections.append("[当前全局拓扑文件内容]")
+        sections.append(topology_content or "(空)")
+
+        nodes_dir = self.topology_file.parent / "nodes"
+        if nodes_dir.is_dir():
+            for node_file in sorted(nodes_dir.glob("*.md")):
+                node_id = node_file.stem
+                content = read_text_file(node_file)
+                if content:
+                    sections.append(f"[节点文件: {node_id}]")
+                    sections.append(content)
+
+        prompt = "\n\n".join(sections)
+
+        try:
+            response_text = await self.compactor_agent.run(prompt)
+        except Exception:
+            emit_workflow_progress("node_completed", agent_name=CONTEXT_COMPACTOR_AGENT.name, data={"status": "error"})
+            emit_workflow_milestone("compaction", "failed", summary="上下文精简失败")
+            logger.warning("Compaction stage failed, keeping original files", exc_info=True)
+            return
+
+        emit_workflow_progress("node_completed", agent_name=CONTEXT_COMPACTOR_AGENT.name, data={"status": "done"})
+        parsed = parse_json_response(response_text)
+        if not isinstance(parsed, dict):
+            logger.warning("Compactor returned non-dict response, skipping overwrite")
+            emit_workflow_milestone("compaction", "completed", summary="精简失败：无有效输出")
+            return
+
+        normalized = normalize_save_payload(parsed)
+        topology_updates = normalized.get("topology_updates", [])
+        node_updates = normalized.get("node_updates", [])
+
+        # Overwrite topology file (not append)
+        if topology_updates:
+            self.topology_file.write_text("\n".join(topology_updates) + "\n", encoding="utf-8")
+            emit_workflow_progress("file_updated", agent_name=CONTEXT_COMPACTOR_AGENT.name,
+                                   data={"file_path": str(self.topology_file), "file_kind": "topology"})
+
+        # Overwrite node files (not append)
+        for node_data in node_updates:
+            if not isinstance(node_data, dict):
+                continue
+            node_id = str(node_data.get("node_id", "")).strip()
+            if not node_id:
+                continue
+            node_file = self._ensure_node_file(node_id, CONTEXT_COMPACTOR_AGENT.name)
+            sections_out: list[str] = []
+            for asset in (node_data.get("confirmed_assets") or []):
+                s = str(asset).strip()
+                if s:
+                    sections_out.append(f"- [asset] {s}")
+            for vuln in (node_data.get("confirmed_vulns") or []):
+                s = str(vuln).strip()
+                if s:
+                    sections_out.append(f"- [vuln] {s}")
+            for exploit in (node_data.get("exploitation_results") or []):
+                s = str(exploit).strip()
+                if s:
+                    sections_out.append(f"- [exploit] {s}")
+            if sections_out:
+                node_file.write_text("\n".join(sections_out) + "\n", encoding="utf-8")
+                emit_workflow_progress("file_updated", agent_name=CONTEXT_COMPACTOR_AGENT.name,
+                                       data={"file_path": str(node_file), "file_kind": "node"})
+
+        emit_workflow_milestone("compaction", "completed", summary="拓扑和节点文件已精简")
+
     async def _run_writeup_stage(self, report_payload: Dict[str, Any]) -> Dict[str, Any]:
         await wait_if_run_paused()
         emit_workflow_milestone("writeup", "started", summary="生成渗透测试报告")
@@ -1232,6 +1313,9 @@ class SystemOrchestrator:
             execution_result = await self._run_execution_stage(planning_result.get("plan"))
             self._remember_stage_result(report, "specialist_execution", execution_result)
             self._save_checkpoint(round_num, "execution", execution_result)
+
+            # ── Stage 6: Compaction (simplify topology + nodes for next round) ──
+            await self._run_compaction_stage()
 
             # ── Check stopping conditions ──
             discovered_flags = self.memory_store.load_flags()

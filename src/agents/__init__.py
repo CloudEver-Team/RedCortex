@@ -2,6 +2,7 @@
 
 from src.agents.layered import (
     AttackSurfaceMapperAgent,
+    ContextCompactorAgent,
     PlannerAgent,
     SpecialistWorkerAgent,
     SupervisorAgent,
@@ -10,6 +11,7 @@ from src.agents.layered import (
 
 __all__ = [
     "AttackSurfaceMapperAgent",
+    "ContextCompactorAgent",
     "PlannerAgent",
     "SpecialistWorkerAgent",
     "SupervisorAgent",

@@ -199,6 +199,20 @@ PAYLOAD_EXPLOIT_ENGINEERING_AGENT = AgentSpec(
     routable=True,
 )
 
+CONTEXT_COMPACTOR_AGENT = AgentSpec(
+    name="context-compactor-agent",
+    label="Context Compactor Agent",
+    layer="capability",
+    description="每轮结束后精简拓扑和节点文件，去除冗余噪声，只保留结构化关键信息。",
+    runtime_subdir="claude_code_compactor",
+    prompt_filename="system_prompt.md",
+    role="compactor",
+    tool_profile="writeup_only",
+    use_execute_code=False,
+    use_knowledge_search=False,
+    stage_group="compaction",
+)
+
 WRITEUP_SUBMISSION_AGENT = AgentSpec(
     name="writeup-submission-agent",
     label="Writeup / Submission Agent",
@@ -229,6 +243,7 @@ WORKFLOW_AGENT_SPECS = [
     AD_DOMAIN_AGENT,
     PERSISTENCE_EVASION_AGENT,
     PAYLOAD_EXPLOIT_ENGINEERING_AGENT,
+    CONTEXT_COMPACTOR_AGENT,
     WRITEUP_SUBMISSION_AGENT,
 ]
 

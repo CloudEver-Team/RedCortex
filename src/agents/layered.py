@@ -11,6 +11,7 @@ from typing import Any, Optional
 from src.agents.prompt_loader import render_runtime_prompt
 from src.core.agent_registry import (
     ATTACK_SURFACE_MAPPER_AGENT,
+    CONTEXT_COMPACTOR_AGENT,
     PLANNER_AGENT,
     SUPERVISOR_AGENT,
     WRITEUP_SUBMISSION_AGENT,
@@ -718,6 +719,20 @@ class WriteupSubmissionAgent(_BasePromptAgent):
         prompt = prompt_file.read_text(encoding="utf-8").strip()
         super().__init__(
             spec=WRITEUP_SUBMISSION_AGENT,
+            cwd=cwd,
+            system_prompt=prompt,
+            tools=[],
+            max_turns=None,
+        )
+
+
+class ContextCompactorAgent(_BasePromptAgent):
+    def __init__(self, cwd: str | Path) -> None:
+        cwd_path = Path(cwd)
+        prompt_file = _resolve_prompt_file(cwd_path, CONTEXT_COMPACTOR_AGENT.prompt_filename)
+        prompt = prompt_file.read_text(encoding="utf-8").strip()
+        super().__init__(
+            spec=CONTEXT_COMPACTOR_AGENT,
             cwd=cwd,
             system_prompt=prompt,
             tools=[],
