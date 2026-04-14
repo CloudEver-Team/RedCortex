@@ -3452,6 +3452,8 @@
           setAgentStatus(buildIdleAgentStatus());
           setAgentOutputs(buildEmptyAgentOutputs());
           setSelectedAgentName(getDefaultSelectedAgent(defaultWorkflowId));
+          setExpandedSequenceId(null);
+          setInvocationFilterMode("all");
           setFiles([]);
           setSelectedFilePath("");
           setSelectedFileContent("");
@@ -3464,8 +3466,10 @@
         }
 
         let cancelled = false;
-        // 切换任务后默认选中主信息收集节点，并清空旧文件预览。
+        // 切换任务后默认选中主信息收集节点，并清空旧文件预览和调用展开状态。
         setSelectedAgentName(getDefaultSelectedAgent(activeWorkflowId));
+        setExpandedSequenceId(null);
+        setInvocationFilterMode("all");
         setSelectedFilePath("");
         setSelectedFileContent("");
 
