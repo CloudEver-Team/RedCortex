@@ -68,7 +68,7 @@ logger = logging.getLogger(__name__)
 class SystemOrchestrator:
     """Execute multi-round layered capability-driven multi-agent workflow."""
 
-    DEFAULT_MAX_ROUNDS = 3
+    DEFAULT_MAX_ROUNDS = 100
 
     def __init__(
         self,
