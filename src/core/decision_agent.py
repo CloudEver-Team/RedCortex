@@ -138,6 +138,7 @@ class DecisionAgent:
         self._cancel_event: asyncio.Event | None = None
         self._started_at: float = 0.0
         self._finished_at: float = 0.0
+        self._instance_lock = asyncio.Lock()
 
     # ── Logging ───────────────────────────────────────────────
 
@@ -594,26 +595,37 @@ class DecisionAgent:
             await self._stop_instance(challenge)
 
     async def _ensure_instance_running(self, challenge: ChallengeProgress) -> list[str]:
-        """确保靶机实例运行中，返回入口地址列表。"""
-        try:
-            start_payload = await asyncio.to_thread(
-                self.client.start_challenge, challenge.code
-            )
-            entrypoints = list(start_payload.get("entrypoint") or [])
-            if entrypoints:
-                challenge.entrypoints = entrypoints
-                self._log("instance", challenge.code,
-                           f"靶机启动成功: {', '.join(entrypoints)}")
-                return entrypoints
+        """确保靶机实例运行中，返回入口地址列表。使用锁避免并发启动冲突。"""
+        max_retries = 5
+        for attempt in range(1, max_retries + 1):
+            try:
+                async with self._instance_lock:
+                    start_payload = await asyncio.to_thread(
+                        self.client.start_challenge, challenge.code
+                    )
+                entrypoints = list(start_payload.get("entrypoint") or [])
+                if entrypoints:
+                    challenge.entrypoints = entrypoints
+                    self._log("instance", challenge.code,
+                               f"靶机启动成功: {', '.join(entrypoints)}")
+                    return entrypoints
 
-            # 如果 start 返回空，尝试从 challenge 自身的 entrypoint
-            if challenge.entrypoints:
-                return challenge.entrypoints
-            self._log("error", challenge.code, "靶机无入口地址")
-            return []
-        except Exception as exc:
-            self._log("error", challenge.code, f"启动靶机失败: {exc!r}")
-            return []
+                # 如果 start 返回空，尝试从 challenge 自身的 entrypoint
+                if challenge.entrypoints:
+                    return challenge.entrypoints
+                self._log("error", challenge.code, "靶机无入口地址")
+                return []
+            except Exception as exc:
+                err_msg = str(exc)
+                if "启动或停止中" in err_msg and attempt < max_retries:
+                    wait_sec = 5 * attempt
+                    self._log("retry", challenge.code,
+                               f"靶机启动冲突，{wait_sec}s 后重试 ({attempt}/{max_retries})")
+                    await asyncio.sleep(wait_sec)
+                    continue
+                self._log("error", challenge.code, f"启动靶机失败: {exc!r}")
+                return []
+        return []
 
     async def _acquire_hint(self, challenge: ChallengeProgress) -> None:
         """获取题目提示。"""
