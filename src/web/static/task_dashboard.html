@@ -3846,6 +3846,7 @@
                 if (invocationFilterMode === "request") return isRequestLog(item.message, item.structured);
                 if (invocationFilterMode === "response") return isResponseLog(item.message, item.structured);
                 if (invocationFilterMode === "tool_result") return isToolResultLog(item.message, item.structured);
+                if (invocationFilterMode === "response_tool") return isResponseLog(item.message, item.structured) || isToolResultLog(item.message, item.structured);
                 return true;
               });
 
@@ -3900,6 +3901,11 @@
                           className: `log-filter-button ${invocationFilterMode === "tool_result" ? "is-active" : ""}`,
                           onClick: () => setInvocationFilterMode("tool_result"),
                         }, "工具结果"),
+                        h("button", {
+                          type: "button",
+                          className: `log-filter-button ${invocationFilterMode === "response_tool" ? "is-active" : ""}`,
+                          onClick: () => setInvocationFilterMode("response_tool"),
+                        }, "响应+工具"),
                       ),
                     ),
                   ),
