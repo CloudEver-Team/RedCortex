@@ -63,28 +63,8 @@ def _env_bool(name: str, default: bool = True) -> bool:
     return default
 
 
-def sandbox_agent_name() -> str:
-    return str(os.getenv("SANDBOX_AGENT_NAME", "")).strip()
-
-
 def sandbox_tool_profile() -> str:
     return str(os.getenv("SANDBOX_TOOL_PROFILE", "")).strip()
-
-
-def sandbox_arena_id() -> str:
-    return str(os.getenv("SANDBOX_ARENA_ID", "")).strip()
-
-
-def sandbox_arena_name() -> str:
-    return str(os.getenv("SANDBOX_ARENA_NAME", "")).strip()
-
-
-def sandbox_arena_tool_budget() -> str:
-    return str(os.getenv("SANDBOX_ARENA_TOOL_BUDGET", "")).strip()
-
-
-def sandbox_arena_preferred_tools() -> frozenset[str]:
-    return _csv_env("SANDBOX_ARENA_PREFERRED_TOOLS")
 
 
 def allowed_capabilities() -> frozenset[str]:
@@ -94,9 +74,7 @@ def allowed_capabilities() -> frozenset[str]:
 def capability_allowed(name: str) -> bool:
     allowed = allowed_capabilities()
     if not allowed:
-        # In managed sandbox mode (profile set), empty capabilities = deny all.
-        # In dev/standalone mode (no profile), allow all for backward compatibility.
-        return not sandbox_tool_profile()
+        return False
     return str(name or "").strip() in allowed
 
 

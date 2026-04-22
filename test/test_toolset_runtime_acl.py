@@ -6,9 +6,9 @@ from toolset.src.toolset._runtime import capability_allowed, require_capability,
 
 
 class ToolsetRuntimeACLTests(unittest.TestCase):
-    def test_capability_allowed_defaults_to_true_without_env(self) -> None:
+    def test_capability_allowed_defaults_to_false_without_profile(self) -> None:
         with patch.dict(os.environ, {}, clear=False):
-            self.assertTrue(capability_allowed("http_ops"))
+            self.assertFalse(capability_allowed("http_ops"))
 
     def test_capability_acl_blocks_missing_capability(self) -> None:
         with patch.dict(

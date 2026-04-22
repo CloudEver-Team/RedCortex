@@ -9,7 +9,7 @@ import threading
 from concurrent.futures import Future
 from typing import Any, Callable
 
-from src.integrations.providers._paths import ensure_import_path, resolve_provider_root
+from src.integrations.providers._paths import ensure_import_path, ensure_project_namespace_path, resolve_provider_root
 
 LUANIAO_ROOT = resolve_provider_root(
     env_var="LUANIAO_ROOT",
@@ -19,6 +19,7 @@ LUANIAO_ROOT = resolve_provider_root(
 
 
 def _ensure_import_path() -> None:
+    ensure_project_namespace_path()
     ensure_import_path(LUANIAO_ROOT)
 
 

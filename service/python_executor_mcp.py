@@ -19,7 +19,8 @@ from mcp.server.lowlevel.server import request_ctx
 from mcp.server.streamable_http import MCP_SESSION_ID_HEADER
 from nbformat import v4 as nbf
 
-from src.core.knowledge_search import search_knowledge
+from src.core.knowledge.search import search_knowledge
+from src.core.runtime.rem import REM_MANAGER
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +35,20 @@ DEFAULT_SESSION_TTL_SECONDS = int(os.getenv("SANDBOX_SESSION_TTL_SECONDS", "1800
 
 def _sanitize_session_token(name: str) -> str:
     return SESSION_TOKEN_PATTERN.sub("_", str(name or "default")).strip("_.") or "default"
+
+
+def _normalize_sandbox_environment(environment: dict[str, str] | None) -> dict[str, str]:
+    if not isinstance(environment, dict):
+        return {}
+    normalized: dict[str, str] = {}
+    for raw_key, raw_value in environment.items():
+        key = str(raw_key).strip()
+        if not key.startswith("SANDBOX_"):
+            continue
+        if not re.fullmatch(r"[A-Z0-9_]+", key):
+            continue
+        normalized[key] = str(raw_value)
+    return normalized
 
 
 def _current_mcp_request():
@@ -429,6 +444,7 @@ python_executor = PythonExecutor()
 def execute_code(
     code: Annotated[str, "Python code to run. Multi-line code is supported."],
     timeout: Annotated[Optional[int], "Maximum runtime in seconds. Timeout interrupts the cell but keeps the session alive."] = 30,
+    environment: Annotated[Optional[dict[str, str]], "System-managed SANDBOX_* environment for this agent/session."] = None,
 ) -> list[dict]:
     """
     Run Python code in a stateful Jupyter kernel.
@@ -439,6 +455,9 @@ def execute_code(
       - `toolset.pentest.*`
     """
     resolved_session_name = _resolve_managed_session_name()
+    env_overrides = _normalize_sandbox_environment(environment)
+    if env_overrides:
+        python_executor.configure_session_environment(resolved_session_name, env_overrides)
     return python_executor.execute_code(
         session_name=resolved_session_name,
         code=code,
@@ -460,6 +479,99 @@ def knowledge_search(
         max_docs=int(max_docs or 3),
         sources=sources,
     )
+
+
+@mcp.tool()
+def rem_start_listener(
+    listen_url: Annotated[str, "Optional full rem listener URL, e.g. tcp://0.0.0.0:34996. If omitted, transport/listen_host/listen_port are used."] = "",
+    listen_host: Annotated[str, "Listener bind host. Allowed: 127.0.0.1, 0.0.0.0, localhost."] = "0.0.0.0",
+    listen_port: Annotated[Optional[int], "Listener port. Use 0 or omit to allocate from REM_PORT_MIN..REM_PORT_MAX."] = None,
+    transport: Annotated[str, "Tunnel transport scheme such as tcp, ws, wss, http, h2, streamhttp."] = "tcp",
+    secret: Annotated[str, "Optional shared rem secret (-k). If omitted, a random secret is generated and returned."] = "",
+    agent_name: Annotated[str, "Optional rem agent name (-a)."] = "",
+    ttl_seconds: Annotated[Optional[int], "Optional tunnel TTL. 0 means no TTL."] = 0,
+) -> dict:
+    """Start a managed rem listener for the current sandbox task/session."""
+    return REM_MANAGER.start_listener(
+        task_id=_resolve_managed_session_name(),
+        listen_url=listen_url,
+        listen_host=listen_host,
+        listen_port=listen_port,
+        transport=transport,
+        secret=secret,
+        agent_name=agent_name,
+        ttl_seconds=int(ttl_seconds or 0),
+    )
+
+
+@mcp.tool()
+def rem_start_socks(
+    connect_url: Annotated[str, "rem peer URL to connect to, e.g. tcp://server-ip:34996."],
+    bind_host: Annotated[str, "SOCKS bind host. Use 127.0.0.1 unless you deliberately need exposure."] = "127.0.0.1",
+    bind_port: Annotated[Optional[int], "SOCKS bind port. Use 0 or omit to allocate."] = None,
+    remote: Annotated[bool, "False: local -l socks5. True: remote -r socks5."] = False,
+    secret: Annotated[str, "Optional shared rem secret (-k)."] = "",
+    agent_name: Annotated[str, "Optional rem agent name (-a)."] = "",
+    ttl_seconds: Annotated[Optional[int], "Optional tunnel TTL. 0 means no TTL."] = 0,
+) -> dict:
+    """Connect to a rem peer and expose a managed SOCKS5 service."""
+    return REM_MANAGER.start_socks(
+        task_id=_resolve_managed_session_name(),
+        connect_url=connect_url,
+        bind_host=bind_host,
+        bind_port=bind_port,
+        remote=bool(remote),
+        secret=secret,
+        agent_name=agent_name,
+        ttl_seconds=int(ttl_seconds or 0),
+    )
+
+
+@mcp.tool()
+def rem_start_port_forward(
+    connect_url: Annotated[str, "rem peer URL to connect to, e.g. tcp://server-ip:34996."],
+    remote_host: Annotated[str, "Target host reached from the peer side."],
+    remote_port: Annotated[int, "Target port reached from the peer side."],
+    bind_host: Annotated[str, "Local bind host for the port forward."] = "127.0.0.1",
+    bind_port: Annotated[Optional[int], "Local bind port. Use 0 or omit to allocate."] = None,
+    reverse: Annotated[bool, "False: local port -> remote raw target. True: reverse mapping."] = False,
+    secret: Annotated[str, "Optional shared rem secret (-k)."] = "",
+    agent_name: Annotated[str, "Optional rem agent name (-a)."] = "",
+    ttl_seconds: Annotated[Optional[int], "Optional tunnel TTL. 0 means no TTL."] = 0,
+) -> dict:
+    """Connect to a rem peer and expose a managed TCP port forward."""
+    return REM_MANAGER.start_port_forward(
+        task_id=_resolve_managed_session_name(),
+        connect_url=connect_url,
+        remote_host=remote_host,
+        remote_port=remote_port,
+        bind_host=bind_host,
+        bind_port=bind_port,
+        reverse=bool(reverse),
+        secret=secret,
+        agent_name=agent_name,
+        ttl_seconds=int(ttl_seconds or 0),
+    )
+
+
+@mcp.tool()
+def rem_status() -> dict:
+    """List managed rem tunnels for the current sandbox task/session."""
+    return REM_MANAGER.status(task_id=_resolve_managed_session_name())
+
+
+@mcp.tool()
+def rem_stop(
+    tunnel_id: Annotated[str, "Managed rem tunnel ID returned by rem_start_*."]
+) -> dict:
+    """Stop one managed rem tunnel for the current sandbox task/session."""
+    return REM_MANAGER.stop(task_id=_resolve_managed_session_name(), tunnel_id=tunnel_id)
+
+
+@mcp.tool()
+def rem_stop_all() -> dict:
+    """Stop all managed rem tunnels for the current sandbox task/session."""
+    return REM_MANAGER.stop_all(task_id=_resolve_managed_session_name())
 
 
 sandbox_mcp_app = mcp.streamable_http_app()

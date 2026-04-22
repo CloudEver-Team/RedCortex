@@ -1,24 +1,23 @@
 import unittest
 
-from src.core.agent_registry import (
-    EVIDENCE_VERIFICATION_AGENT,
+from src.core.registry.agents import (
     RECON_AGENT,
     SUPERVISOR_AGENT,
     WRITEUP_SUBMISSION_AGENT,
     get_workflow_agent_names,
     infer_owner_from_text,
 )
-from src.core.arena_profiles import get_arena_allowed_routable_agents
-from src.core.workflow_profiles import DEFAULT_WORKFLOW_ID, normalize_workflow_id
+from src.core.registry.arena_profiles import get_arena_allowed_routable_agents
+from src.core.registry.workflow_profiles import DEFAULT_WORKFLOW_ID, normalize_workflow_id
 
 
 class AgentRegistryTests(unittest.TestCase):
-    def test_workflow_agent_names_include_control_judge_and_writeup(self) -> None:
+    def test_workflow_agent_names_include_control_workers_and_writeup(self) -> None:
         agent_names = get_workflow_agent_names()
         self.assertIn(SUPERVISOR_AGENT.name, agent_names)
         self.assertIn(RECON_AGENT.name, agent_names)
-        self.assertIn(EVIDENCE_VERIFICATION_AGENT.name, agent_names)
         self.assertIn(WRITEUP_SUBMISSION_AGENT.name, agent_names)
+        self.assertNotIn("evidence-verification-agent", agent_names)
 
     def test_infer_owner_routes_common_specialist_cases(self) -> None:
         self.assertEqual(infer_owner_from_text("验证 oauth token 越权"), "api-auth-logic-agent")
@@ -32,8 +31,10 @@ class AgentRegistryTests(unittest.TestCase):
             "ad-domain-agent",
         )
 
-    def test_legacy_workflow_alias_maps_to_layered_default(self) -> None:
-        self.assertEqual(normalize_workflow_id("compact-dual-agent"), DEFAULT_WORKFLOW_ID)
+    def test_workflow_id_defaults_and_rejects_unknown_values(self) -> None:
+        self.assertEqual(normalize_workflow_id(""), DEFAULT_WORKFLOW_ID)
+        with self.assertRaises(ValueError):
+            normalize_workflow_id("compact-dual-agent")
 
 
 if __name__ == "__main__":

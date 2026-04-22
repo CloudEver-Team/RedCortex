@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from src.core.system_health import collect_system_health, summarize_failed_checks
+from src.core.runtime.system_health import collect_system_health, summarize_failed_checks
 
 
 class SystemHealthTests(unittest.TestCase):
@@ -29,7 +29,7 @@ class SystemHealthTests(unittest.TestCase):
         self.assertIn("libtmux", summary)
 
     def test_collect_system_health_marks_error_when_terminal_probe_fails(self) -> None:
-        with patch("src.core.system_health._load_toolset_attr", side_effect=ModuleNotFoundError("libtmux")):
+        with patch("src.core.runtime.system_health._load_toolset_attr", side_effect=ModuleNotFoundError("libtmux")):
             health = collect_system_health()
         self.assertEqual(health["status"], "error")
         self.assertIn("toolset_terminal", health["failed_checks"])

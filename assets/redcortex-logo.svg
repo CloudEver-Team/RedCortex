@@ -1,0 +1,50 @@
+<svg width="240" height="240" viewBox="0 0 240 240" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc">
+  <title id="title">RedCortex logo</title>
+  <desc id="desc">A shield-shaped neural attack graph mark for the RedCortex multi-agent penetration testing orchestrator.</desc>
+  <defs>
+    <linearGradient id="shield" x1="36" y1="28" x2="204" y2="220" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#111827"/>
+      <stop offset="0.48" stop-color="#171717"/>
+      <stop offset="1" stop-color="#0F766E"/>
+    </linearGradient>
+    <linearGradient id="signal" x1="70" y1="62" x2="174" y2="178" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F43F5E"/>
+      <stop offset="0.5" stop-color="#DC2626"/>
+      <stop offset="1" stop-color="#14B8A6"/>
+    </linearGradient>
+    <filter id="soft-shadow" x="16" y="18" width="208" height="210" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feFlood flood-opacity="0" result="BackgroundImageFix"/>
+      <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+      <feOffset dy="8"/>
+      <feGaussianBlur stdDeviation="10"/>
+      <feComposite in2="hardAlpha" operator="out"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 0.0627451 0 0 0 0 0.0941176 0 0 0 0 0.12549 0 0 0 0.22 0"/>
+      <feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_1_1"/>
+      <feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_1_1" result="shape"/>
+    </filter>
+  </defs>
+
+  <rect width="240" height="240" rx="48" fill="#F8FAFC"/>
+
+  <g filter="url(#soft-shadow)">
+    <path d="M120 28L195 62V111.5C195 157.7 165.9 197.9 120 212C74.1 197.9 45 157.7 45 111.5V62L120 28Z" fill="url(#shield)"/>
+    <path d="M120 41L181.5 69V111.3C181.5 149.2 158 183.3 120 197.4C82 183.3 58.5 149.2 58.5 111.3V69L120 41Z" stroke="#F8FAFC" stroke-opacity="0.18" stroke-width="3"/>
+  </g>
+
+  <path d="M76 120C76 95.7 95.7 76 120 76C144.3 76 164 95.7 164 120C164 144.3 144.3 164 120 164C95.7 164 76 144.3 76 120Z" stroke="#F8FAFC" stroke-opacity="0.28" stroke-width="4"/>
+  <path d="M92 120C92 104.5 104.5 92 120 92C135.5 92 148 104.5 148 120C148 135.5 135.5 148 120 148C104.5 148 92 135.5 92 120Z" stroke="#F8FAFC" stroke-opacity="0.16" stroke-width="3"/>
+
+  <path d="M83 137L104 113L123 126L145 91L166 107" stroke="url(#signal)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M83 137L104 113L123 126L145 91L166 107" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <circle cx="83" cy="137" r="10" fill="#F43F5E" stroke="#FFFFFF" stroke-width="5"/>
+  <circle cx="104" cy="113" r="9" fill="#DC2626" stroke="#FFFFFF" stroke-width="5"/>
+  <circle cx="123" cy="126" r="9" fill="#EF4444" stroke="#FFFFFF" stroke-width="5"/>
+  <circle cx="145" cy="91" r="10" fill="#14B8A6" stroke="#FFFFFF" stroke-width="5"/>
+  <circle cx="166" cy="107" r="9" fill="#0D9488" stroke="#FFFFFF" stroke-width="5"/>
+
+  <path d="M119.5 59V76" stroke="#F8FAFC" stroke-opacity="0.34" stroke-width="4" stroke-linecap="round"/>
+  <path d="M119.5 164V181" stroke="#F8FAFC" stroke-opacity="0.34" stroke-width="4" stroke-linecap="round"/>
+  <path d="M59 120H76" stroke="#F8FAFC" stroke-opacity="0.34" stroke-width="4" stroke-linecap="round"/>
+  <path d="M164 120H181" stroke="#F8FAFC" stroke-opacity="0.34" stroke-width="4" stroke-linecap="round"/>
+</svg>

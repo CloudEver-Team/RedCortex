@@ -1,10 +1,10 @@
-# 部署指南：多智能体渗透测试系统
+# 部署指南：RedCortex
 
 ## 架构
 
 ```
 ┌─────────────────────────────────────────────┐
-│           服务器 (193.112.206.192)            │
+│           服务器 / Lab Host                    │
 │                                             │
 │  ┌───────────────────────────────────────┐  │
 │  │  宿主机                                │  │
@@ -33,14 +33,14 @@
 
 ```bash
 # 1. 上传项目到服务器
-scp -r /root/tecent_penetration ubuntu@193.112.206.192:~/tecent_penetration
+scp -r ./RedCortex user@your-server:~/RedCortex
 
 # 2. SSH 登录服务器
-ssh ubuntu@193.112.206.192
+ssh user@your-server
 
 # 3. 执行部署脚本
-cd ~/tecent_penetration
-bash scripts/deploy.sh
+cd ~/RedCortex
+bash scripts/start_competition.sh
 ```
 
 ## 手动部署（分步）
@@ -48,18 +48,18 @@ bash scripts/deploy.sh
 ### 步骤 1：上传项目
 
 ```bash
-scp -r /root/tecent_penetration ubuntu@193.112.206.192:~/tecent_penetration
+scp -r ./RedCortex user@your-server:~/RedCortex
 ```
 
 ### 步骤 2：配置 .env
 
 ```bash
-cd ~/tecent_penetration
+cd ~/RedCortex
 cp .env.example .env
 # 编辑 .env，确保以下配置正确：
 # MCP_BASE_URL=http://127.0.0.1:8089/
-# TOKENHUB_BASE_URL=http://10.0.0.24/59_7ilkx0w4/v1
-# COMPETITION_SERVER_URL=http://10.0.0.44:8000
+# TOKENHUB_MINIMAX_BASE_URL=<your-model-gateway>
+# COMPETITION_SERVER_URL=<your-competition-platform>
 # COMPETITION_AGENT_TOKEN=<your_token>
 ```
 

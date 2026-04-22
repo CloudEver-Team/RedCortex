@@ -1,9 +1,7 @@
 """Decorators for namespace, tool, and toolset with auto-generated docstrings."""
 
 import inspect
-import re
 import sys
-import textwrap
 from functools import wraps
 from typing import Callable, Any
 from pydantic import BaseModel, Field

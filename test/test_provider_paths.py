@@ -5,7 +5,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from src.integrations.providers._paths import PROJECT_ROOT, ensure_import_path, resolve_provider_root
+from src.integrations.providers._paths import (
+    PROJECT_ROOT,
+    ensure_import_path,
+    ensure_project_namespace_path,
+    resolve_provider_root,
+)
 
 
 class ProviderPathResolutionTests(unittest.TestCase):
@@ -50,6 +55,15 @@ class ProviderPathResolutionTests(unittest.TestCase):
                 self.assertEqual(sys.path.count(str(custom_root)), 1)
             finally:
                 sys.path[:] = original_sys_path
+
+    def test_ensure_project_namespace_path_adds_project_parent_once(self) -> None:
+        original_sys_path = list(sys.path)
+        try:
+            ensure_project_namespace_path()
+            ensure_project_namespace_path()
+            self.assertEqual(sys.path.count(str(PROJECT_ROOT.parent)), 1)
+        finally:
+            sys.path[:] = original_sys_path
 
 
 if __name__ == "__main__":

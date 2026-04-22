@@ -42,3 +42,13 @@ def ensure_import_path(path: Path) -> None:
     candidate = str(path)
     if candidate not in sys.path:
         sys.path.insert(0, candidate)
+
+
+def ensure_project_namespace_path() -> None:
+    """Expose the project directory as importable ``tecent_penetration.*`` namespace.
+
+    Several bundled upstream projects import modules via absolute package paths such as
+    ``tecent_penetration.其他项目.ctfSolver...``. Those imports only resolve when the
+    parent of ``PROJECT_ROOT`` is present on ``sys.path``.
+    """
+    ensure_import_path(PROJECT_ROOT.parent)

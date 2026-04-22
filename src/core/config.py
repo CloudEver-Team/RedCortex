@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -11,9 +12,11 @@ from typing import Any
 
 from dotenv import load_dotenv
 
+from src.core.parsing import parse_int_tuple
 from src.core.project_paths import PROJECT_ROOT
 
 logger = logging.getLogger(__name__)
+ENV_REF_RE = re.compile(r"^\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-(.*))?\}$")
 
 
 def load_project_env() -> None:
@@ -42,17 +45,46 @@ def _read_float_env(name: str, default_value: float) -> float:
         return default_value
 
 
+def _read_config_string(value: Any, *, env_var: str = "", default: str = "") -> str:
+    """Resolve a string setting from explicit env var, ``${ENV:-fallback}``, or raw YAML.
+
+    This keeps committed configuration safe for open source: ``config.yml`` can describe which
+    variable to use without containing the secret itself.
+    """
+    env_name = str(env_var or "").strip()
+    if env_name:
+        env_value = os.getenv(env_name, "").strip()
+        if env_value:
+            return env_value
+    text = str(value or "").strip()
+    match = ENV_REF_RE.match(text)
+    if match:
+        name, fallback = match.groups()
+        return os.getenv(name, str(fallback or "")).strip()
+    return text or default
+
+
 # ---------------------------------------------------------------------------
 # config.yml loader
 # ---------------------------------------------------------------------------
 
-def _load_yaml_config() -> dict[str, Any]:
-    """Load config.yml from project root. Returns {} if not found or invalid."""
-    config_path = PROJECT_ROOT / "config.yml"
+def _deep_merge_dict(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
+    """Recursively merge local config values over the committed defaults."""
+    merged = dict(base)
+    for key, value in override.items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = _deep_merge_dict(merged[key], value)
+        else:
+            merged[key] = value
+    return merged
+
+
+def _load_yaml_file(config_path: Path) -> dict[str, Any]:
     if not config_path.is_file():
         return {}
     try:
         import yaml  # type: ignore
+
         with open(config_path, "r", encoding="utf-8") as f:
             data = yaml.safe_load(f)
         return data if isinstance(data, dict) else {}
@@ -60,8 +92,15 @@ def _load_yaml_config() -> dict[str, Any]:
         logger.warning("PyYAML not installed; config.yml will be ignored. pip install pyyaml")
         return {}
     except Exception as e:
-        logger.warning("Failed to load config.yml: %s", e)
+        logger.warning("Failed to load config file %s: %s", config_path, e)
         return {}
+
+
+def _load_yaml_config() -> dict[str, Any]:
+    """Load committed defaults plus optional local override from the project root."""
+    base = _load_yaml_file(PROJECT_ROOT / "config.yml")
+    local = _load_yaml_file(PROJECT_ROOT / "config.local.yml")
+    return _deep_merge_dict(base, local) if local else base
 
 
 # ---------------------------------------------------------------------------
@@ -136,6 +175,7 @@ class AgentDefaults:
     command_timeout_sec: int = 60
     llm_timeout_sec: int = 240
     llm_max_retries: int = 10
+    llm_max_turns: int = 30
     stdout_limit: int = 10000
     round_timeout_sec: int = 1200
     knowledge_top_k: int = 3
@@ -201,12 +241,15 @@ class Settings:
         for entry in raw:
             if not isinstance(entry, dict):
                 continue
-            api_key = str(entry.get("api_key") or "").strip() or env_api_key
+            api_key = (
+                _read_config_string(entry.get("api_key"), env_var=str(entry.get("api_key_env") or ""))
+                or env_api_key
+            )
             self.model_pool.append(ModelPoolEntry(
                 id=str(entry.get("id", "default")),
-                base_url=str(entry.get("base_url", "")).strip(),
+                base_url=_read_config_string(entry.get("base_url"), env_var=str(entry.get("base_url_env") or "")),
                 api_key=api_key,
-                model=str(entry.get("model", "")).strip(),
+                model=_read_config_string(entry.get("model"), env_var=str(entry.get("model_env") or "")),
                 thinking=bool(entry.get("thinking", False)),
                 priority=int(entry.get("priority", 1)),
                 max_concurrent=int(entry.get("max_concurrent", 20)),
@@ -230,28 +273,14 @@ class Settings:
             raw = {}
         env_server = os.getenv("COMPETITION_SERVER_URL", "").strip()
         env_token = os.getenv("COMPETITION_AGENT_TOKEN", "").strip()
-        # target_levels: 支持 [3, 4] 或 "3,4"
-        raw_levels = raw.get("target_levels", ())
-        if isinstance(raw_levels, str):
-            levels = tuple(int(x.strip()) for x in raw_levels.split(",") if x.strip().isdigit())
-        elif isinstance(raw_levels, (list, tuple)):
-            levels = tuple(int(x) for x in raw_levels)
-        else:
-            levels = ()
-
-        # priority_levels: 高优先级赛区
-        raw_prio = raw.get("priority_levels", ())
-        if isinstance(raw_prio, str):
-            prio_levels = tuple(int(x.strip()) for x in raw_prio.split(",") if x.strip().isdigit())
-        elif isinstance(raw_prio, (list, tuple)):
-            prio_levels = tuple(int(x) for x in raw_prio)
-        else:
-            prio_levels = ()
+        # 支持 [3, 4] 或 "3,4"，非法项会被忽略。
+        levels = parse_int_tuple(raw.get("target_levels", ()))
+        prio_levels = parse_int_tuple(raw.get("priority_levels", ()))
 
         self.competition = CompetitionSettings(
             enabled=bool(raw.get("enabled", False)),
-            server=str(raw.get("server") or "").strip() or env_server,
-            token=str(raw.get("token") or "").strip() or env_token,
+            server=_read_config_string(raw.get("server"), env_var=str(raw.get("server_env") or ""), default=env_server),
+            token=_read_config_string(raw.get("token"), env_var=str(raw.get("token_env") or ""), default=env_token),
             start_delay_min=int(raw.get("start_delay_min", 0)),
             duration_min=int(raw.get("duration_min", 0)),
             challenge_timeout_min=int(raw.get("challenge_timeout_min", 30)),
@@ -283,6 +312,7 @@ class Settings:
             command_timeout_sec=int(raw.get("command_timeout_sec", 60)),
             llm_timeout_sec=int(raw.get("llm_timeout_sec", 240)),
             llm_max_retries=int(raw.get("llm_max_retries", 10)),
+            llm_max_turns=int(raw.get("llm_max_turns", 30)),
             stdout_limit=int(raw.get("stdout_limit", 10000)),
             round_timeout_sec=int(raw.get("round_timeout_sec", 1200)),
             knowledge_top_k=int(raw.get("knowledge_top_k", 3)),
@@ -416,7 +446,7 @@ SETTINGS = Settings()
 
 
 # ---------------------------------------------------------------------------
-# Legacy env-based constants (kept for backward compat)
+# Runtime defaults
 # ---------------------------------------------------------------------------
 
 DEFAULT_MCP_BASE_URL = "http://127.0.0.1:8088/mcp/"
@@ -457,6 +487,7 @@ MCP_BASE_URL = os.getenv("MCP_BASE_URL", DEFAULT_MCP_BASE_URL).strip() or DEFAUL
 # Model config resolution: config.yml model_assignment > .env TOKENHUB_*
 _worker_entry = SETTINGS.get_model_for_role("worker")
 _decision_entry = SETTINGS.get_model_for_role("decision")
+_decision_fallback_entry = SETTINGS.get_model_for_role("default")
 
 # Worker model (used by all specialist agents)
 WORKER_MODEL = _worker_entry.model if _worker_entry else TOKENHUB_MODEL
@@ -469,10 +500,12 @@ DECISION_MODEL = _decision_entry.model if _decision_entry else TOKENHUB_MODEL
 DECISION_BASE_URL = _decision_entry.base_url if _decision_entry else TOKENHUB_BASE_URL
 DECISION_API_KEY = _decision_entry.api_key if _decision_entry else TOKENHUB_API_KEY
 DECISION_FORMAT = _decision_entry.api_format if _decision_entry else "openai"
+DECISION_FALLBACK_MODEL = _decision_fallback_entry.model if _decision_fallback_entry else WORKER_MODEL
+DECISION_FALLBACK_BASE_URL = _decision_fallback_entry.base_url if _decision_fallback_entry else WORKER_BASE_URL
+DECISION_FALLBACK_API_KEY = _decision_fallback_entry.api_key if _decision_fallback_entry else WORKER_API_KEY
+DECISION_FALLBACK_FORMAT = _decision_fallback_entry.api_format if _decision_fallback_entry else WORKER_FORMAT
 
-# Legacy: DEFAULT_MODEL points to worker model for backward compatibility
-DEFAULT_MODEL = WORKER_MODEL
-DEFAULT_MAX_TURNS = _read_int_env("AGENT_MAX_TURNS", 50)
+DEFAULT_MAX_TURNS = _read_int_env("AGENT_MAX_TURNS", SETTINGS.agent_defaults.llm_max_turns)
 COMPETITION_SERVER_URL = SETTINGS.competition.server or os.getenv("COMPETITION_SERVER_URL", "").strip()
 COMPETITION_AGENT_TOKEN = SETTINGS.competition.token or os.getenv("COMPETITION_AGENT_TOKEN", "").strip()
 COMPETITION_RATE_LIMIT_SECONDS = _read_float_env("COMPETITION_RATE_LIMIT_SECONDS", DEFAULT_COMPETITION_RATE_LIMIT_SECONDS)

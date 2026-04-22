@@ -5,7 +5,7 @@ from __future__ import annotations
 import importlib
 from typing import Any
 
-from src.integrations.providers._paths import ensure_import_path, resolve_provider_root
+from src.integrations.providers._paths import ensure_import_path, ensure_project_namespace_path, resolve_provider_root
 
 CTFSOLVER_AGENT_ROOT = resolve_provider_root(
     env_var="CTFSOLVER_AGENT_ROOT",
@@ -15,6 +15,7 @@ CTFSOLVER_AGENT_ROOT = resolve_provider_root(
 
 
 def _ensure_import_path() -> None:
+    ensure_project_namespace_path()
     ensure_import_path(CTFSOLVER_AGENT_ROOT)
 
 

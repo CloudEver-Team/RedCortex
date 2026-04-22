@@ -1,63 +1,15 @@
-import shutil
-import tempfile
 import unittest
-from pathlib import Path
 
-from src.core.action_guard import (
-    detect_repeated_result,
-    record_task_attempt,
-    reject_task_strategy,
-    should_skip_task,
-)
-from src.core.memory_store import MemoryStore
-from src.core.plan_ir import PlanTask
+from src.core.orchestration.result_utils import is_empty_result
 
 
 class ActionGuardTests(unittest.TestCase):
-    def setUp(self) -> None:
-        self.temp_dir = tempfile.mkdtemp(prefix="action-guard-")
-        self.store = MemoryStore(Path(self.temp_dir) / "state")
-        self.task = PlanTask(
-            id="scene-user-admin-idor",
-            stage="exploit",
-            owner="api-auth-logic-agent",
-            description="目标对象: /api/orders/{id}\n执行动作: 验证 IDOR。",
-            strategy="idor_matrix",
-            branch_id="orders",
-            depends_on=[],
-            inputs={"node_id": "target-01", "url": "http://example.com/api/orders/1"},
-            session_key="browser:target-01:orders",
-        )
+    def test_empty_result_without_signal_is_empty(self) -> None:
+        self.assertTrue(is_empty_result({"findings": [], "evidence": [], "flag": ""}))
 
-    def tearDown(self) -> None:
-        shutil.rmtree(self.temp_dir)
-
-    def test_equivalent_task_is_skipped_after_two_attempts(self) -> None:
-        first = should_skip_task(self.store, self.task)
-        self.assertFalse(first["skip"])
-
-        result = {"findings": ["无越权"], "evidence": ["200 but same user data"], "flag": ""}
-        record_task_attempt(self.store, self.task, result, status="done")
-        second = should_skip_task(self.store, self.task)
-        self.assertFalse(second["skip"])
-
-        record_task_attempt(self.store, self.task, result, status="done")
-        third = should_skip_task(self.store, self.task)
-        self.assertTrue(third["skip"])
-        self.assertGreaterEqual(third["repeat_count"], 2)
-
-    def test_repeated_result_creates_stall_and_context_sections(self) -> None:
-        result = {"findings": ["无越权"], "evidence": ["200 but same user data"], "flag": ""}
-        for _ in range(3):
-            record_task_attempt(self.store, self.task, result, status="done")
-
-        stalled = detect_repeated_result(self.store, self.task, result)
-        self.assertTrue(stalled["stalled"])
-        self.assertTrue(self.store.load_stalls(limit=1))
-
-        reject_task_strategy(self.store, self.task, reason="IDOR 路线连续无进展")
-        prompt_context = self.store.build_prompt_context()
-        self.assertIn("[Recent Actions]", prompt_context)
+    def test_flag_or_evidence_makes_result_non_empty(self) -> None:
+        self.assertFalse(is_empty_result({"flag": "flag{ok}"}))
+        self.assertFalse(is_empty_result({"evidence": ["HTTP 200 response diff"]}))
 
 
 if __name__ == "__main__":

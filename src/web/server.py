@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from contextlib import AsyncExitStack
+from contextlib import AsyncExitStack, asynccontextmanager
 import json
 import logging
 import shutil
@@ -16,11 +16,10 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
-from src.core.orchestrator import SystemOrchestrator
-from src.core.knowledge_search import search_knowledge
-from src.core.arena_profiles import ARENA_NAME_BY_ID, ARENA_OPTIONS, normalize_arena_id
-from src.core.competition_api import (
-    CompetitionAPIError,
+from src.core.orchestration.orchestrator import SystemOrchestrator
+from src.core.knowledge.search import search_knowledge
+from src.core.registry.arena_profiles import ARENA_NAME_BY_ID, normalize_arena_id
+from src.core.competition.api import (
     CompetitionClient,
     CompetitionConfig,
     extract_flag_candidates,
@@ -32,14 +31,16 @@ from src.core.config import (
     COMPETITION_SERVER_URL,
     SETTINGS,
 )
-from src.core.decision_agent import DecisionAgent
-from src.core.sandbox_pool import SandboxPool
+from src.core.competition.scheduler import DecisionAgent
+from src.core.parsing import parse_int_tuple, parse_str_tuple
+from src.core.runtime.sandbox_pool import SandboxPool
+from src.core.runtime.scope import ScopeViolation, validate_target_scope
 from src.core.project_paths import (
     DEFAULT_RUNTIME_DIR,
     DEFAULT_TASK_DATA_ROOT,
     PROJECT_ROOT as CONFIG_PROJECT_ROOT,
 )
-from src.core.run_events import (
+from src.core.state.run_events import (
     CURRENT_RUN_ID,
     RUN_AGENT_OUTPUTS,
     RUN_AGENT_STATUS,
@@ -49,7 +50,6 @@ from src.core.run_events import (
     RUN_FILES,
     RUN_PAUSE_GATES,
     RUN_RESULTS,
-    RUN_SCENES,
     RUN_SESSIONS,
     RUN_SUBSCRIBERS,
     RUN_TASK_GRAPH,
@@ -64,19 +64,19 @@ from src.core.run_events import (
     snapshot_run,
     task_status_from_result,
 )
-from src.core.sandbox_session import cleanup_run_sandbox_sessions
-from src.core.system_health import collect_system_health, strict_startup_enabled, summarize_failed_checks
-from src.core.task_store import delete_task, get_task, list_tasks, upsert_task
-from src.core.workflow_profiles import (
-    WORKFLOW_OPTIONS,
+from src.core.runtime.sandbox_session import cleanup_run_sandbox_sessions
+from src.core.runtime.system_health import collect_system_health, strict_startup_enabled, summarize_failed_checks
+from src.core.state.task_store import delete_task, get_task, list_tasks, upsert_task
+from src.core.registry.workflow_profiles import (
     get_workflow_name,
     normalize_workflow_id,
     resolve_workflow_id,
 )
+from src.web.file_access import read_trusted_text_file
+from src.web.flag_submission_store import FlagSubmissionStore
 from src.web.sandbox_mcp import sandbox_mcp_app, sandbox_mcp_session_manager
+from src.web.task_logging import TaskAwareFileHandler
 
-app = FastAPI(title="Penetration Workflow UI")
-app.mount("/mcp", sandbox_mcp_app)
 logger = logging.getLogger(__name__)
 WEB_ROOT = Path(__file__).resolve().parent
 PROJECT_ROOT = CONFIG_PROJECT_ROOT.resolve()
@@ -91,9 +91,14 @@ RUN_TASKS: dict[str, asyncio.Task] = {}
 DA_INSTANCE: DecisionAgent | None = None
 DA_TASK: asyncio.Task | None = None
 SANDBOX_POOL: SandboxPool = SandboxPool.from_settings(SETTINGS)
-_SUBMITTED_FLAGS: dict[str, list[str]] = {}
+FLAG_SUBMISSION_STORE = FlagSubmissionStore(PROJECT_ROOT / "data" / "submitted_flags.json")
 MCP_LIFESPAN_STACK = AsyncExitStack()
 MCP_MANAGER_STARTED = False
+
+
+def _remember_flag_submission_attempt(challenge_code: str, flag: str) -> bool:
+    """Return False if the same challenge already attempted this flag."""
+    return FLAG_SUBMISSION_STORE.remember(challenge_code, flag)
 
 
 def _refresh_system_health() -> dict:
@@ -116,7 +121,6 @@ async def _stop_mcp_manager() -> None:
     MCP_MANAGER_STARTED = False
 
 
-@app.on_event("startup")
 async def startup_mcp_manager() -> None:
     """显式启动挂载 FastMCP 所需的 session manager。"""
     health = _refresh_system_health()
@@ -129,10 +133,22 @@ async def startup_mcp_manager() -> None:
     await _start_mcp_manager()
 
 
-@app.on_event("shutdown")
 async def shutdown_mcp_manager() -> None:
     """在 Web 服务退出时关闭 FastMCP session manager。"""
     await _stop_mcp_manager()
+
+
+@asynccontextmanager
+async def app_lifespan(_app: FastAPI):
+    await startup_mcp_manager()
+    try:
+        yield
+    finally:
+        await shutdown_mcp_manager()
+
+
+app = FastAPI(title="Penetration Workflow UI", lifespan=app_lifespan)
+app.mount("/mcp", sandbox_mcp_app)
 
 
 def _utcnow_iso() -> str:
@@ -171,40 +187,12 @@ def _extract_expected_flag_settings(payload: dict | None = None) -> dict[str, An
     }
 
 
-class TaskAwareFileHandler(logging.Handler):
-    """任务日志 handler：只把当前 run 的日志写进该任务自己的 logs/ 目录。"""
-
-    def __init__(self, task_log_name: str) -> None:
-        """记录任务内日志文件名，真正的任务目录从 CURRENT_RUN_ID 动态解析。"""
-        super().__init__()
-        self.task_log_name = task_log_name
-
-    @staticmethod
-    def _append_log_line(log_file: Path, message: str) -> None:
-        """把单行日志追加到指定文件，父目录不存在时自动创建。"""
-        log_file.parent.mkdir(parents=True, exist_ok=True)
-        with log_file.open("a", encoding="utf-8") as file_obj:
-            file_obj.write(message + "\n")
-
-    def emit(self, record: logging.LogRecord) -> None:
-        """如果当前协程绑定了 run_id，就把日志写入该任务专属日志文件。"""
-        try:
-            run_id = CURRENT_RUN_ID.get().strip()
-            workspace_dir = str(RUN_RESULTS.get(run_id, {}).get("workspace_dir", "")).strip()
-            if not run_id or not workspace_dir:
-                return
-            # 任务日志路径由 workspace_dir/logs/{task_log_name} 组成，实现按任务隔离查看。
-            task_log_file = Path(workspace_dir) / "logs" / self.task_log_name
-            self._append_log_line(task_log_file, self.format(record))
-        except Exception:
-            self.handleError(record)
-
 # Web 服务启动阶段先配置 root logger 和 agent_output logger，后续后台协程共用这一套 handler。
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     handlers=[
-        TaskAwareFileHandler("system.log"),
+        TaskAwareFileHandler("system.log", CURRENT_RUN_ID, RUN_RESULTS),
         logging.StreamHandler(sys.stdout),
     ],
     force=True,
@@ -215,14 +203,14 @@ agent_output_logger.handlers.clear()
 agent_output_logger.setLevel(logging.INFO)
 # agent_output 不向上传播到 root logger，避免同一条 agent 原始输出重复写 system.log。
 agent_output_logger.propagate = False
-agent_handler = TaskAwareFileHandler("agent_output.log")
+agent_handler = TaskAwareFileHandler("agent_output.log", CURRENT_RUN_ID, RUN_RESULTS)
 agent_handler.setFormatter(logging.Formatter("%(asctime)s - %(message)s"))
 agent_output_logger.addHandler(agent_handler)
 
 
 def _files_dir_from_record(record: dict) -> str:
-    """兼容历史 input_dir 字段，统一返回任务文件目录。"""
-    return str(record.get("files_dir") or record.get("input_dir") or "")
+    """Return the task files directory stored in the current task schema."""
+    return str(record.get("files_dir") or "")
 
 
 def _sync_task_record(task_id: str) -> dict:
@@ -231,8 +219,8 @@ def _sync_task_record(task_id: str) -> dict:
     payload = {
         "task_name": str(result.get("task_name") or task_id),
         "target": str(result.get("target", "")),
-        "workflow": resolve_workflow_id(result.get("workflow"), arena=result.get("arena")),
-        "workflow_name": str(result.get("workflow_name") or get_workflow_name(result.get("workflow"), arena=result.get("arena"))),
+        "workflow": resolve_workflow_id(result.get("workflow")),
+        "workflow_name": str(result.get("workflow_name") or get_workflow_name(result.get("workflow"))),
         "arena": str(result.get("arena", "")),
         "arena_name": str(result.get("arena_name", "")),
         "status": task_status_from_result(result),
@@ -265,8 +253,8 @@ def _restore_persisted_tasks() -> None:
             {
                 "task_name": str(task.get("task_name") or task_id),
                 "target": str(task.get("target", "")),
-                "workflow": resolve_workflow_id(task.get("workflow"), arena=task.get("arena")),
-                "workflow_name": str(task.get("workflow_name") or get_workflow_name(task.get("workflow"), arena=task.get("arena"))),
+                "workflow": resolve_workflow_id(task.get("workflow")),
+                "workflow_name": str(task.get("workflow_name") or get_workflow_name(task.get("workflow"))),
                 "arena": str(task.get("arena") or ""),
                 "arena_name": str(task.get("arena_name") or ""),
                 "expected_flag_count": int(task.get("expected_flag_count") or 1),
@@ -296,8 +284,8 @@ def _ensure_task_state(task_id: str) -> None:
         {
             "task_name": str(task.get("task_name") or task_id),
             "target": str(task.get("target", "")),
-            "workflow": resolve_workflow_id(task.get("workflow"), arena=task.get("arena")),
-            "workflow_name": str(task.get("workflow_name") or get_workflow_name(task.get("workflow"), arena=task.get("arena"))),
+            "workflow": resolve_workflow_id(task.get("workflow")),
+            "workflow_name": str(task.get("workflow_name") or get_workflow_name(task.get("workflow"))),
             "arena": str(task.get("arena") or ""),
             "arena_name": str(task.get("arena_name") or ""),
             "expected_flag_count": int(task.get("expected_flag_count") or 1),
@@ -320,7 +308,6 @@ def _drop_task_runtime_state(task_id: str) -> None:
     RUN_FILES.pop(task_id, None)
     RUN_FACTS.pop(task_id, None)
     RUN_EVIDENCE.pop(task_id, None)
-    RUN_SCENES.pop(task_id, None)
     RUN_TASK_GRAPH.pop(task_id, None)
     RUN_SESSIONS.pop(task_id, None)
     RUN_PAUSE_GATES.pop(task_id, None)
@@ -339,10 +326,16 @@ def _build_task_creation_payload(payload: dict) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="任务目标不能为空")
     if len(target) < 260 and Path(target).exists():
         raise HTTPException(status_code=400, detail="不支持本地文件路径，请输入目标地址或任务描述")
+    try:
+        # Keep the safety check at the API boundary so invalid tasks are rejected before any
+        # background coroutine, sandbox allocation, or agent prompt is created.
+        validate_target_scope(target)
+    except ScopeViolation as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     task_name = str(payload.get("task_name") or target).strip()
     try:
-        workflow = normalize_workflow_id(payload.get("workflow") or payload.get("arena"))
+        workflow = normalize_workflow_id(payload.get("workflow"))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -595,17 +588,14 @@ async def _submit_competition_flags(
     run_result: dict[str, Any],
 ) -> list[dict[str, Any]]:
     submissions: list[dict[str, Any]] = []
-    submitted_flags = _SUBMITTED_FLAGS.setdefault(challenge_code, [])
     for flag in extract_flag_candidates(run_result):
-        if flag in submitted_flags:
+        if not _remember_flag_submission_attempt(challenge_code, flag):
             continue
         try:
             response = await asyncio.to_thread(client.submit_flag, challenge_code, flag)
         except Exception as exc:
             submissions.append({"flag": flag, "error": repr(exc), "correct": False})
             continue
-        if bool(response.get("correct")):
-            submitted_flags.append(flag)
         submissions.append({"flag": flag, **response})
     return submissions
 
@@ -622,43 +612,12 @@ async def knowledge_search_page() -> FileResponse:
     return FileResponse(WEB_ROOT / "static" / "knowledge_search.html")
 
 
-@app.get("/api/workflows")
-async def list_workflows() -> JSONResponse:
-    """Return selectable workflow profiles for the frontend."""
-    return JSONResponse({"workflows": WORKFLOW_OPTIONS})
-
-
-@app.get("/api/arenas")
-async def list_arenas() -> JSONResponse:
-    """Return selectable arena profiles for the frontend."""
-    return JSONResponse({"arenas": ARENA_OPTIONS})
-
-
 @app.get("/healthz")
 async def healthz() -> JSONResponse:
     """Report runtime readiness for the active toolset and provider chain."""
     health = _refresh_system_health()
     status_code = 200 if health.get("status") == "ok" else 503
     return JSONResponse(health, status_code=status_code)
-
-
-@app.get("/api/system/health")
-async def system_health() -> JSONResponse:
-    """Return detailed startup and toolset dependency checks."""
-    health = _refresh_system_health()
-    status_code = 200 if health.get("status") == "ok" else 503
-    return JSONResponse(health, status_code=status_code)
-
-
-@app.get("/api/sandbox/status")
-async def sandbox_status() -> JSONResponse:
-    """返回沙箱容器池状态。"""
-    slots = SANDBOX_POOL.get_status()
-    return JSONResponse({
-        "pool_size": SANDBOX_POOL.pool_size,
-        "waiting": SANDBOX_POOL.waiting_count,
-        "slots": slots,
-    })
 
 
 # ── Decision Agent（竞赛调度器）API ──────────────────────
@@ -671,47 +630,29 @@ def _build_decision_agent(payload: dict) -> DecisionAgent:
     workflow_id = str(payload.get("workflow") or config.workflow_id or "").strip()
     arena_id = str(payload.get("arena") or config.arena_id or "").strip()
 
-    # 赛区过滤：target_levels 支持列表或逗号分隔字符串，fallback 到配置
-    raw_levels = payload.get("target_levels", None)
-    if raw_levels is None:
-        target_levels = SETTINGS.competition.target_levels
-    elif isinstance(raw_levels, str):
-        target_levels = tuple(int(x.strip()) for x in raw_levels.split(",") if x.strip().isdigit())
-    elif isinstance(raw_levels, (list, tuple)):
-        target_levels = tuple(int(x) for x in raw_levels if str(x).strip().isdigit())
-    else:
-        target_levels = ()
+    target_levels = (
+        SETTINGS.competition.target_levels
+        if payload.get("target_levels", None) is None
+        else parse_int_tuple(payload.get("target_levels"))
+    )
 
     max_parallel = int(payload.get("max_parallel", 0)) or SETTINGS.competition.max_parallel
 
-    # 高优先级赛区
-    raw_prio = payload.get("priority_levels", None)
-    if raw_prio is None:
-        priority_levels = SETTINGS.competition.priority_levels
-    elif isinstance(raw_prio, str):
-        priority_levels = tuple(int(x.strip()) for x in raw_prio.split(",") if x.strip().isdigit())
-    elif isinstance(raw_prio, (list, tuple)):
-        priority_levels = tuple(int(x) for x in raw_prio if str(x).strip().isdigit())
-    else:
-        priority_levels = ()
+    priority_levels = (
+        SETTINGS.competition.priority_levels
+        if payload.get("priority_levels", None) is None
+        else parse_int_tuple(payload.get("priority_levels"))
+    )
 
     # 进展停滞检测参数
     stall_check_interval = int(payload.get("stall_check_interval_sec", 300))
-    stall_max_strikes = int(payload.get("stall_max_strikes", 2))
+    stall_max_strikes = int(payload.get("stall_max_strikes", 0))
 
     # flag 正确奖励延时
     flag_bonus_min = int(payload.get("flag_bonus_min", 0)) or SETTINGS.competition.flag_bonus_min
 
     # 指定题目代码（可选，用于只打指定题目）
-    raw_codes = payload.get("target_codes", None)
-    if raw_codes is None:
-        target_codes = ()
-    elif isinstance(raw_codes, str):
-        target_codes = tuple(x.strip() for x in raw_codes.split(",") if x.strip())
-    elif isinstance(raw_codes, (list, tuple)):
-        target_codes = tuple(str(x).strip() for x in raw_codes if str(x).strip())
-    else:
-        target_codes = ()
+    target_codes = parse_str_tuple(payload.get("target_codes"))
 
     client = CompetitionClient(config)
 
@@ -951,18 +892,15 @@ async def stream_task_events(
 @app.get("/api/files")
 async def read_project_file(path: str = Query(...)) -> JSONResponse:
     """读取项目内文本文件内容，供前端文件面板预览 topology.md / node_id.md / 日志快照。"""
-    file_path = Path(path).resolve()
-    if not any(
-        trusted_root == file_path or trusted_root in file_path.parents
-        for trusted_root in TRUSTED_FILE_ROOTS
-    ):
-        # 限制只能读项目根、任务目录、runtime 模板目录或日志目录内文件，避免接口变成任意路径读取。
+    try:
+        file_path, content = read_trusted_text_file(path, TRUSTED_FILE_ROOTS)
+    except PermissionError:
         raise HTTPException(status_code=400, detail="只能读取当前项目配置允许的文件")
-    if not file_path.exists() or not file_path.is_file():
+    except FileNotFoundError:
         raise HTTPException(status_code=404, detail="文件不存在")
     return JSONResponse(
         {
             "file_path": str(file_path),
-            "content": file_path.read_text(encoding="utf-8"),
+            "content": content,
         }
     )

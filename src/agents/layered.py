@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 import traceback
 from pathlib import Path
 from typing import Any, Optional
 
+import requests as _http_requests
+
 from src.agents.prompt_loader import render_runtime_prompt
-from src.core.agent_registry import (
+from src.core.registry.agents import (
     ATTACK_SURFACE_MAPPER_AGENT,
     CONTEXT_COMPACTOR_AGENT,
     PLANNER_AGENT,
@@ -20,18 +23,186 @@ from src.core.agent_registry import (
     get_agent_spec,
     get_routable_agents_for_names,
 )
-from src.core.agent_tool_profiles import build_execute_code_env
-from src.core.arena_profiles import get_arena_allowed_routable_agents, get_arena_prompt, get_arena_role_guidance
-from src.core.config import DEFAULT_MODEL, DECISION_MODEL, DECISION_BASE_URL, DECISION_API_KEY, DECISION_FORMAT, WORKER_BASE_URL, WORKER_API_KEY, WORKER_FORMAT
-from src.core.knowledge_tool import build_knowledge_tool_guidance
-from src.core.llm_runtime import LLMTool, MCPOnlyWorkerLLMAgent, ReadOnlyLLMAgent, run_sync_in_thread
-from src.core.project_paths import DEFAULT_RUNTIME_DIR, PROJECT_ROOT
-from src.core.run_events import emit_agent_output, emit_workflow_progress
-from src.core.sandbox_session import build_worker_sandbox_session_name, cleanup_worker_sandbox_session
+from src.core.registry.tool_profiles import build_execute_code_env
+from src.core.registry.arena_profiles import get_arena_allowed_routable_agents, get_arena_prompt, get_arena_role_guidance
+from src.core.config import (
+    DEFAULT_MAX_TURNS,
+    DECISION_API_KEY,
+    DECISION_BASE_URL,
+    DECISION_FALLBACK_API_KEY,
+    DECISION_FALLBACK_BASE_URL,
+    DECISION_FALLBACK_FORMAT,
+    DECISION_FALLBACK_MODEL,
+    DECISION_FORMAT,
+    DECISION_MODEL,
+    WORKER_API_KEY,
+    WORKER_BASE_URL,
+    WORKER_FORMAT,
+    WORKER_MODEL,
+)
+from src.core.knowledge.guidance import build_knowledge_tool_guidance
+from src.core.runtime.llm import LLMTool, MCPOnlyWorkerLLMAgent, ReadOnlyLLMAgent, run_sync_in_thread
+from src.core.project_paths import PROJECT_ROOT
+from src.core.state.run_events import emit_agent_output, emit_workflow_progress
+from src.core.runtime.sandbox_session import build_worker_sandbox_session_name, cleanup_worker_sandbox_session
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_TOPOLOGY_FILE = PROJECT_ROOT / "src" / "file" / "topology.md"
+
+# ---------------------------------------------------------------------------
+# MCP Streamable-HTTP client helpers (call container sandbox via HTTP)
+# ---------------------------------------------------------------------------
+_mcp_sessions: dict[str, str] = {}  # base_url -> mcp-session-id
+_mcp_lock = threading.Lock()
+_mcp_call_counter = 0
+
+
+def _mcp_post(
+    base_url: str,
+    body: dict,
+    session_id: str = "",
+    query_params: dict | None = None,
+    timeout: int = 30,
+) -> tuple[dict | None, str]:
+    """POST JSON-RPC to an MCP Streamable-HTTP endpoint.
+
+    Returns (parsed_json_rpc_response | None, session_id).
+    Handles both ``application/json`` and ``text/event-stream`` responses.
+    """
+    headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json, text/event-stream",
+    }
+    if session_id:
+        headers["Mcp-Session-Id"] = session_id
+
+    resp = _http_requests.post(
+        base_url, json=body, headers=headers, params=query_params, timeout=timeout,
+    )
+    resp.raise_for_status()
+
+    new_sid = resp.headers.get("Mcp-Session-Id", session_id)
+    ct = resp.headers.get("content-type", "")
+
+    if "text/event-stream" in ct:
+        last_result: dict | None = None
+        for line in resp.text.split("\n"):
+            if line.startswith("data: "):
+                try:
+                    data = json.loads(line[6:])
+                    if isinstance(data, dict) and ("result" in data or "error" in data):
+                        last_result = data
+                except (json.JSONDecodeError, ValueError):
+                    pass
+        return last_result, new_sid
+
+    try:
+        return resp.json(), new_sid
+    except Exception:
+        return None, new_sid
+
+
+def _ensure_mcp_session(base_url: str) -> str:
+    """Lazily initialise an MCP session against *base_url* and cache the ID."""
+    with _mcp_lock:
+        sid = _mcp_sessions.get(base_url, "")
+        if sid:
+            return sid
+
+    init_body = {
+        "jsonrpc": "2.0",
+        "method": "initialize",
+        "params": {
+            "protocolVersion": "2025-03-26",
+            "capabilities": {},
+            "clientInfo": {"name": "layered-agent-client", "version": "1.0.0"},
+        },
+        "id": 1,
+    }
+    _, sid = _mcp_post(base_url, init_body, timeout=15)
+    # Send the required ``initialized`` notification
+    _mcp_post(
+        base_url,
+        {"jsonrpc": "2.0", "method": "notifications/initialized"},
+        session_id=sid,
+        timeout=10,
+    )
+    with _mcp_lock:
+        _mcp_sessions[base_url] = sid
+    return sid
+
+
+def _call_mcp_tool(
+    base_url: str,
+    session_name: str,
+    tool_name: str,
+    arguments: dict[str, Any],
+    timeout: int,
+) -> Any:
+    """Call a tool on a remote MCP sandbox container."""
+    global _mcp_call_counter
+    sid = _ensure_mcp_session(base_url)
+
+    with _mcp_lock:
+        _mcp_call_counter += 1
+        call_id = _mcp_call_counter
+
+    body = {
+        "jsonrpc": "2.0",
+        "method": "tools/call",
+        "params": {
+            "name": tool_name,
+            "arguments": arguments,
+        },
+        "id": call_id,
+    }
+    query = {"sandbox_session_name": session_name} if session_name else None
+    result_data, _ = _mcp_post(
+        base_url, body, session_id=sid, query_params=query, timeout=timeout + 30,
+    )
+
+    if result_data and "result" in result_data:
+        mcp_result = result_data["result"]
+        if isinstance(mcp_result, dict):
+            content_items = mcp_result.get("content", [])
+            texts = [
+                item.get("text", "")
+                for item in content_items
+                if isinstance(item, dict)
+            ]
+            combined = "\n".join(texts)
+            try:
+                parsed = json.loads(combined)
+                if isinstance(parsed, (list, dict)):
+                    return parsed
+                return [{"output_type": "execute_result", "text": combined}]
+            except (json.JSONDecodeError, ValueError):
+                return [{"output_type": "execute_result", "text": combined}]
+
+    if result_data and "error" in result_data:
+        err = result_data["error"]
+        return [{"type": "error", "ename": "MCPError", "evalue": str(err), "traceback": []}]
+
+    return [{"type": "error", "ename": "MCPError", "evalue": "MCP call returned no result", "traceback": []}]
+
+
+def _call_mcp_execute_code(
+    base_url: str,
+    session_name: str,
+    code: str,
+    timeout: int,
+    environment: dict[str, str],
+) -> list[dict]:
+    """Call the ``execute_code`` tool on a remote MCP sandbox container."""
+    result = _call_mcp_tool(
+        base_url,
+        session_name,
+        "execute_code",
+        {"code": code, "timeout": timeout, "environment": environment},
+        timeout,
+    )
+    return result if isinstance(result, list) else [{"output_type": "execute_result", "text": json.dumps(result, ensure_ascii=False)}]
 
 
 def _resolve_prompt_file(cwd: Path, prompt_filename: str) -> Path:
@@ -201,15 +372,6 @@ _CAPABILITY_TO_DOC: dict[str, str] = {
     "ad_ops": _TOOLSET_DOC_AD,
 }
 
-_CAPABILITY_LABELS = {
-    "http_ops": "HTTP 请求/对比/Fuzz/竞态 (toolset.pentest.http)",
-    "scan_ops": "Nmap/Dirsearch/Nuclei/Exploit搜索 (toolset.pentest.scan)",
-    "payload_ops": "Payload 编码/变形 (toolset.pentest.payload)",
-    "oob_ops": "OOB 回调服务器 (toolset.pentest.oob)",
-    "ad_ops": "AD/SMB/LDAP/Kerberos (toolset.pentest.ad)",
-}
-
-
 def _classify_execute_result(result: Any) -> Any:
     """Post-process kernel output to add actionable error hints."""
     if not isinstance(result, list):
@@ -242,34 +404,9 @@ def _classify_execute_result(result: Any) -> Any:
     return result
 
 
-def _build_profile_header(tool_profile: str) -> str:
-    """Build a profile description header for the tool description."""
-    from src.core.agent_tool_profiles import get_tool_profile, TOOL_PROFILES
-    profile_name = str(tool_profile or "").strip()
-    if not profile_name or profile_name not in TOOL_PROFILES:
-        return ""
-    profile = get_tool_profile(profile_name)
-    lines = [f"## 当前 Agent Profile: {profile.name}"]
-    if profile.capabilities:
-        lines.append("允许的能力:")
-        for cap in profile.capabilities:
-            label = _CAPABILITY_LABELS.get(cap, cap)
-            lines.append(f"  ✅ {label}")
-    else:
-        lines.append("⚠️ 当前 profile 没有 toolset 操作权限（只读/分析角色）。")
-    denied = [cap for cap in _CAPABILITY_LABELS if cap not in profile.capabilities]
-    if denied and profile.capabilities:
-        lines.append("不允许的能力（调用会触发 PermissionError）:")
-        for cap in denied:
-            label = _CAPABILITY_LABELS.get(cap, cap)
-            lines.append(f"  ❌ {label}")
-    lines.append(f"终端访问: {'✅ 允许' if profile.allow_terminal else '❌ 禁止'}")
-    return "\n".join(lines)
-
-
 def _build_execute_code_description(tool_profile: str) -> str:
     """Build per-agent execute_code description with only relevant API docs."""
-    from src.core.agent_tool_profiles import get_tool_profile, TOOL_PROFILES
+    from src.core.registry.tool_profiles import get_tool_profile, TOOL_PROFILES
     profile_name = str(tool_profile or "").strip()
     parts = [_TOOLSET_DOC_COMMON]
     if profile_name and profile_name in TOOL_PROFILES:
@@ -284,22 +421,32 @@ def _build_execute_code_description(tool_profile: str) -> str:
     return "\n".join(parts)
 
 
-def _build_execute_code_tool(session_name: str, *, agent_name: str = "", tool_profile: str = "", arena_id: str = "") -> LLMTool:
+def _build_execute_code_tool(session_name: str, *, agent_name: str = "", tool_profile: str = "", arena_id: str = "", mcp_base_url: str = "") -> LLMTool:
     async def _execute_code(arguments: dict[str, Any]) -> Any:
-        from service.python_executor_mcp import python_executor
-
         code = str(arguments.get("code", "")).rstrip()
         timeout = int(arguments.get("timeout") or 30)
-        python_executor.configure_session_environment(
-            session_name,
-            build_execute_code_env(agent_name, tool_profile, arena_id),
-        )
-        result = await run_sync_in_thread(
-            python_executor.execute_code,
-            session_name,
-            code,
-            timeout,
-        )
+
+        if mcp_base_url:
+            result = await run_sync_in_thread(
+                _call_mcp_execute_code,
+                mcp_base_url,
+                session_name,
+                code,
+                timeout,
+                build_execute_code_env(agent_name, tool_profile),
+            )
+        else:
+            from service.python_executor_mcp import python_executor
+            python_executor.configure_session_environment(
+                session_name,
+                build_execute_code_env(agent_name, tool_profile),
+            )
+            result = await run_sync_in_thread(
+                python_executor.execute_code,
+                session_name,
+                code,
+                timeout,
+            )
         return _classify_execute_result(result)
 
     description = _build_execute_code_description(tool_profile)
@@ -328,7 +475,7 @@ def _build_execute_code_tool(session_name: str, *, agent_name: str = "", tool_pr
 
 def _build_knowledge_search_tool() -> LLMTool:
     async def _knowledge_search(arguments: dict[str, Any]) -> Any:
-        from src.core.knowledge_search import search_knowledge
+        from src.core.knowledge.search import search_knowledge
 
         return await run_sync_in_thread(
             search_knowledge,
@@ -356,26 +503,288 @@ def _build_knowledge_search_tool() -> LLMTool:
     )
 
 
+REM_TOOL_PROFILES = {
+    "recon_light",
+    "web_specialist",
+    "component_specialist",
+    "cve_specialist",
+    "foothold_specialist",
+    "host_domain_specialist",
+    "payload_specialist",
+}
+
+
+def _spec_can_use_rem(spec: AgentSpec) -> bool:
+    return bool(spec.use_execute_code and (spec.tool_profile or "") in REM_TOOL_PROFILES)
+
+
+def _rem_result_for_mcp(result: Any) -> Any:
+    if isinstance(result, list) and len(result) == 1 and isinstance(result[0], dict):
+        text = result[0].get("text")
+        if isinstance(text, str):
+            try:
+                parsed = json.loads(text)
+                if isinstance(parsed, (dict, list)):
+                    return parsed
+            except (json.JSONDecodeError, ValueError):
+                return result
+    return result
+
+
+def _build_rem_tool(
+    *,
+    name: str,
+    description: str,
+    parameters: dict[str, Any],
+    mcp_tool_name: str,
+    session_name: str,
+    mcp_base_url: str,
+    local_method: str,
+    timeout: int = 30,
+) -> LLMTool:
+    async def _handler(arguments: dict[str, Any]) -> Any:
+        clean_args = dict(arguments or {})
+        if mcp_base_url:
+            return _rem_result_for_mcp(await run_sync_in_thread(
+                _call_mcp_tool,
+                mcp_base_url,
+                session_name,
+                mcp_tool_name,
+                clean_args,
+                timeout,
+            ))
+
+        from src.core.runtime.rem import REM_MANAGER
+
+        method = getattr(REM_MANAGER, local_method)
+        if local_method in {"status", "stop_all"}:
+            return await run_sync_in_thread(method, task_id=session_name)
+        if local_method == "stop":
+            return await run_sync_in_thread(
+                method,
+                task_id=session_name,
+                tunnel_id=str(clean_args.get("tunnel_id") or ""),
+            )
+        return await run_sync_in_thread(method, task_id=session_name, **clean_args)
+
+    return LLMTool(
+        name=name,
+        description=description,
+        parameters=parameters,
+        handler=_handler,
+    )
+
+
+def _build_rem_tools(session_name: str, *, mcp_base_url: str = "") -> list[LLMTool]:
+    common_ttl = {
+        "ttl_seconds": {
+            "type": "integer",
+            "description": "Optional lifetime in seconds. 0 means no TTL.",
+            "minimum": 0,
+            "maximum": 86400,
+        },
+        "agent_name": {"type": "string", "description": "Optional rem agent alias (-a)."},
+    }
+    return [
+        _build_rem_tool(
+            name="mcp__sandbox__rem_start_listener",
+            mcp_tool_name="rem_start_listener",
+            local_method="start_listener",
+            session_name=session_name,
+            mcp_base_url=mcp_base_url,
+            description=(
+                "Start a managed rem listener for this task/session. Use this when the target "
+                "needs to callback to this server or when building a relay. The returned secret "
+                "and listen_url must be used by the peer."
+            ),
+            parameters={
+                "type": "object",
+                "properties": {
+                    "listen_url": {
+                        "type": "string",
+                        "description": "Optional full rem tunnel URL such as tcp://0.0.0.0:34996.",
+                    },
+                    "listen_host": {
+                        "type": "string",
+                        "description": "Listener bind host.",
+                        "enum": ["0.0.0.0", "127.0.0.1", "localhost"],
+                        "default": "0.0.0.0",
+                    },
+                    "listen_port": {
+                        "type": "integer",
+                        "description": "Listener port. Omit or use 0 to allocate a free managed port.",
+                        "minimum": 0,
+                        "maximum": 65535,
+                    },
+                    "transport": {
+                        "type": "string",
+                        "description": "rem tunnel transport.",
+                        "enum": ["tcp", "udp", "http", "h2", "ws", "wss", "streamhttp"],
+                        "default": "tcp",
+                    },
+                    "secret": {
+                        "type": "string",
+                        "description": "Optional shared secret (-k). If omitted, a random secret is generated.",
+                    },
+                    **common_ttl,
+                },
+                "additionalProperties": False,
+            },
+        ),
+        _build_rem_tool(
+            name="mcp__sandbox__rem_start_socks",
+            mcp_tool_name="rem_start_socks",
+            local_method="start_socks",
+            session_name=session_name,
+            mcp_base_url=mcp_base_url,
+            description=(
+                "Connect to a rem listener and expose SOCKS5. remote=false creates a local SOCKS5 "
+                "entrypoint in this sandbox; remote=true asks the peer side to expose SOCKS5."
+            ),
+            parameters={
+                "type": "object",
+                "properties": {
+                    "connect_url": {"type": "string", "description": "rem listener URL, e.g. tcp://server-ip:34996."},
+                    "bind_host": {
+                        "type": "string",
+                        "description": "SOCKS bind host.",
+                        "enum": ["127.0.0.1", "localhost", "0.0.0.0"],
+                        "default": "127.0.0.1",
+                    },
+                    "bind_port": {
+                        "type": "integer",
+                        "description": "SOCKS bind port. Omit or use 0 to allocate.",
+                        "minimum": 0,
+                        "maximum": 65535,
+                    },
+                    "remote": {
+                        "type": "boolean",
+                        "description": "False: local -l socks5. True: remote -r socks5.",
+                        "default": False,
+                    },
+                    "secret": {"type": "string", "description": "Optional shared secret (-k)."},
+                    **common_ttl,
+                },
+                "required": ["connect_url"],
+                "additionalProperties": False,
+            },
+        ),
+        _build_rem_tool(
+            name="mcp__sandbox__rem_start_port_forward",
+            mcp_tool_name="rem_start_port_forward",
+            local_method="start_port_forward",
+            session_name=session_name,
+            mcp_base_url=mcp_base_url,
+            timeout=45,
+            description=(
+                "Connect to a rem listener and create a managed TCP port forward. Default maps "
+                "local port://bind_host:bind_port to raw://remote_host:remote_port on the peer side."
+            ),
+            parameters={
+                "type": "object",
+                "properties": {
+                    "connect_url": {"type": "string", "description": "rem listener URL, e.g. tcp://server-ip:34996."},
+                    "remote_host": {"type": "string", "description": "Target host reached from the peer side."},
+                    "remote_port": {
+                        "type": "integer",
+                        "description": "Target TCP port reached from the peer side.",
+                        "minimum": 1,
+                        "maximum": 65535,
+                    },
+                    "bind_host": {
+                        "type": "string",
+                        "description": "Local bind host.",
+                        "enum": ["127.0.0.1", "localhost", "0.0.0.0"],
+                        "default": "127.0.0.1",
+                    },
+                    "bind_port": {
+                        "type": "integer",
+                        "description": "Local bind port. Omit or use 0 to allocate.",
+                        "minimum": 0,
+                        "maximum": 65535,
+                    },
+                    "reverse": {
+                        "type": "boolean",
+                        "description": "False: local port -> peer raw target. True: reverse mapping.",
+                        "default": False,
+                    },
+                    "secret": {"type": "string", "description": "Optional shared secret (-k)."},
+                    **common_ttl,
+                },
+                "required": ["connect_url", "remote_host", "remote_port"],
+                "additionalProperties": False,
+            },
+        ),
+        _build_rem_tool(
+            name="mcp__sandbox__rem_status",
+            mcp_tool_name="rem_status",
+            local_method="status",
+            session_name=session_name,
+            mcp_base_url=mcp_base_url,
+            description="List managed rem tunnels for this task/session before creating another one.",
+            parameters={"type": "object", "properties": {}, "additionalProperties": False},
+        ),
+        _build_rem_tool(
+            name="mcp__sandbox__rem_stop",
+            mcp_tool_name="rem_stop",
+            local_method="stop",
+            session_name=session_name,
+            mcp_base_url=mcp_base_url,
+            description="Stop one managed rem tunnel by tunnel_id.",
+            parameters={
+                "type": "object",
+                "properties": {
+                    "tunnel_id": {"type": "string", "description": "Tunnel ID returned by rem_start_*."},
+                },
+                "required": ["tunnel_id"],
+                "additionalProperties": False,
+            },
+        ),
+        _build_rem_tool(
+            name="mcp__sandbox__rem_stop_all",
+            mcp_tool_name="rem_stop_all",
+            local_method="stop_all",
+            session_name=session_name,
+            mcp_base_url=mcp_base_url,
+            description="Stop all managed rem tunnels for this task/session.",
+            parameters={"type": "object", "properties": {}, "additionalProperties": False},
+        ),
+    ]
+
+
 def _build_tool_decision_guide(spec: AgentSpec) -> str:
     """Generate tool-calling decision rules based on agent's available tools."""
     has_code = spec.use_execute_code
     has_ks = spec.use_knowledge_search
+    has_rem = _spec_can_use_rem(spec)
 
-    if not has_code and not has_ks:
+    if not has_code and not has_ks and not has_rem:
         return ""
 
     lines = ["[工具调用决策规则 — 严格遵守]"]
 
     if has_code:
         lines.extend([
-            "你拥有 execute_code 工具，所有操作通过 Python 代码完成。",
+            "你拥有 `mcp__sandbox__execute_code` 工具，所有操作通过 Python 代码完成。",
+            "• 实际调用名必须是 `mcp__sandbox__execute_code`，不要写成 `execute_code`。",
             "• 系统命令/CLI 工具 → 用 toolset.terminal（new_session / send_keys / get_output）",
             "• 结构化操作 → 用 toolset.pentest.http/payload/oob/ad 等 Python API",
             "• 禁止用 subprocess/os.system/os.popen — 统一用 toolset.terminal",
         ])
 
     if has_ks:
-        lines.append("• 安全知识/漏洞信息查询 → 必须用 knowledge_search（唯一的知识库检索方式）")
+        lines.extend([
+            "• 安全知识/漏洞信息查询 → 必须用 `mcp__sandbox__knowledge_search`（唯一的知识库检索方式）",
+            "• 实际调用名必须是 `mcp__sandbox__knowledge_search`，不要写成 `knowledge_search`。",
+        ])
+
+    if has_rem:
+        lines.extend([
+            "• 内网代理/端口转发/回连隧道 → 优先用 `mcp__sandbox__rem_*` 托管工具，不要直接裸跑 rem。",
+            "• 创建新 rem 隧道前先调用 `mcp__sandbox__rem_status`，避免重复开隧道。",
+            "• rem 隧道只对当前题目/session 有效；每道题重启后必须重新验证，不要假设旧隧道仍存在。",
+            "• 完成或发现隧道异常时调用 `mcp__sandbox__rem_stop` 或 `mcp__sandbox__rem_stop_all` 清理。",
+        ])
 
     lines.append("• 每次操作选择唯一正确的工具，不要重复尝试同一操作的不同路径")
     return "\n".join(lines)
@@ -419,6 +828,7 @@ _WEB_CLI_TOOLS = (
 
 _NETWORK_CLI_TOOLS = (
     "• proxychains4 — 代理链 (proxychains4 <command>)",
+    "• rem — 通过 `mcp__sandbox__rem_*` 托管工具启动/停止；不要直接裸跑 rem 进程",
     "• chisel — SOCKS5/端口转发隧道 (chisel server/client)",
     "• socat — 高级端口转发与隧道",
     "• nc/ncat — Netcat 网络工具 (反弹 shell、端口监听)",
@@ -576,7 +986,7 @@ def _build_tool_inventory(spec: AgentSpec) -> str:
     return "\n".join(sections)
 
 
-def _build_tools_for_spec(spec: AgentSpec, session_name: str = "", arena_id: str = "") -> list[LLMTool]:
+def _build_tools_for_spec(spec: AgentSpec, session_name: str = "", arena_id: str = "", mcp_base_url: str = "") -> list[LLMTool]:
     tools: list[LLMTool] = []
     if spec.use_execute_code:
         tools.append(
@@ -585,10 +995,13 @@ def _build_tools_for_spec(spec: AgentSpec, session_name: str = "", arena_id: str
                 agent_name=spec.name,
                 tool_profile=spec.tool_profile,
                 arena_id=arena_id,
+                mcp_base_url=mcp_base_url,
             )
         )
     if spec.use_knowledge_search:
         tools.append(_build_knowledge_search_tool())
+    if _spec_can_use_rem(spec):
+        tools.extend(_build_rem_tools(session_name, mcp_base_url=mcp_base_url))
     return tools
 
 
@@ -601,10 +1014,27 @@ def _build_knowledge_role(spec: AgentSpec) -> str:
 
 
 class _BasePromptAgent:
-    def __init__(self, *, spec: AgentSpec, cwd: str | Path, system_prompt: str, tools: list[LLMTool] | None = None, max_turns: int | None = None, model: str = "", base_url: str = "", api_key: str = "", api_format: str = "") -> None:
+    def __init__(
+        self,
+        *,
+        spec: AgentSpec,
+        cwd: str | Path,
+        system_prompt: str,
+        tools: list[LLMTool] | None = None,
+        max_turns: int | None = None,
+        model: str = "",
+        base_url: str = "",
+        api_key: str = "",
+        api_format: str = "",
+        fallback_model: str = "",
+        fallback_base_url: str = "",
+        fallback_api_key: str = "",
+        fallback_api_format: str = "",
+        primary_max_attempts: int | None = None,
+    ) -> None:
         self.spec = spec
         self.agent_name = spec.name
-        _model = model or DEFAULT_MODEL
+        _model = model or WORKER_MODEL
         _base_url = base_url or WORKER_BASE_URL
         _api_key = api_key or WORKER_API_KEY
         _api_format = api_format or WORKER_FORMAT
@@ -618,6 +1048,11 @@ class _BasePromptAgent:
                 base_url=_base_url,
                 api_key=_api_key,
                 api_format=_api_format,
+                fallback_model=fallback_model,
+                fallback_base_url=fallback_base_url,
+                fallback_api_key=fallback_api_key,
+                fallback_api_format=fallback_api_format,
+                primary_max_attempts=primary_max_attempts,
             )
         else:
             self.runner = ReadOnlyLLMAgent(
@@ -627,6 +1062,11 @@ class _BasePromptAgent:
                 base_url=_base_url,
                 api_key=_api_key,
                 api_format=_api_format,
+                fallback_model=fallback_model,
+                fallback_base_url=fallback_base_url,
+                fallback_api_key=fallback_api_key,
+                fallback_api_format=fallback_api_format,
+                primary_max_attempts=primary_max_attempts,
             )
 
     async def run(self, prompt: str) -> str:
@@ -675,6 +1115,11 @@ def _init_decision_agent(
         base_url=DECISION_BASE_URL,
         api_key=DECISION_API_KEY,
         api_format=DECISION_FORMAT,
+        fallback_model=DECISION_FALLBACK_MODEL,
+        fallback_base_url=DECISION_FALLBACK_BASE_URL,
+        fallback_api_key=DECISION_FALLBACK_API_KEY,
+        fallback_api_format=DECISION_FALLBACK_FORMAT,
+        primary_max_attempts=2,
     )
 
 
@@ -682,7 +1127,7 @@ class SupervisorAgent(_BasePromptAgent):
     def __init__(self, cwd: str | Path, topology_file: str | Path = DEFAULT_TOPOLOGY_FILE, arena_guidance: str = "", arena_id: str = "") -> None:
         _init_decision_agent(
             self, SUPERVISOR_AGENT, cwd, topology_file, arena_guidance, arena_id,
-            role_key="supervisor", max_turns=10,
+            role_key="supervisor", max_turns=DEFAULT_MAX_TURNS,
             extra_template_vars={
                 "routable_agent_names": build_agent_catalog(
                     get_routable_agents_for_names(get_arena_allowed_routable_agents(arena_id)).values()
@@ -695,7 +1140,7 @@ class AttackSurfaceMapperAgent(_BasePromptAgent):
     def __init__(self, cwd: str | Path, topology_file: str | Path = DEFAULT_TOPOLOGY_FILE, arena_guidance: str = "", arena_id: str = "") -> None:
         _init_decision_agent(
             self, ATTACK_SURFACE_MAPPER_AGENT, cwd, topology_file, arena_guidance, arena_id,
-            role_key="mapper", max_turns=8,
+            role_key="mapper", max_turns=DEFAULT_MAX_TURNS,
         )
 
 
@@ -703,7 +1148,7 @@ class PlannerAgent(_BasePromptAgent):
     def __init__(self, cwd: str | Path, topology_file: str | Path = DEFAULT_TOPOLOGY_FILE, arena_guidance: str = "", arena_id: str = "") -> None:
         _init_decision_agent(
             self, PLANNER_AGENT, cwd, topology_file, arena_guidance, arena_id,
-            role_key="planner", max_turns=8,
+            role_key="planner", max_turns=DEFAULT_MAX_TURNS,
             extra_template_vars={
                 "owner_agent_names": build_agent_catalog(
                     get_routable_agents_for_names(get_arena_allowed_routable_agents(arena_id)).values()
@@ -722,7 +1167,7 @@ class WriteupSubmissionAgent(_BasePromptAgent):
             cwd=cwd,
             system_prompt=prompt,
             tools=[],
-            max_turns=None,
+            max_turns=DEFAULT_MAX_TURNS,
         )
 
 
@@ -736,7 +1181,7 @@ class ContextCompactorAgent(_BasePromptAgent):
             cwd=cwd,
             system_prompt=prompt,
             tools=[],
-            max_turns=None,
+            max_turns=DEFAULT_MAX_TURNS,
         )
 
 
@@ -750,10 +1195,12 @@ class SpecialistWorkerAgent:
         cwd_by_agent_name: dict[str, str | Path] | None = None,
         arena_guidance: str = "",
         arena_id: str = "",
+        mcp_base_url: str = "",
     ) -> None:
         self.cwd_by_agent_name = {name: Path(path) for name, path in (cwd_by_agent_name or {}).items()}
         self.arena_guidance = arena_guidance or get_arena_prompt("")
         self.arena_id = str(arena_id or "").strip()
+        self.mcp_base_url = mcp_base_url.strip() if mcp_base_url else ""
 
     def _load_worker_prompt(self, spec: AgentSpec, task_cwd: Path) -> str:
         prompt_file = _resolve_prompt_file(task_cwd, spec.prompt_filename)
@@ -791,11 +1238,11 @@ class SpecialistWorkerAgent:
         worker_runner = MCPOnlyWorkerLLMAgent(
             agent_name=agent_name,
             system_prompt=self._load_worker_prompt(spec, task_cwd),
-            model=DEFAULT_MODEL,
-            max_turns=None,
+            model=WORKER_MODEL,
+            max_turns=DEFAULT_MAX_TURNS,
             task_reminder=task_description.strip(),
             execution_scope=execution_scope or session_key or branch_id or task_description[:80],
-            tools=_build_tools_for_spec(spec, sandbox_session_name, self.arena_id),
+            tools=_build_tools_for_spec(spec, sandbox_session_name, self.arena_id, mcp_base_url=self.mcp_base_url),
             base_url=WORKER_BASE_URL,
             api_key=WORKER_API_KEY,
             api_format=WORKER_FORMAT,

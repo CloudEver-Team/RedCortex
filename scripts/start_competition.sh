@@ -118,4 +118,4 @@ info "  启动竞赛:      curl -X POST http://127.0.0.1:${WEB_PORT}/api/decisio
 info "  停止竞赛:      curl -X POST http://127.0.0.1:${WEB_PORT}/api/decision/stop"
 info "  查看日志:      tail -f ${PROJECT_ROOT}/data/web_server.log"
 info "  停止 Web:      kill \$(cat ${PROJECT_ROOT}/data/web_server.pid)"
-info "  停止沙箱:      bash scripts/mcp_container.sh stop-pool ${POOL_SIZE}"
+info "  停止沙箱:      bash scripts/mcp_container.sh stop-pool ${POOL_SIZE}  # 只停止，不删除容器"

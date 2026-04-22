@@ -1,6 +1,6 @@
 import unittest
 
-from src.core.competition_api import (
+from src.core.competition.api import (
     CompetitionChallenge,
     build_competition_target,
     extract_flag_candidates,
@@ -68,6 +68,8 @@ class CompetitionApiTests(unittest.TestCase):
         self.assertIn("challenge_code: h1", target)
         self.assertIn("http://127.0.0.1:8080", target)
         self.assertIn("check /admin", target)
+        self.assertIn("每次启动题目都会得到新的靶机实例", target)
+        self.assertIn("历史 writeup / 已知 flag 路线只能作为复现步骤和线索", target)
 
     def test_extract_flag_candidates_deduplicates_from_result_payload(self) -> None:
         flags = extract_flag_candidates(
@@ -78,6 +80,21 @@ class CompetitionApiTests(unittest.TestCase):
             }
         )
         self.assertEqual(flags, ["FLAG{one}", "flag{two}", "flag{three}"])
+
+    def test_extract_flag_candidates_ignores_obvious_placeholders(self) -> None:
+        flags = extract_flag_candidates(
+            {
+                "flag": "flag{real_value_123}",
+                "flags": [
+                    "flag{abc_placeholder}",
+                    "flag{example_flag}",
+                    "flag{fake_flag}",
+                    "flag{xxx}",
+                ],
+                "result": "ignore flag{your_flag_here} but keep flag{another_real_value}",
+            }
+        )
+        self.assertEqual(flags, ["flag{real_value_123}", "flag{another_real_value}"])
 
 
 if __name__ == "__main__":

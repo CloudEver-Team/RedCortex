@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>多智能体渗透任务管理</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2313231f'/%3E%3Cpath d='M18 14h16c10 0 16 6 16 15 0 7-4 12-10 14l10 17H37L29 45h-2v15H18V14zm9 8v15h6c5 0 8-3 8-7 0-5-3-8-8-8h-6z' fill='%23fdfbf6'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reactflow@11.11.4/dist/style.css" />
   <style>
     /* 全局主题变量：统一维护背景色、面板色、节点状态色、边线色和阴影效果。 */
@@ -561,6 +562,26 @@
       flex: 1;
       overflow-y: auto;
       padding: 12px 14px;
+      transition: opacity 200ms ease;
+    }
+    .chat-list-scroll.is-switching {
+      opacity: 0.3;
+      pointer-events: none;
+    }
+    .task-switch-banner {
+      background: linear-gradient(135deg, #3b82f6 0%, #6366f1 100%);
+      color: #fff;
+      text-align: center;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 8px;
+      margin: 0 14px 8px;
+      animation: switchPulse 600ms ease-in-out;
+    }
+    @keyframes switchPulse {
+      0% { opacity: 0; transform: translateY(-8px); }
+      100% { opacity: 1; transform: translateY(0); }
     }
 
     /* ── 对话气泡样式 ── */
@@ -1132,7 +1153,7 @@
       border-bottom: 1px solid var(--line);
       padding: 0 12px;
       gap: 0;
-      background: var(--card);
+      background: var(--panel);
       flex-shrink: 0;
     }
 
@@ -1140,7 +1161,7 @@
       padding: 8px 18px;
       font-size: 13px;
       font-weight: 500;
-      color: var(--note);
+      color: var(--muted);
       cursor: pointer;
       border: none;
       background: none;
@@ -1184,7 +1205,7 @@
 
     .overview-status-label {
       font-weight: 600;
-      color: var(--note);
+      color: var(--muted);
     }
 
     .overview-status-value {
@@ -1265,7 +1286,7 @@
       padding: 5px 8px;
       background: #f4f6f5;
       font-weight: 600;
-      color: var(--note);
+      color: var(--muted);
       border-bottom: 1px solid var(--line);
       white-space: nowrap;
     }
@@ -1315,7 +1336,7 @@
     }
 
     .overview-empty {
-      color: var(--note);
+      color: var(--muted);
       font-style: italic;
       padding: 8px 0;
     }
@@ -1984,10 +2005,70 @@
     const h = React.createElement;
     const defaultTarget = "";
     const defaultTaskName = "新建渗透任务";
-    const fallbackWorkflowOptions = [
-      { id: "layered-capability-multi-agent", name: "分层能力多Agent工作流" },
+    const defaultWorkflowId = "layered-capability-multi-agent";
+    const workflowNameById = {
+      [defaultWorkflowId]: "分层能力多Agent工作流",
+    };
+    const modeLabelById = {
+      task: "任务模式",
+      demo: "Demo 模式",
+      competition: "赛题模式",
+    };
+    const capabilityGroups = [
+      {
+        title: "任务编排",
+        items: [
+          "新建、停止、暂停、恢复、删除渗透任务",
+          "基于 `/api/tasks/{task_id}/snapshot` + SSE 事件流恢复和追踪任务状态",
+          "支持预期 Flag 数、自动停止和任务级工作目录隔离",
+        ],
+      },
+      {
+        title: "多智能体工作流",
+        items: [
+          "Supervisor / Mapper / Planner / Specialist / Writeup 分层协作",
+          "工作流图节点覆盖 Web、API、CVE、云容器、AI Infra、Foothold、提权、横移、AD、持久化和 Payload",
+          "任务图、里程碑、Agent 状态矩阵和调用时序可视化",
+        ],
+      },
+      {
+        title: "证据与状态",
+        items: [
+          "事实（facts）、证据（evidence）、任务图（task_graph）和运行轮次持续落盘",
+          "支持 topology / nodes / artifacts / logs / runtime 文件追踪与预览",
+          "失败、取消、成功状态可恢复，可从历史 run 快照重新打开",
+        ],
+      },
+      {
+        title: "执行与扩展",
+        items: [
+          "内置 MCP、Python executor、terminal / pentest toolset",
+          "桥接 ctfSolver 与 LuaN1ao provider，并在 `/healthz` 做运行时检查",
+          "支持 Manual Task、Demo、Competition 三种入口",
+        ],
+      },
     ];
-    const defaultWorkflowId = fallbackWorkflowOptions[0].id;
+    const quickRoutes = [
+      { path: "/", label: "主任务看板", note: "任务管理、工作流查看、日志与文件预览" },
+      { path: "/knowledge", label: "知识库检索", note: "直接调用 MCP knowledge_search 核心检索逻辑" },
+      { path: "/healthz", label: "健康检查", note: "查看 toolset、provider 和运行时依赖是否就绪" },
+      { path: "/api/tasks", label: "任务索引 API", note: "枚举当前和历史任务卡片元数据" },
+      { path: "/api/decision/status", label: "DecisionAgent 状态 API", note: "查看 Demo / Competition 模式调度状态" },
+    ];
+    const healthCheckLabelById = {
+      toolset_root: "Toolset 导出",
+      toolset_terminal: "Terminal 工具集",
+      toolset_terminal_tmux: "tmux 二进制",
+      toolset_terminal_libtmux: "libtmux 依赖",
+      toolset_pentest: "Pentest 命名空间",
+      toolset_pentest_http: "HTTP 工具",
+      toolset_pentest_scan: "扫描工具",
+      toolset_pentest_ad: "AD 工具",
+      toolset_pentest_oob: "OOB 工具",
+      toolset_pentest_payload: "Payload 工具",
+      provider_ctfsolver: "ctfSolver provider",
+      provider_luaniao: "LuaN1ao provider",
+    };
     const workflowGraphConfigs = {
       "layered-capability-multi-agent": {
         nodes: [
@@ -2006,8 +2087,7 @@
           ["ad-domain-agent", "AD / Domain", 620, 880],
           ["persistence-evasion-agent", "Persistence & Evasion", 620, 990],
           ["payload-exploit-engineering-agent", "Payload Engineering", 620, 1100],
-          ["evidence-verification-agent", "Evidence Judge", 950, 360],
-          ["writeup-submission-agent", "Writeup / Submission", 1210, 360],
+          ["writeup-submission-agent", "Writeup / Submission", 950, 360],
         ],
         edges: [
           ["supervisor-orchestrator", "recon-agent"],
@@ -2026,18 +2106,17 @@
           ["planner-agent", "ad-domain-agent"],
           ["planner-agent", "persistence-evasion-agent"],
           ["planner-agent", "payload-exploit-engineering-agent"],
-          ["web-vuln-agent", "evidence-verification-agent"],
-          ["api-auth-logic-agent", "evidence-verification-agent"],
-          ["cve-exploit-agent", "evidence-verification-agent"],
-          ["cloud-container-security-agent", "evidence-verification-agent"],
-          ["ai-infra-llm-security-agent", "evidence-verification-agent"],
-          ["initial-foothold-agent", "evidence-verification-agent"],
-          ["privilege-escalation-agent", "evidence-verification-agent"],
-          ["lateral-movement-agent", "evidence-verification-agent"],
-          ["ad-domain-agent", "evidence-verification-agent"],
-          ["persistence-evasion-agent", "evidence-verification-agent"],
-          ["payload-exploit-engineering-agent", "evidence-verification-agent"],
-          ["evidence-verification-agent", "writeup-submission-agent"],
+          ["web-vuln-agent", "writeup-submission-agent"],
+          ["api-auth-logic-agent", "writeup-submission-agent"],
+          ["cve-exploit-agent", "writeup-submission-agent"],
+          ["cloud-container-security-agent", "writeup-submission-agent"],
+          ["ai-infra-llm-security-agent", "writeup-submission-agent"],
+          ["initial-foothold-agent", "writeup-submission-agent"],
+          ["privilege-escalation-agent", "writeup-submission-agent"],
+          ["lateral-movement-agent", "writeup-submission-agent"],
+          ["ad-domain-agent", "writeup-submission-agent"],
+          ["persistence-evasion-agent", "writeup-submission-agent"],
+          ["payload-exploit-engineering-agent", "writeup-submission-agent"],
         ],
       },
     };
@@ -2114,6 +2193,10 @@
         return "-";
       }
       return text.replace("T", " ").slice(0, 19);
+    }
+
+    function formatHealthCheckLabel(checkName) {
+      return healthCheckLabelById[checkName] || String(checkName || "").replaceAll("_", " ");
     }
 
     function truncateText(text, maxLength = 180) {
@@ -2227,7 +2310,7 @@
       return [raw];
     }
 
-    function buildDecisionSummary(text) {
+    function buildAgentJsonSummary(text) {
       const rawText = String(text || "").trim();
       if (!rawText) {
         return "";
@@ -2235,20 +2318,36 @@
 
       const jsonPayload = parseJsonObject(rawText);
       if (jsonPayload) {
-        const decision = String(jsonPayload.decision || "").trim();
-        const workers = Array.isArray(jsonPayload.worker_agent_names)
-          ? jsonPayload.worker_agent_names.map((item) => String(item || "").trim()).filter(Boolean)
-          : [];
-        if (decision || workers.length) {
-          return truncateText(`决策 ${decision || "-"} / 执行 ${workers.join(", ") || "-"}`, 200);
+        const plan = jsonPayload.plan && typeof jsonPayload.plan === "object" ? jsonPayload.plan : null;
+        const tasks = plan && Array.isArray(plan.tasks) ? plan.tasks : [];
+        if (tasks.length) {
+          const owners = Array.from(new Set(
+            tasks.map((item) => String(item?.owner || "").trim()).filter(Boolean),
+          ));
+          return truncateText(`计划 ${tasks.length} 个任务${owners.length ? ` / ${owners.join(", ")}` : ""}`, 200);
+        }
+
+        const topologyCount = Array.isArray(jsonPayload.save_to_topology) ? jsonPayload.save_to_topology.length : 0;
+        const nodeCount = Array.isArray(jsonPayload.save_to_nodes) ? jsonPayload.save_to_nodes.length : 0;
+        const findingsCount = Array.isArray(jsonPayload.findings) ? jsonPayload.findings.length : 0;
+        const evidenceCount = Array.isArray(jsonPayload.evidence) ? jsonPayload.evidence.length : 0;
+        const flag = String(jsonPayload.flag || "").trim();
+        const parts = [
+          topologyCount ? `topology=${topologyCount}` : "",
+          nodeCount ? `nodes=${nodeCount}` : "",
+          findingsCount ? `findings=${findingsCount}` : "",
+          evidenceCount ? `evidence=${evidenceCount}` : "",
+          flag ? `flag=${truncateText(flag, 80)}` : "",
+        ].filter(Boolean);
+        if (parts.length) {
+          return parts.join(" / ");
         }
       }
 
       const normalized = stripCodeFence(rawText);
-      const decision = extractLogFieldValue(normalized, "decision");
-      const workers = parseIndexedValueList(extractLogFieldValue(normalized, "worker_agent_names"));
-      if (decision || workers.length) {
-        return truncateText(`决策 ${decision || "-"} / 执行 ${workers.join(", ") || "-"}`, 200);
+      const flag = extractLogFieldValue(normalized, "flag");
+      if (flag) {
+        return `flag=${truncateText(flag, 80)}`;
       }
 
       return "";
@@ -2262,26 +2361,31 @@
 
       const jsonPayload = parseJsonObject(rawText);
       if (jsonPayload) {
-        const decision = String(jsonPayload.decision || "").trim();
-        const workers = Array.isArray(jsonPayload.worker_agent_names)
-          ? jsonPayload.worker_agent_names.map((item) => String(item || "").trim()).filter(Boolean)
-          : [];
+        const plan = jsonPayload.plan && typeof jsonPayload.plan === "object" ? jsonPayload.plan : null;
+        const tasks = plan && Array.isArray(plan.tasks) ? plan.tasks : [];
+        const topologyCount = Array.isArray(jsonPayload.save_to_topology) ? jsonPayload.save_to_topology.length : 0;
+        const nodeCount = Array.isArray(jsonPayload.save_to_nodes) ? jsonPayload.save_to_nodes.length : 0;
+        const findingsCount = Array.isArray(jsonPayload.findings) ? jsonPayload.findings.length : 0;
+        const evidenceCount = Array.isArray(jsonPayload.evidence) ? jsonPayload.evidence.length : 0;
+        const status = String(jsonPayload._task_status || jsonPayload.status || "").trim();
+        const owner = String(jsonPayload.assigned_owner || "").trim();
         const flag = String(jsonPayload.flag || "").trim();
         const parts = [
-          decision ? `decision=${decision}` : "",
-          workers.length ? `worker=${workers.join(", ")}` : "",
+          tasks.length ? `tasks=${tasks.length}` : "",
+          owner ? `owner=${owner}` : "",
+          status ? `status=${status}` : "",
+          topologyCount ? `topology=${topologyCount}` : "",
+          nodeCount ? `nodes=${nodeCount}` : "",
+          findingsCount ? `findings=${findingsCount}` : "",
+          evidenceCount ? `evidence=${evidenceCount}` : "",
           flag ? `flag=${truncateText(flag, 80)}` : "",
         ].filter(Boolean);
         return parts.join(" / ");
       }
 
       const normalized = stripCodeFence(rawText);
-      const decision = extractLogFieldValue(normalized, "decision");
-      const workers = parseIndexedValueList(extractLogFieldValue(normalized, "worker_agent_names"));
       const flag = extractLogFieldValue(normalized, "flag");
       const parts = [
-        decision ? `decision=${decision}` : "",
-        workers.length ? `worker=${workers.join(", ")}` : "",
         flag ? `flag=${truncateText(flag, 80)}` : "",
       ].filter(Boolean);
       if (parts.length) {
@@ -2325,9 +2429,9 @@
 
     function buildAssistantSummaryFromContent(contentBlock) {
       const textField = extractLogFieldValue(contentBlock, "text");
-      const decisionSummary = buildDecisionSummary(textField);
-      if (decisionSummary) {
-        return decisionSummary;
+      const jsonSummary = buildAgentJsonSummary(textField);
+      if (jsonSummary) {
+        return jsonSummary;
       }
 
       const textSummary = buildContentFieldSummary(contentBlock, "text");
@@ -2453,10 +2557,11 @@
       if (eventType === "llm_request") {
         const model = extractLogFieldValue(meta, "model");
         const turn = extractLogFieldValue(meta, "turn");
+        const maxTurns = extractLogFieldValue(meta, "max_turns");
         const tools = parseIndexedValueList(extractLogFieldValue(meta, "tools"));
         const parts = [
           model ? `model=${model}` : "",
-          turn ? `turn=${turn}` : "",
+          turn ? `turn=${turn}${maxTurns ? `/${maxTurns}` : ""}` : "",
           tools.length ? `tools=${tools.join(", ")}` : "tools=none",
         ].filter(Boolean);
         return `LLM 请求：${parts.join(" / ")}`;
@@ -2464,15 +2569,18 @@
       if (eventType === "llm_response") {
         const usage = extractLogFieldValue(meta, "usage");
         const hasToolCalls = extractLogFieldValue(meta, "has_tool_calls");
+        const turn = extractLogFieldValue(meta, "turn");
+        const maxTurns = extractLogFieldValue(meta, "max_turns");
         const usageSummary = usage ? pickReadableSnippet(usage) : "";
         const parts = [
+          turn ? `turn=${turn}${maxTurns ? `/${maxTurns}` : ""}` : "",
           hasToolCalls ? `tool_calls=${hasToolCalls}` : "",
           usageSummary,
         ].filter(Boolean);
         return `LLM 响应：${parts.join(" / ") || "已返回"}`;
       }
       if (eventType === "assistant") {
-        return buildDecisionSummary(payload) || summary || pickReadableSnippet(payload) || "模型输出";
+        return buildAgentJsonSummary(payload) || summary || pickReadableSnippet(payload) || "模型输出";
       }
       if (eventType === "tool_call") {
         return `${formatToolName(toolName || summary)}：${pickReadableSnippet(payload) || "执行工具调用"}`;
@@ -2489,7 +2597,7 @@
     function buildSystemSummary(message) {
       const subtype = extractLogFieldValue(message, "subtype");
       if (subtype === "init") {
-        return "旧运行时系统配置信息（init）";
+        return "系统配置信息（init）";
       }
       if (subtype === "api_retry") {
         const attempt = extractLogFieldValue(message, "attempt");
@@ -2503,9 +2611,9 @@
           maxRetries ? `最多 ${maxRetries} 次` : "",
           retryDelayText,
         ].filter(Boolean).join(" / ");
-        return `旧运行时 API 重试${retryInfo ? `：${retryInfo}` : ""}`;
+        return `运行时 API 重试${retryInfo ? `：${retryInfo}` : ""}`;
       }
-      return `旧运行时系统事件${subtype ? `（${subtype}）` : ""}`;
+      return `系统事件${subtype ? `（${subtype}）` : ""}`;
     }
 
     function buildTaskStartedSummary(message) {
@@ -2581,9 +2689,10 @@
       if (ev === "llm_request") {
         const model = payload.model || meta.model || "";
         const turn = payload.turn || meta.turn || "";
+        const maxTurns = payload.max_turns || meta.max_turns || "";
         const parts = [
           model ? `model=${model}` : "",
-          turn ? `turn=${turn}` : "",
+          turn ? `turn=${turn}${maxTurns ? `/${maxTurns}` : ""}` : "",
         ].filter(Boolean);
         return `${icon} ${label}：${parts.join(" / ") || summary || "发送请求"}`;
       }
@@ -2593,7 +2702,10 @@
         const promptTokens = usage.prompt_tokens || usage.input_tokens || 0;
         const completionTokens = usage.completion_tokens || usage.output_tokens || 0;
         const hasToolCalls = payload.message?.tool_calls?.length > 0;
+        const turn = payload.turn || meta.turn || "";
+        const maxTurns = payload.max_turns || meta.max_turns || "";
         const parts = [
+          turn ? `turn=${turn}${maxTurns ? `/${maxTurns}` : ""}` : "",
           (promptTokens || completionTokens) ? `🪙 ${promptTokens}→${completionTokens}` : "",
           hasToolCalls ? `tool_calls=${payload.message.tool_calls.length}` : "",
         ].filter(Boolean);
@@ -2806,7 +2918,7 @@
     }
 
     /* =================== Overview Panel (Enhanced) =================== */
-    function OverviewPanel({ milestones, taskResult, agentStatus, taskGraph, factsData, scenesData, evidenceData, agentOutputs }) {
+    function OverviewPanel({ milestones, taskResult, agentStatus, taskGraph, factsData, evidenceData, agentOutputs }) {
       const STAGE_ICONS = {
         supervisor: "🎯", recon: "🔍", mapper: "🗺️", planner: "📋",
         execution: "⚡", writeup: "📝",
@@ -2864,28 +2976,28 @@
         // === Progress Summary Grid ===
         h("div", { className: "overview-summary-grid" },
           h("div", { className: "overview-summary-card" },
-            h("div", { className: "summary-card-value" }, `${roundIndex}/${maxRounds}`),
-            h("div", { className: "summary-card-label" }, "当前轮次"),
+            h("div", { className: "card-value" }, `${roundIndex}/${maxRounds}`),
+            h("div", { className: "card-label" }, "当前轮次"),
           ),
           h("div", { className: "overview-summary-card" },
-            h("div", { className: "summary-card-value" }, `${doneAgents}/${totalAgents}`),
-            h("div", { className: "summary-card-label" }, "Agent完成"),
+            h("div", { className: "card-value" }, `${doneAgents}/${totalAgents}`),
+            h("div", { className: "card-label" }, "Agent完成"),
           ),
           h("div", { className: "overview-summary-card" },
-            h("div", { className: "summary-card-value" }, String(totalMessages)),
-            h("div", { className: "summary-card-label" }, "总消息数"),
+            h("div", { className: "card-value" }, String(totalMessages)),
+            h("div", { className: "card-label" }, "总消息数"),
           ),
           h("div", { className: "overview-summary-card" },
-            h("div", { className: "summary-card-value" }, `${tasksDone}/${tasks.length}`),
-            h("div", { className: "summary-card-label" }, "任务完成"),
+            h("div", { className: "card-value" }, `${tasksDone}/${tasks.length}`),
+            h("div", { className: "card-label" }, "任务完成"),
           ),
           flagsCount > 0 && h("div", { className: "overview-summary-card" },
-            h("div", { className: "summary-card-value", style: { color: "#22c55e" } }, `🚩 ${flagsCount}`),
-            h("div", { className: "summary-card-label" }, "Flags"),
+            h("div", { className: "card-value", style: { color: "#22c55e" } }, `🚩 ${flagsCount}`),
+            h("div", { className: "card-label" }, "Flags"),
           ),
           errorAgents > 0 && h("div", { className: "overview-summary-card" },
-            h("div", { className: "summary-card-value", style: { color: "#ef4444" } }, `${errorAgents}`),
-            h("div", { className: "summary-card-label" }, "错误Agent"),
+            h("div", { className: "card-value", style: { color: "#ef4444" } }, `${errorAgents}`),
+            h("div", { className: "card-label" }, "错误Agent"),
           ),
         ),
 
@@ -3041,13 +3153,225 @@
       );
     }
 
+    function SystemPanel({ systemHealth, systemHealthError, tasks, activeTask, appMode, daStatus }) {
+      const checks = Object.entries(systemHealth?.checks || {});
+      const totalTasks = Array.isArray(tasks) ? tasks.length : 0;
+      const runningTasks = (Array.isArray(tasks) ? tasks : []).filter((task) => formatStatusText(task) === "running").length;
+      const failedTasks = (Array.isArray(tasks) ? tasks : []).filter((task) => formatStatusText(task) === "failed").length;
+      const workflowCount = Object.keys(workflowNameById).length;
+      const healthOkCount = checks.filter(([, payload]) => payload?.ok).length;
+      const currentModeLabel = modeLabelById[appMode] || "任务模式";
+      const challengeCount = Number(daStatus?.total || (Array.isArray(daStatus?.challenges) ? daStatus.challenges.length : 0));
+      const healthTone = systemHealth?.status === "ok" ? "#0f8a5f" : "#be3d27";
+
+      return h(
+        "section",
+        { className: "agent-output-panel" },
+        h(
+          "div",
+          { className: "panel-head" },
+          h("h2", null, "RedCortex 功能总览"),
+          h(
+            "p",
+            null,
+            activeTask
+              ? `当前任务：${activeTask.task_name || activeTask.task_id} · ${currentModeLabel} · 这里集中说明系统能力、运行模式和运行时健康状态。`
+              : `当前未选择任务。这里集中说明系统能力、运行模式和运行时健康状态。`
+          ),
+        ),
+        h(
+          "div",
+          { className: "overview-panel" },
+          systemHealthError
+            ? h("div", { className: "fact-item", style: { color: "#be3d27", paddingLeft: 0, marginBottom: "10px" } }, `健康检查读取失败：${systemHealthError}`)
+            : null,
+          h(
+            "div",
+            { className: "overview-summary-grid" },
+            h(
+              "div",
+              { className: "overview-summary-card" },
+              h("div", { className: "card-value" }, String(totalTasks)),
+              h("div", { className: "card-label" }, "历史任务"),
+            ),
+            h(
+              "div",
+              { className: "overview-summary-card" },
+              h("div", { className: "card-value", style: { color: runningTasks ? "#0f8a5f" : undefined } }, String(runningTasks)),
+              h("div", { className: "card-label" }, "运行中任务"),
+            ),
+            h(
+              "div",
+              { className: "overview-summary-card" },
+              h("div", { className: "card-value" }, String(workflowCount)),
+              h("div", { className: "card-label" }, "工作流模板"),
+            ),
+            h(
+              "div",
+              { className: "overview-summary-card" },
+              h("div", { className: "card-value", style: { color: healthTone } }, `${healthOkCount}/${checks.length || 0}`),
+              h("div", { className: "card-label" }, "健康检查通过"),
+            ),
+            h(
+              "div",
+              { className: "overview-summary-card" },
+              h("div", { className: "card-value" }, String((systemHealth?.active_toolset_exports || []).length)),
+              h("div", { className: "card-label" }, "Toolset 导出"),
+            ),
+            h(
+              "div",
+              { className: "overview-summary-card" },
+              h("div", { className: "card-value", style: { color: failedTasks ? "#be3d27" : undefined } }, String(failedTasks)),
+              h("div", { className: "card-label" }, "失败任务"),
+            ),
+            h(
+              "div",
+              { className: "overview-summary-card" },
+              h("div", { className: "card-value" }, currentModeLabel),
+              h("div", { className: "card-label" }, "当前模式"),
+            ),
+            h(
+              "div",
+              { className: "overview-summary-card" },
+              h("div", { className: "card-value" }, String(challengeCount)),
+              h("div", { className: "card-label" }, "调度题目数"),
+            ),
+          ),
+          h(
+            "details",
+            { className: "overview-collapsible", open: true },
+            h("summary", null, "功能地图"),
+            h(
+              "div",
+              { className: "overview-collapsible-body" },
+              ...capabilityGroups.map((group) =>
+                h(
+                  "div",
+                  { key: group.title, style: { marginBottom: "14px" } },
+                  h("div", { className: "facts-group-header", style: { cursor: "default" } }, group.title),
+                  ...group.items.map((item) =>
+                    h("div", { key: `${group.title}-${item}`, className: "fact-item" }, item),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          h(
+            "details",
+            { className: "overview-collapsible", open: true },
+            h("summary", null, "运行模式"),
+            h(
+              "div",
+              { className: "overview-collapsible-body" },
+              h(
+                "table",
+                { className: "agent-matrix-table" },
+                h(
+                  "thead",
+                  null,
+                  h("tr", null,
+                    h("th", null, "模式"),
+                    h("th", null, "说明"),
+                  ),
+                ),
+                h(
+                  "tbody",
+                  null,
+                  h("tr", null,
+                    h("td", null, "任务模式"),
+                    h("td", null, "人工输入目标，按单任务工作流执行。适合本地靶场和单点验证。"),
+                  ),
+                  h("tr", null,
+                    h("td", null, "Demo 模式"),
+                    h("td", null, "由 DecisionAgent 拉取演示题目并自动创建任务。适合展示全链路调度。"),
+                  ),
+                  h("tr", null,
+                    h("td", null, "赛题模式"),
+                    h("td", null, "面向比赛批量调度题目、跟踪 solved 状态并配合 Flag 提交。"),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          h(
+            "details",
+            { className: "overview-collapsible", open: true },
+            h("summary", null, "页面与接口"),
+            h(
+              "div",
+              { className: "overview-collapsible-body" },
+              h(
+                "table",
+                { className: "agent-matrix-table" },
+                h(
+                  "thead",
+                  null,
+                  h("tr", null,
+                    h("th", null, "入口"),
+                    h("th", null, "用途"),
+                  ),
+                ),
+                h(
+                  "tbody",
+                  null,
+                  ...quickRoutes.map((route) =>
+                    h(
+                      "tr",
+                      { key: route.path },
+                      h("td", null, route.path, " · ", route.label),
+                      h("td", null, route.note),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          h(
+            "details",
+            { className: "overview-collapsible", open: true },
+            h("summary", null, "运行时健康检查"),
+            h(
+              "div",
+              { className: "overview-collapsible-body" },
+              checks.length
+                ? h(
+                    "table",
+                    { className: "agent-matrix-table" },
+                    h(
+                      "thead",
+                      null,
+                      h("tr", null,
+                        h("th", null, "检查项"),
+                        h("th", null, "状态"),
+                        h("th", null, "详情"),
+                      ),
+                    ),
+                    h(
+                      "tbody",
+                      null,
+                      ...checks.map(([name, payload]) =>
+                        h(
+                          "tr",
+                          { key: name },
+                          h("td", null, formatHealthCheckLabel(name)),
+                          h("td", null, payload?.ok ? "ok" : "error"),
+                          h("td", null, String(payload?.detail || "-")),
+                        ),
+                      ),
+                    ),
+                  )
+                : h("div", { className: "overview-empty" }, "尚未拿到健康检查结果"),
+            ),
+          ),
+        ),
+      );
+    }
+
 
     function App() {
       // 任务表单、任务列表、当前任务详情、节点状态、日志桶、文件预览和 SSE 连接状态。
       const [taskName, setTaskName] = useState(defaultTaskName);
       const [target, setTarget] = useState(defaultTarget);
-      const [workflowOptions, setWorkflowOptions] = useState(fallbackWorkflowOptions);
-      const [workflowId, setWorkflowId] = useState(defaultWorkflowId);
       const [expectedFlagCount, setExpectedFlagCount] = useState(1);
       const [tasks, setTasks] = useState([]);
       const [activeTaskId, setActiveTaskId] = useState("");
@@ -3073,12 +3397,14 @@
       const [daStarting, setDaStarting] = useState(false);
       const [agentNode, setAgentNode] = useState("");
       const [searchQuery, setSearchQuery] = useState("");
+      const [switchingTask, setSwitchingTask] = useState(false);
       const [displayLimit, setDisplayLimit] = useState(100);
       const [scrollLocked, setScrollLocked] = useState(false);
       const [rightPanelTab, setRightPanelTab] = useState("overview");
+      const [systemHealth, setSystemHealth] = useState(null);
+      const [systemHealthError, setSystemHealthError] = useState("");
       const [taskGraph, setTaskGraph] = useState({});
       const [factsData, setFactsData] = useState([]);
-      const [scenesData, setScenesData] = useState([]);
       const [evidenceData, setEvidenceData] = useState([]);
       const [milestones, setMilestones] = useState([]);
       // 保存当前 SSE 连接实例，便于任务切换或组件卸载时主动关闭旧连接。
@@ -3093,10 +3419,6 @@
       const sseBufferRef = useRef([]);
       const sseFlushTimerRef = useRef(null);
       const nodeTypes = useMemo(() => ({ workflowNode: WorkflowNode }), []);
-      const workflowNameById = useMemo(
-        () => Object.fromEntries(workflowOptions.map((item) => [item.id, item.name])),
-        [workflowOptions],
-      );
       const activeTask = useMemo(
         () => tasks.find((task) => task.task_id === activeTaskId) || null,
         [tasks, activeTaskId],
@@ -3371,21 +3693,9 @@
             // 否则右侧工作流图会因为 activeTaskId 被清空而突然消失。
             return current;
           }
-          return taskItems[0]?.task_id || "";
+          const fallback = taskItems[0]?.task_id || "";
+          return fallback;
         });
-      }, []);
-
-      useEffect(() => {
-        fetch("/api/workflows")
-          .then((response) => response.json())
-          .then((payload) => {
-            const items = Array.isArray(payload.workflows) && payload.workflows.length
-              ? payload.workflows
-              : fallbackWorkflowOptions;
-            setWorkflowOptions(items);
-            setWorkflowId((current) => (items.some((item) => item.id === current) ? current : (items[0]?.id || defaultWorkflowId)));
-          })
-          .catch((error) => console.error(error));
       }, []);
 
       useEffect(() => {
@@ -3396,6 +3706,25 @@
         }, 3000);
         return () => window.clearInterval(timer);
       }, [refreshTasks]);
+
+      const fetchSystemHealth = useCallback(async () => {
+        try {
+          const response = await fetch("/healthz");
+          const payload = await response.json();
+          setSystemHealth(payload);
+          setSystemHealthError("");
+        } catch (error) {
+          setSystemHealthError(error.message || String(error));
+        }
+      }, []);
+
+      useEffect(() => {
+        fetchSystemHealth().catch((error) => console.error(error));
+        const timer = window.setInterval(() => {
+          fetchSystemHealth().catch((error) => console.error(error));
+        }, 30000);
+        return () => window.clearInterval(timer);
+      }, [fetchSystemHealth]);
 
       useEffect(() => {
         // 组件卸载时关闭当前 EventSource，避免浏览器残留悬挂连接。
@@ -3447,6 +3776,10 @@
       }, [activeTaskId]);
 
       useEffect(() => {
+        setRightPanelTab(activeTaskId ? "overview" : "system");
+      }, [activeTaskId]);
+
+      useEffect(() => {
         // 切换任务时：先用 snapshot 恢复首屏全量状态，再基于 last_event_id 订阅 SSE 增量事件。
         if (!activeTaskId) {
           setAgentStatus(buildIdleAgentStatus());
@@ -3467,6 +3800,7 @@
 
         let cancelled = false;
         // 切换任务后默认选中主信息收集节点，并清空旧文件预览和调用展开状态。
+        setSwitchingTask(true);
         setSelectedAgentName(getDefaultSelectedAgent(activeWorkflowId));
         setExpandedSequenceId(null);
         setInvocationFilterMode("all");
@@ -3487,9 +3821,9 @@
             setTaskResult({ ...buildDefaultTaskResult(), ...(snapshot.result || {}) });
             setTaskGraph(snapshot.task_graph || {});
             setFactsData(Array.isArray(snapshot.facts) ? snapshot.facts : []);
-            setScenesData(Array.isArray(snapshot.scenes) ? snapshot.scenes : []);
             setEvidenceData(Array.isArray(snapshot.evidence) ? snapshot.evidence : []);
             setMilestones(Array.isArray(snapshot.milestones) ? snapshot.milestones : []);
+            setSwitchingTask(false);
 
             if (eventSourceRef.current) {
               eventSourceRef.current.close();
@@ -3677,6 +4011,11 @@
         return () => {
           // effect 清理阶段关闭旧任务连接，并标记本轮异步回调不再落 state。
           cancelled = true;
+          if (sseFlushTimerRef.current) {
+            clearTimeout(sseFlushTimerRef.current);
+            sseFlushTimerRef.current = null;
+          }
+          sseBufferRef.current.length = 0;
           if (eventSourceRef.current) {
             eventSourceRef.current.close();
           }
@@ -3759,7 +4098,6 @@
             body: JSON.stringify({
               task_name: taskName.trim() || target.trim() || defaultTaskName,
               target,
-              workflow: workflowId,
               expected_flag_count: Math.max(1, Number(expectedFlagCount) || 1),
               agent_node: agentNode.trim() || undefined,
             }),
@@ -3828,9 +4166,16 @@
       async function openFile(filePath) {
         // 点击文件列表项时，按文件绝对路径向后端拉最新内容。
         setSelectedFilePath(filePath);
-        const response = await fetch(`/api/files?path=${encodeURIComponent(filePath)}`);
-        const data = await response.json();
-        setSelectedFileContent(data.content || "");
+        try {
+          const response = await fetch(`/api/files?path=${encodeURIComponent(filePath)}`);
+          const data = await response.json();
+          if (!response.ok) {
+            throw new Error(data.detail || "读取文件失败");
+          }
+          setSelectedFileContent(data.content || "");
+        } catch (error) {
+          setSelectedFileContent(`读取失败：${error.message || String(error)}\n${filePath}`);
+        }
       }
 
       async function stopTask(taskId) {
@@ -3976,14 +4321,306 @@
       }
 
       function renderDetailBody() {
-        // 未选任务时展示空态；选中任务后展示 ReactFlow 工作流图、日志面板和文件预览。
+        const selectedInv = expandedSequenceId !== null
+          ? invocations.find((inv) => inv.sequence_id === expandedSequenceId)
+          : null;
+        const sortedFiles = [...files].sort((left, right) => {
+          const leftKind = String(left?.file_kind || "");
+          const rightKind = String(right?.file_kind || "");
+          if (leftKind !== rightKind) {
+            return leftKind.localeCompare(rightKind);
+          }
+          return String(left?.file_path || "").localeCompare(String(right?.file_path || ""));
+        });
+
         if (!activeTaskId) {
+          return h(SystemPanel, {
+            systemHealth,
+            systemHealthError,
+            tasks,
+            activeTask,
+            appMode,
+            daStatus,
+          });
+        }
+
+        function renderWorkflowGraphPanel() {
+          const selectedSequenceIds = sequencedAgentOutputs.sequenceIdsByAgent[selectedAgentName] || [];
           return h(
-            "div",
-            { className: "graph-panel" },
-            h("div", { className: "empty-canvas" }, "左侧新建或选择一个任务后，这里会展示该任务的多智能体工作流可视化详情。"),
+            "section",
+            { className: "agent-output-panel" },
+            h(
+              "div",
+              { className: "panel-head" },
+              h("h2", null, "工作流图"),
+              h("p", null, `${activeTask?.workflow_name || workflowNameById[activeWorkflowId] || "未指定工作流"} · 当前聚焦 ${formatAgentDisplayName(selectedAgentName)} · 关联调用 ${selectedSequenceIds.length} 次`),
+            ),
+            h(
+              "div",
+              { className: "graph-panel" },
+              h(
+                ReactFlow,
+                {
+                  nodes,
+                  edges,
+                  nodeTypes,
+                  fitView: true,
+                  fitViewOptions: { padding: 0.18 },
+                  nodesDraggable: false,
+                  nodesConnectable: false,
+                  elementsSelectable: false,
+                  minZoom: 0.35,
+                  maxZoom: 1.6,
+                  proOptions: { hideAttribution: true },
+                },
+                h(Background, { color: "#d6d0c3", gap: 18, size: 1 }),
+                h(Controls, { showInteractive: false }),
+              ),
+            ),
           );
         }
+
+        function renderFilesPanel() {
+          return h(
+            "section",
+            { className: "file-viewer-panel" },
+            h(
+              "div",
+              { className: "panel-head" },
+              h("h2", null, "运行文件"),
+              h("p", null, sortedFiles.length ? `共 ${sortedFiles.length} 个文件，支持查看 topology / node / artifact / log 等运行产物。` : "当前任务还没有写出可预览文件。"),
+            ),
+            h(
+              "div",
+              { className: "file-section" },
+              sortedFiles.length
+                ? h(
+                    "div",
+                    { className: "file-layout" },
+                    h(
+                      "div",
+                      { className: "file-list" },
+                      ...sortedFiles.map((item) => {
+                        const filePath = String(item?.file_path || "");
+                        const fileLabel = filePath.split("/").pop() || filePath;
+                        const fileKind = String(item?.file_kind || "file");
+                        return h(
+                          "button",
+                          {
+                            key: filePath,
+                            type: "button",
+                            className: `file-item ${selectedFilePath === filePath ? "is-active" : ""}`,
+                            onClick: () => openFile(filePath).catch((error) => console.error(error)),
+                            title: filePath,
+                          },
+                          `[${fileKind}] ${fileLabel}`,
+                        );
+                      }),
+                    ),
+                    h(
+                      "div",
+                      { className: "file-content" },
+                      selectedFilePath
+                        ? h(
+                            React.Fragment,
+                            null,
+                            h("div", { className: "log-raw-label" }, selectedFilePath),
+                            h("pre", null, selectedFileContent || "文件为空"),
+                          )
+                        : h("div", { className: "overview-empty" }, "左侧选择一个文件后，这里显示文件内容。"),
+                    ),
+                  )
+                : h("div", { className: "overview-empty" }, "等待工作流写出 topology、node、artifact 或日志文件。"),
+            ),
+          );
+        }
+
+        function renderInvocationDetailPanel() {
+          if (!selectedInv) {
+            return h(
+              "section",
+              { className: "agent-output-panel" },
+              h(
+                "div",
+                { style: { display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: "var(--muted)", fontSize: "14px", padding: "24px", textAlign: "center" } },
+                invocations.length ? "点击左侧调用记录查看详情，或切换到总览 / 工作流 / 文件 / 系统标签。" : "当前任务暂时还没有任何 Agent 调用记录。",
+              ),
+            );
+          }
+
+          const STATUS_EMOJI = { done: "✅", running: "🔄", error: "❌", idle: "⏸️" };
+          const statusEmoji = STATUS_EMOJI[selectedInv.status] || "⏸️";
+          const filteredMessages = selectedInv.messages.filter((item) => {
+            if (invocationFilterMode === "all") return true;
+            if (invocationFilterMode === "request") return isRequestLog(item.message, item.structured);
+            if (invocationFilterMode === "response") return isResponseLog(item.message, item.structured);
+            if (invocationFilterMode === "tool_result") return isToolResultLog(item.message, item.structured);
+            if (invocationFilterMode === "response_tool") return isResponseLog(item.message, item.structured) || isToolResultLog(item.message, item.structured);
+            return true;
+          });
+
+          return h(
+            "section",
+            { className: "agent-output-panel" },
+            h(
+              "div",
+              { className: "panel-head" },
+              h(
+                "div",
+                { className: "panel-head-row" },
+                h(
+                  "div",
+                  { className: "panel-head-copy" },
+                  h("h2", null,
+                    `${statusEmoji} #${selectedInv.sequence_id} ${formatAgentDisplayName(selectedInv.agent_name)}`,
+                    h("span", { className: "panel-msg-count" }, selectedInv.messageCount),
+                  ),
+                  h("p", null,
+                    `${selectedInv.messageCount}条消息`,
+                    selectedInv.toolCallCount > 0 ? ` · 🔧×${selectedInv.toolCallCount}` : "",
+                    (selectedInv.totalInputTokens > 0 || selectedInv.totalOutputTokens > 0)
+                      ? ` · 🪙 ${selectedInv.totalInputTokens}→${selectedInv.totalOutputTokens}`
+                      : "",
+                  ),
+                ),
+                h(
+                  "div",
+                  { className: "panel-head-actions" },
+                  h(
+                    "div",
+                    { className: "log-filter-toggle" },
+                    h("button", {
+                      type: "button",
+                      className: `log-filter-button ${invocationFilterMode === "all" ? "is-active" : ""}`,
+                      onClick: () => setInvocationFilterMode("all"),
+                    }, "全部"),
+                    h("button", {
+                      type: "button",
+                      className: `log-filter-button ${invocationFilterMode === "request" ? "is-active" : ""}`,
+                      onClick: () => setInvocationFilterMode("request"),
+                    }, "请求"),
+                    h("button", {
+                      type: "button",
+                      className: `log-filter-button ${invocationFilterMode === "response" ? "is-active" : ""}`,
+                      onClick: () => setInvocationFilterMode("response"),
+                    }, "响应"),
+                    h("button", {
+                      type: "button",
+                      className: `log-filter-button ${invocationFilterMode === "tool_result" ? "is-active" : ""}`,
+                      onClick: () => setInvocationFilterMode("tool_result"),
+                    }, "工具结果"),
+                    h("button", {
+                      type: "button",
+                      className: `log-filter-button ${invocationFilterMode === "response_tool" ? "is-active" : ""}`,
+                      onClick: () => setInvocationFilterMode("response_tool"),
+                    }, "响应+工具"),
+                  ),
+                ),
+              ),
+            ),
+            h(
+              "div",
+              { className: "agent-log-list" },
+              filteredMessages.length
+                ? filteredMessages.map((item, index) => {
+                    const tokenBadge = (() => {
+                      try {
+                        const metaStr = extractLogFieldValue(item.message, "meta");
+                        if (metaStr) {
+                          const meta = typeof metaStr === "string" ? JSON.parse(metaStr) : metaStr;
+                          const usage = meta?.usage;
+                          if (usage && (usage.input_tokens || usage.output_tokens)) {
+                            const inp = usage.input_tokens || 0;
+                            const out = usage.output_tokens || 0;
+                            return h("span", { className: "log-token-badge" }, `🪙 ${inp}→${out}`);
+                          }
+                        }
+                      } catch {}
+                      return null;
+                    })();
+
+                    const eventCssClass = getStructuredEventClass(item.structured);
+                    const eventIcon = item.structured?.event ? (STRUCTURED_EVENT_ICONS[item.structured.event] || "") : "";
+                    const eventLabel = item.structured?.event ? (STRUCTURED_EVENT_LABELS[item.structured.event] || "") : "";
+
+                    const structuredTokenBadge = (() => {
+                      if (item.structured?.event === "llm_response") {
+                        const usage = item.structured.payload?.usage || {};
+                        const inp = usage.prompt_tokens || usage.input_tokens || 0;
+                        const out = usage.completion_tokens || usage.output_tokens || 0;
+                        if (inp || out) {
+                          return h("span", { className: "log-token-usage-badge" }, `🪙 ${inp}→${out}`);
+                        }
+                      }
+                      return tokenBadge;
+                    })();
+
+                    const durationBadge = (() => {
+                      if (item.structured?.event === "tool_result") {
+                        const ms = item.structured.payload?.duration_ms || item.structured.meta?.duration_ms;
+                        if (ms) {
+                          return h("span", { className: "log-duration-badge" }, `⏱ ${(Number(ms) / 1000).toFixed(1)}s`);
+                        }
+                      }
+                      return null;
+                    })();
+
+                    return h(
+                      "details",
+                      {
+                        key: `detail-msg-${selectedInv.sequence_id}-${item.event_id || index}`,
+                        className: `agent-log-card ${eventCssClass}`,
+                      },
+                      h(
+                        "summary",
+                        { className: "agent-log-summary" },
+                        h(
+                          "div",
+                          { className: "log-meta-row" },
+                          h(
+                            "div",
+                            { className: "log-meta-left" },
+                            h("span", { className: "log-message-index" }, `${index + 1}/${filteredMessages.length}`),
+                            eventLabel
+                              ? h("span", { className: `log-event-type-pill ${eventCssClass}` }, `${eventIcon} ${eventLabel}`)
+                              : (getLogMessageType(item.message)
+                                  ? h("span", { className: "log-type-pill" }, getLogMessageType(item.message))
+                                  : null),
+                            (() => {
+                              const sz = formatMessageSize(String(item.message || "").length);
+                              return sz ? h("span", { className: `log-size-badge ${sz.cls}` }, sz.text) : null;
+                            })(),
+                            structuredTokenBadge,
+                            durationBadge,
+                          ),
+                          h("span", null, item.timestamp),
+                        ),
+                        h(
+                          "div",
+                          { className: "log-simple-row" },
+                          h("div", { className: "log-simple-text" }, extractCorePreview(item.structured) || buildLogSummary(item.message, item.structured)),
+                          h("span", { className: "log-mode-pill" }, "点击展开"),
+                        ),
+                      ),
+                      h(
+                        "div",
+                        { className: "log-raw-wrap" },
+                        h(LargeMessagePre, { message: item.message }),
+                      ),
+                    );
+                  })
+                : h("p", { className: "empty-detail" }, "当前过滤条件下没有消息"),
+            ),
+          );
+        }
+
+        const rightPanelTabs = [
+          { id: "overview", label: "总览" },
+          { id: "graph", label: "工作流" },
+          { id: "files", label: `文件${sortedFiles.length ? ` · ${sortedFiles.length}` : ""}` },
+          { id: "system", label: "系统" },
+          { id: "details", label: selectedInv ? `调用 #${selectedInv.sequence_id}` : "调用详情" },
+        ];
 
         return h(
           "main",
@@ -3992,7 +4629,6 @@
             ref: contentGridRef,
             style: contentGridStyle,
           },
-          // ── 左栏：对话式调用列表 ──
           h(
             "section",
             { className: "workspace-panel" },
@@ -4000,7 +4636,10 @@
               h("h2", null, "Agent 调用记录 ", h("span", { className: "panel-msg-count" }, invocations.length)),
               h("p", null, `共 ${invocations.length} 次调用，${sequencedAgentOutputs.globalLogs.length} 条消息`),
             ),
-            h("div", { className: "chat-list-scroll", ref: logListRef },
+            switchingTask
+              ? h("div", { className: "task-switch-banner" }, "正在切换任务…")
+              : (activeTask && h("div", { className: "task-switch-banner", key: activeTaskId }, activeTask.task_name || activeTaskId)),
+            h("div", { className: `chat-list-scroll${switchingTask ? " is-switching" : ""}`, ref: logListRef },
               invocations.length
                 ? invocations
                     .filter((inv) => {
@@ -4026,6 +4665,7 @@
                           setExpandedSequenceId(isSelected ? null : inv.sequence_id);
                           setInvocationFilterMode("all");
                           setSelectedAgentName(inv.agent_name);
+                          setRightPanelTab("details");
                         },
                       },
                         h("div", {
@@ -4065,195 +4705,45 @@
                 "aria-orientation": "vertical",
               })
             : null,
-          // ── 右栏：选中调用的详情 ──
           h(
             "aside",
             { className: "detail-panel" },
-            (() => {
-              // 找到选中的 invocation
-              const selectedInv = expandedSequenceId !== null
-                ? invocations.find((inv) => inv.sequence_id === expandedSequenceId)
-                : null;
-
-              if (!selectedInv) {
-                return h(
-                  "section",
-                  { className: "agent-output-panel" },
-                  h("div", { style: { display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: "var(--ink-light)", fontSize: "14px" } },
-                    "← 点击左侧调用记录查看详情",
-                  ),
-                );
-              }
-
-              const STATUS_EMOJI = { done: "✅", running: "🔄", error: "❌", idle: "⏸️" };
-              const statusEmoji = STATUS_EMOJI[selectedInv.status] || "⏸️";
-
-              // 过滤消息
-              const filteredMessages = selectedInv.messages.filter((item) => {
-                if (invocationFilterMode === "all") return true;
-                if (invocationFilterMode === "request") return isRequestLog(item.message, item.structured);
-                if (invocationFilterMode === "response") return isResponseLog(item.message, item.structured);
-                if (invocationFilterMode === "tool_result") return isToolResultLog(item.message, item.structured);
-                if (invocationFilterMode === "response_tool") return isResponseLog(item.message, item.structured) || isToolResultLog(item.message, item.structured);
-                return true;
-              });
-
-              return h(
-                "section",
-                { className: "agent-output-panel" },
-                // ── Header ──
-                h(
-                  "div",
-                  { className: "panel-head" },
-                  h(
-                    "div",
-                    { className: "panel-head-row" },
-                    h(
-                      "div",
-                      { className: "panel-head-copy" },
-                      h("h2", null,
-                        `${statusEmoji} #${selectedInv.sequence_id} ${formatAgentDisplayName(selectedInv.agent_name)}`,
-                        h("span", { className: "panel-msg-count" }, selectedInv.messageCount),
-                      ),
-                      h("p", null,
-                        `${selectedInv.messageCount}条消息`,
-                        selectedInv.toolCallCount > 0 ? ` · 🔧×${selectedInv.toolCallCount}` : "",
-                        (selectedInv.totalInputTokens > 0 || selectedInv.totalOutputTokens > 0)
-                          ? ` · 🪙 ${selectedInv.totalInputTokens}→${selectedInv.totalOutputTokens}`
-                          : "",
-                      ),
-                    ),
-                    h(
-                      "div",
-                      { className: "panel-head-actions" },
-                      h(
-                        "div",
-                        { className: "log-filter-toggle" },
-                        h("button", {
-                          type: "button",
-                          className: `log-filter-button ${invocationFilterMode === "all" ? "is-active" : ""}`,
-                          onClick: () => setInvocationFilterMode("all"),
-                        }, "全部"),
-                        h("button", {
-                          type: "button",
-                          className: `log-filter-button ${invocationFilterMode === "request" ? "is-active" : ""}`,
-                          onClick: () => setInvocationFilterMode("request"),
-                        }, "请求"),
-                        h("button", {
-                          type: "button",
-                          className: `log-filter-button ${invocationFilterMode === "response" ? "is-active" : ""}`,
-                          onClick: () => setInvocationFilterMode("response"),
-                        }, "响应"),
-                        h("button", {
-                          type: "button",
-                          className: `log-filter-button ${invocationFilterMode === "tool_result" ? "is-active" : ""}`,
-                          onClick: () => setInvocationFilterMode("tool_result"),
-                        }, "工具结果"),
-                        h("button", {
-                          type: "button",
-                          className: `log-filter-button ${invocationFilterMode === "response_tool" ? "is-active" : ""}`,
-                          onClick: () => setInvocationFilterMode("response_tool"),
-                        }, "响应+工具"),
-                      ),
-                    ),
-                  ),
-                ),
-                // ── Messages ──
-                h(
-                  "div",
-                  { className: "agent-log-list" },
-                  filteredMessages.length
-                    ? filteredMessages.map((item, index) => {
-                        const tokenBadge = (() => {
-                          try {
-                            const metaStr = extractLogFieldValue(item.message, "meta");
-                            if (metaStr) {
-                              const meta = typeof metaStr === "string" ? JSON.parse(metaStr) : metaStr;
-                              const usage = meta?.usage;
-                              if (usage && (usage.input_tokens || usage.output_tokens)) {
-                                const inp = usage.input_tokens || 0;
-                                const out = usage.output_tokens || 0;
-                                return h("span", { className: "log-token-badge" }, `🪙 ${inp}→${out}`);
-                              }
-                            }
-                          } catch {}
-                          return null;
-                        })();
-
-                        const eventCssClass = getStructuredEventClass(item.structured);
-                        const eventIcon = item.structured?.event ? (STRUCTURED_EVENT_ICONS[item.structured.event] || "") : "";
-                        const eventLabel = item.structured?.event ? (STRUCTURED_EVENT_LABELS[item.structured.event] || "") : "";
-
-                        const structuredTokenBadge = (() => {
-                          if (item.structured?.event === "llm_response") {
-                            const usage = item.structured.payload?.usage || {};
-                            const inp = usage.prompt_tokens || usage.input_tokens || 0;
-                            const out = usage.completion_tokens || usage.output_tokens || 0;
-                            if (inp || out) {
-                              return h("span", { className: "log-token-usage-badge" }, `🪙 ${inp}→${out}`);
-                            }
-                          }
-                          return tokenBadge;
-                        })();
-
-                        const durationBadge = (() => {
-                          if (item.structured?.event === "tool_result") {
-                            const ms = item.structured.payload?.duration_ms || item.structured.meta?.duration_ms;
-                            if (ms) {
-                              return h("span", { className: "log-duration-badge" }, `⏱ ${(Number(ms) / 1000).toFixed(1)}s`);
-                            }
-                          }
-                          return null;
-                        })();
-
-                        return h(
-                          "details",
-                          {
-                            key: `detail-msg-${selectedInv.sequence_id}-${item.event_id || index}`,
-                            className: `agent-log-card ${eventCssClass}`,
-                          },
-                          h(
-                            "summary",
-                            { className: "agent-log-summary" },
-                            h(
-                              "div",
-                              { className: "log-meta-row" },
-                              h(
-                                "div",
-                                { className: "log-meta-left" },
-                                h("span", { className: "log-message-index" }, `${index + 1}/${filteredMessages.length}`),
-                                eventLabel
-                                  ? h("span", { className: `log-event-type-pill ${eventCssClass}` }, `${eventIcon} ${eventLabel}`)
-                                  : (getLogMessageType(item.message)
-                                      ? h("span", { className: "log-type-pill" }, getLogMessageType(item.message))
-                                      : null),
-                                (() => {
-                                  const sz = formatMessageSize(String(item.message || "").length);
-                                  return sz ? h("span", { className: `log-size-badge ${sz.cls}` }, sz.text) : null;
-                                })(),
-                                structuredTokenBadge,
-                                durationBadge,
-                              ),
-                              h("span", null, item.timestamp),
-                            ),
-                            h(
-                              "div",
-                              { className: "log-simple-row" },
-                              h("div", { className: "log-simple-text" }, extractCorePreview(item.structured) || buildLogSummary(item.message, item.structured)),
-                              h("span", { className: "log-mode-pill" }, "点击展开"),
-                            ),
-                          ),
-                          h(
-                            "div",
-                            { className: "log-raw-wrap" },
-                            h(LargeMessagePre, { message: item.message }),
-                          ),
-                        );
+            h(
+              "div",
+              { className: "detail-panel-tabs" },
+              ...rightPanelTabs.map((tab) =>
+                h("button", {
+                  key: tab.id,
+                  type: "button",
+                  className: `detail-panel-tab ${rightPanelTab === tab.id ? "is-active" : ""}`,
+                  onClick: () => setRightPanelTab(tab.id),
+                }, tab.label),
+              ),
+            ),
+            rightPanelTab === "overview"
+              ? h(OverviewPanel, {
+                  milestones,
+                  taskResult,
+                  agentStatus,
+                  taskGraph,
+                  factsData,
+                  evidenceData,
+                  agentOutputs,
+                })
+              : rightPanelTab === "graph"
+                ? renderWorkflowGraphPanel()
+                : rightPanelTab === "files"
+                  ? renderFilesPanel()
+                  : rightPanelTab === "system"
+                    ? h(SystemPanel, {
+                        systemHealth,
+                        systemHealthError,
+                        tasks,
+                        activeTask,
+                        appMode,
+                        daStatus,
                       })
-                    : h("p", { className: "empty-detail" }, "当前过滤条件下没有消息"),
-                ),
-              );
-            })(),
+                    : renderInvocationDetailPanel(),
           ),
         );
       }
@@ -4321,17 +4811,6 @@
                 style: { width: "120px", flexShrink: 0 },
                 title: "预计需要获取的 Flag 数量，系统达到该数量后自动停止",
               }),
-              h(
-                "select",
-                {
-                  className: "text-input",
-                  value: workflowId,
-                  onChange: (event) => setWorkflowId(event.target.value),
-                },
-                workflowOptions.map((workflow) =>
-                  h("option", { key: workflow.id, value: workflow.id }, workflow.name),
-                ),
-              ),
               h("input", {
                 className: "text-input",
                 value: agentNode,

@@ -4,11 +4,13 @@ import unittest
 
 sys.modules.setdefault("dotenv", types.SimpleNamespace(load_dotenv=lambda *args, **kwargs: None))
 
-from src.core.llm_runtime import (
+from src.core.runtime.llm import (
+    MCP_EXECUTE_CODE_TOOL_NAME,
     _extract_textual_tool_calls,
+    _resolve_tool_request,
     _normalize_messages_for_api,
 )
-from src.core.workflows import parse_json_response
+from src.core.orchestration.workflow_io import parse_json_response
 
 
 class ParseJsonResponseTests(unittest.TestCase):
@@ -16,23 +18,22 @@ class ParseJsonResponseTests(unittest.TestCase):
         malformed = """
         ```json
         {
-          "decision": "collect",
-          "save_to_topology": [],
-          "save_to_nodes": [],
-          "worker_agent_names": ["information-gathering-sub"],
-          "worker_task_descriptions": [
-            "目标对象: http://10.50.1.182:41327/\\n执行动作: 验证登录"
-        }
+          "plan": {
+            "tasks": [
+              {
+                "owner": "web-vuln-agent",
+                "description": "目标对象: http://10.50.1.182:41327/\\n执行动作: 验证登录"
+              }
+          }
         ```
         """
 
         parsed = parse_json_response(malformed)
 
-        self.assertEqual(parsed["decision"], "collect")
-        self.assertEqual(parsed["worker_agent_names"], ["information-gathering-sub"])
+        self.assertEqual(parsed["plan"]["tasks"][0]["owner"], "web-vuln-agent")
         self.assertEqual(
-            parsed["worker_task_descriptions"],
-            ["目标对象: http://10.50.1.182:41327/\n执行动作: 验证登录"],
+            parsed["plan"]["tasks"][0]["description"],
+            "目标对象: http://10.50.1.182:41327/\n执行动作: 验证登录",
         )
 
     def test_parses_regular_fenced_json(self) -> None:
@@ -93,6 +94,44 @@ class TextualToolCallRecoveryTests(unittest.TestCase):
 
         self.assertIsInstance(normalized[0]["tool_calls"][0]["function"]["arguments"], str)
         self.assertIn('"timeout": 30', normalized[0]["tool_calls"][0]["function"]["arguments"])
+
+
+class ToolAliasResolutionTests(unittest.TestCase):
+    def test_maps_execute_code_alias_when_tool_is_available(self) -> None:
+        tool_name, arguments, meta = _resolve_tool_request(
+            "execute_code",
+            {"code": "print(1)"},
+            available_tools={MCP_EXECUTE_CODE_TOOL_NAME},
+        )
+
+        self.assertEqual(tool_name, MCP_EXECUTE_CODE_TOOL_NAME)
+        self.assertEqual(arguments["code"], "print(1)")
+        self.assertTrue(meta["alias_applied"])
+        self.assertEqual(meta["normalized_tool_name"], MCP_EXECUTE_CODE_TOOL_NAME)
+
+    def test_rewrites_command_argument_to_terminal_wrapper(self) -> None:
+        tool_name, arguments, meta = _resolve_tool_request(
+            "execute_code",
+            {"command": "curl -s http://target/"},
+            available_tools={MCP_EXECUTE_CODE_TOOL_NAME},
+        )
+
+        self.assertEqual(tool_name, MCP_EXECUTE_CODE_TOOL_NAME)
+        self.assertIn("toolset.terminal.new_session()", arguments["code"])
+        self.assertIn("toolset.terminal.send_keys", arguments["code"])
+        self.assertIn("curl -s http://target/", arguments["code"])
+        self.assertEqual(meta["argument_rewrite"], "command_to_terminal_python")
+
+    def test_keeps_unknown_alias_when_canonical_tool_is_unavailable(self) -> None:
+        tool_name, arguments, meta = _resolve_tool_request(
+            "execute_code",
+            {"code": "print(1)"},
+            available_tools={"mcp__sandbox__knowledge_search"},
+        )
+
+        self.assertEqual(tool_name, "execute_code")
+        self.assertEqual(arguments["code"], "print(1)")
+        self.assertTrue(meta["alias_applied"])
 
 
 if __name__ == "__main__":
