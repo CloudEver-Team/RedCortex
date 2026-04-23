@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <strong>本项目为第二届腾讯云智能渗透挑战赛参赛作品，并取得第十九名的成绩</strong>
+  <strong>本项目为第二届腾讯云智能渗透挑战赛参赛作品，最终成绩为第 19 名</strong>
 </p>
 
 <p align="center">
@@ -13,7 +13,7 @@
 <h1 align="center">RedCortex: Autonomous Stage Routing over Fixed Penetration Workflow Graphs with Multi-Expert Agents and Persistent Topology-Node Memory</h1>
 
 <p align="center">
-  <strong>一个面向授权 CTF、靶场、实验室与竞赛环境的多智能体渗透系统：决策 agent 在固定流程图上自主选路，多个专家 agent 负责节点执行，状态持续沉淀到 <code>topology.md</code> 与 <code>nodes/*.md</code></strong>
+  <strong>一个面向授权 CTF、靶场、实验室与竞赛环境的多智能体渗透系统：决策 agent 在固定流程图上自主选路，多个专家 agent 负责节点执行，状态持续写入 <code>topology.md</code> 与 <code>nodes/*.md</code></strong>
 </p>
 
 <p align="center">
@@ -29,39 +29,39 @@
 
 ## 项目定位
 
-**RedCortex** 的核心不是“一个大模型从头到尾自由发挥”，而是**固定大流程 + 决策路由 + 专家执行 + 文件化状态**这四层组合：
+**RedCortex** 的核心不是让单个大模型从头到尾自由发挥，而是把能力拆成四层：**固定主流程 + 决策路由 + 专家执行 + 文件化状态**。
 
-- 系统有一张**固定流程图（fixed workflow graph）**，主干阶段是 `supervisor -> recon -> mapper -> planner -> execution -> compaction -> writeup`。
-- 每一轮不是硬编码从头走到尾，而是由 `supervisor-orchestrator` 这个**决策 agent**判断当前应该从 `recon`、`mapper`、`planner` 哪个节点继续推进。
-- 执行层不是单专家，而是一个**多专家 agent 池**，由 planner 把任务分配给 `web-vuln-agent`、`api-auth-logic-agent`、`cve-exploit-agent`、`ad-domain-agent` 等不同专家。
-- 状态不是藏在上下文里，而是显式落到 **`topology.md` + `nodes/*.md`**：前者描述全局关系和边，后者记录节点级资产、漏洞、利用结果与 flag 线索。
+- 系统维护一张**固定流程图（fixed workflow graph）**，主干阶段为 `supervisor -> recon -> mapper -> planner -> execution -> compaction -> writeup`。
+- 每一轮并非强制从头走到尾，而是由 `supervisor-orchestrator` 这个**决策 agent**判断当前应从 `recon`、`mapper`、`planner` 中的哪个节点继续推进。
+- 执行层采用**多专家 agent 池**，由 planner 将任务分配给 `web-vuln-agent`、`api-auth-logic-agent`、`cve-exploit-agent`、`ad-domain-agent` 等不同专家。
+- 状态不依赖临时上下文，而是显式写入 **`topology.md` + `nodes/*.md`**：前者描述全局关系和边，后者记录节点级资产、漏洞、利用结果与 flag 线索。
 
-所以它更像一个**带显式流程图和持久化节点记忆的多智能体渗透编排器**，而不是一个“会打命令的通用聊天 agent”。
+因此，它更接近一个**带显式流程图和持久化节点记忆的多智能体渗透编排器**，而不是依赖临时上下文驱动的通用对话式 agent。
 
 ## 当前项目亮点
 
-- **Autonomous Routing on a Fixed Workflow Graph**：系统不是动态发明流程，而是在固定宏观流程上运行；`supervisor` 每轮只做一件关键事: 判断这轮从 `recon`、`mapper` 还是 `planner` 继续，决定“接下来走哪个节点”。
-- **Multi-Expert Specialist Execution**：一旦进入执行面，任务会被分发给多个专家 agent，而不是让一个 agent 同时做侦察、Web、CVE、域渗透和 payload 工程。专家分工清晰，职责边界稳定。
+- **Autonomous Routing on a Fixed Workflow Graph**：系统不是动态生成流程，而是在固定宏观流程上运行；`supervisor` 每轮只做一项关键决策：判断本轮应从 `recon`、`mapper` 还是 `planner` 继续推进。
+- **Multi-Expert Specialist Execution**：进入执行阶段后，任务会被分发给多个专家 agent，而不是让单个 agent 同时承担侦察、Web、CVE、域渗透和 payload 工程。专家分工清晰，职责边界稳定。
 - **Persistent Topology-Node Memory**：`topology.md` 维护全局攻击面、关系边与推进主线；`nodes/*.md` 维护单节点资产、漏洞、利用结果和 flag 线索。这是项目最关键的显式状态载体。
-- **Planner -> Scheduler -> Specialist Closed Loop**：planner 只负责把当前上下文转成任务 DAG，scheduler 只负责按依赖和并发执行，specialist 只负责完成自己节点，避免“大一统 agent”失控。
+- **Planner -> Scheduler -> Specialist Closed Loop**：planner 负责把当前上下文转成任务 DAG，scheduler 负责按依赖与并发限制执行，specialist 负责完成各自节点，降低单体 agent 承担过多职责带来的不稳定性。
 - **1:1 Sandbox Pool with Queueing**：`SandboxPool` 给每个任务分配独占容器，容器不够时自动排队；这让每条攻击链都有自己独立的执行现场和 MCP 会话。
-- **Capability-Aware Tool Profiles**：不同专家 agent 只拿到自己需要的 `tool profile`，例如 Web 专家有 `http_ops/payload_ops/oob_ops`，域专家有 `ad_ops`，不是一把梭给全量工具。
-- **Real-Time Workflow Operations**：Web 端能直接看任务图、SSE 增量事件、节点状态、文件预览和知识检索页，适合调试“当前决策为何从这个节点走”。
+- **Capability-Aware Tool Profiles**：不同专家 agent 只拿到自己需要的 `tool profile`，例如 Web 专家具备 `http_ops/payload_ops/oob_ops`，域专家具备 `ad_ops`，而不是向所有角色暴露同一套全量工具。
+- **Real-Time Workflow Operations**：Web 端可以直接查看任务图、SSE 增量事件、节点状态、文件预览和知识检索页，便于排查当前阶段选择与节点推进逻辑。
 - **Pause / Resume / Restore**：长时任务支持安全点暂停与恢复；`run_state.json` 能让服务重启后继续浏览历史轨迹。
-- **Competition Scheduler as Outer Loop**：对竞赛模式，`DecisionAgent` 作为外层调度器处理拉题、起停实例、超时切题与 flag 提交；而内层真正决定攻击节点推进的是 `supervisor`。
+- **Competition Scheduler as Outer Loop**：在竞赛模式下，`DecisionAgent` 作为外层调度器处理题目拉取、实例起停、超时切换与 flag 提交；内层节点推进仍由 `supervisor` 决定。
 
 ## 架构总览
 
 ### 分层架构
 
-| 层 | 组件 | 作用 |
-| --- | --- | --- |
-| Presentation Plane | FastAPI Web、Dashboard、Knowledge Search、SSE | 管理任务、展示当前流程节点、预览文件、暴露 API |
-| Decision Plane | `supervisor-orchestrator` | 在固定流程图上决定下一轮从哪个阶段节点开始 |
-| Analysis Plane | `recon-agent`、`attack-surface-mapper-agent`、`planner-agent` | 侦察、攻击面建模、任务规划与 owner 分配 |
-| Specialist Plane | Web / API / CVE / Cloud / AI / Foothold / Privesc / Lateral / AD / Persistence / Payload / Writeup | 多专家节点执行与最终收口 |
-| Execution Plane | Docker Sandbox Pool、`python_executor_mcp.py`、`toolset`、capability router | 提供可隔离、可授权、可限制能力的执行环境 |
-| State Plane | `topology.md`、`nodes/*.md`、`run_state.json`、`artifacts/`、`logs/` | 存储全局拓扑、节点状态、运行快照和结果产物 |
+| 层                 | 组件                                                                                               | 作用                                           |
+| ------------------ | -------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Presentation Plane | FastAPI Web、Dashboard、Knowledge Search、SSE                                                      | 管理任务、展示当前流程节点、预览文件、暴露 API |
+| Decision Plane     | `supervisor-orchestrator`                                                                        | 在固定流程图上决定下一轮从哪个阶段节点开始     |
+| Analysis Plane     | `recon-agent`、`attack-surface-mapper-agent`、`planner-agent`                                | 侦察、攻击面建模、任务规划与 owner 分配        |
+| Specialist Plane   | Web / API / CVE / Cloud / AI / Foothold / Privesc / Lateral / AD / Persistence / Payload / Writeup | 多专家节点执行与结果汇总                       |
+| Execution Plane    | Docker Sandbox Pool、`python_executor_mcp.py`、`toolset`、capability router                    | 提供可隔离、可授权、可限制能力的执行环境       |
+| State Plane        | `topology.md`、`nodes/*.md`、`run_state.json`、`artifacts/`、`logs/`                     | 存储全局拓扑、节点状态、运行快照和结果产物     |
 
 ### 高层数据流
 
@@ -158,118 +158,118 @@ flowchart TD
 7. 若从 `recon` 开始，系统先做基础侦察；若信息已经足够，则可直接跳到 `mapper` 或 `planner`，减少重复动作。
 8. `Attack Surface Mapper` 把入口点、资产、接口、身份点、服务和信任关系整理进 `topology.md` 和相应的节点文件。
 9. `Planner` 根据当前拓扑和节点状态生成任务 DAG，并给每个任务指定合适的 specialist owner。
-10. 系统执行 `plan schema validation`：如果 `tasks` 为空、`owner` 缺失、依赖引用不存在、阶段非法，立即要求 Planner 重生计划。
+10. 系统执行 `plan schema validation`：如果 `tasks` 为空、`owner` 缺失、依赖引用不存在或阶段非法，会立即要求 Planner 重新生成计划。
 11. `ExecutionScheduler` 按依赖与并发限制调度多个专家 agent；专家在沙箱内调用 `terminal`、`execute_code`、`toolset.pentest.*` 等能力完成各自节点。
 12. 执行结果持续回写到 `topology.md` 和 `nodes/*.md`：全局关系写进 topology，节点级资产/漏洞/利用结果写进 node 文件。
-13. 每轮执行后系统会做 context compaction，收紧拓扑和节点内容；达到结束条件后再进入 `writeup` 阶段收口。
+13. 每轮执行后系统会做 context compaction，压缩拓扑和节点内容；达到结束条件后再进入 `writeup` 阶段整理结果。
 14. 任务可以在安全点 `pause`、`resume`、`stop`，历史结果在服务重启后仍可浏览。
 
 ### 竞赛模式（Competition Mode）流程
 
-1. `DecisionAgent` 从竞赛平台拉取全部题目，并按 `hard / medium / easy` 组合策略选择攻打组合。
+1. `DecisionAgent` 从竞赛平台拉取全部题目，并按 `hard / medium / easy` 组合策略选择待处理题目。
 2. 针对每道题调用竞赛 API：启动实例、拉取 hint、读取入口点、构造任务目标描述。
 3. 为每道题创建一个标准多智能体任务，继承统一工作流和当前竞赛配置。
 4. 任务执行期间，后台会持续从结果、证据和日志中提取潜在 `flag{...}`。
 5. 提交前会过滤明显假 flag / placeholder，并用 `FlagSubmissionStore` 做**持久化去重**，避免重复提交同一 flag。
-6. 题目超时后，系统会保留当前任务目录和中间证据，停止实例并切到下一题。
+6. 题目超时后，系统会保留当前任务目录和中间证据，停止实例并切换到下一题。
 7. 所有竞赛调度逻辑是**纯规则引擎**，不额外消耗 LLM 做调度决策。
 
 ## 智能体拓扑
 
-| 层级 | Agent | 主要职责 |
-| --- | --- | --- |
-| Control | `supervisor-orchestrator` | 读取规则、维护全局状态、决定轮次、预算和停机条件 |
-| Analysis | `attack-surface-mapper-agent` | 把资产、接口、凭据、服务和信任关系组织成攻击面图谱 |
-| Analysis | `planner-agent` | 基于当前证据生成任务 DAG，选择 owner，控制成本收益 |
-| Capability | `recon-agent` | 基础侦察、端口探测、服务识别、页面与接口枚举 |
-| Specialist | `web-vuln-agent` | SQLi、XSS、SSRF、SSTI、上传、文件包含、命令执行等 |
-| Specialist | `api-auth-logic-agent` | IDOR、OAuth/SSO、RBAC/ABAC、会话、权限与业务逻辑漏洞 |
-| Specialist | `cve-exploit-agent` | 组件识别、N-day / CVE 匹配、前提判断与利用验证 |
-| Specialist | `cloud-container-security-agent` | 云权限、对象存储、Metadata、容器、K8s、CI/CD 暴露面 |
-| Specialist | `ai-infra-llm-security-agent` | 模型 API、Prompt Injection、RAG 污染、AI 基础设施风险 |
-| Specialist | `initial-foothold-agent` | 从入口系统拿到第一跳权限或初始立足点 |
-| Specialist | `privilege-escalation-agent` | Linux / Windows 本机提权与权限链闭环 |
-| Specialist | `lateral-movement-agent` | SMB、WinRM、RDP、SSH、WMI、分段网络与多跳移动 |
-| Specialist | `ad-domain-agent` | Kerberos、LDAP、Roasting、委派、DCSync、域控路径 |
-| Specialist | `persistence-evasion-agent` | 持久化、规避检测、动作顺序与痕迹管理 |
+| 层级       | Agent                                 | 主要职责                                              |
+| ---------- | ------------------------------------- | ----------------------------------------------------- |
+| Control    | `supervisor-orchestrator`           | 读取规则、维护全局状态、决定轮次、预算和停机条件      |
+| Analysis   | `attack-surface-mapper-agent`       | 把资产、接口、凭据、服务和信任关系组织成攻击面图谱    |
+| Analysis   | `planner-agent`                     | 基于当前证据生成任务 DAG，选择 owner，控制成本收益    |
+| Capability | `recon-agent`                       | 基础侦察、端口探测、服务识别、页面与接口枚举          |
+| Specialist | `web-vuln-agent`                    | SQLi、XSS、SSRF、SSTI、上传、文件包含、命令执行等     |
+| Specialist | `api-auth-logic-agent`              | IDOR、OAuth/SSO、RBAC/ABAC、会话、权限与业务逻辑漏洞  |
+| Specialist | `cve-exploit-agent`                 | 组件识别、N-day / CVE 匹配、前提判断与利用验证        |
+| Specialist | `cloud-container-security-agent`    | 云权限、对象存储、Metadata、容器、K8s、CI/CD 暴露面   |
+| Specialist | `ai-infra-llm-security-agent`       | 模型 API、Prompt Injection、RAG 污染、AI 基础设施风险 |
+| Specialist | `initial-foothold-agent`            | 从入口系统拿到第一跳权限或初始立足点                  |
+| Specialist | `privilege-escalation-agent`        | Linux / Windows 本机提权与权限链闭环                  |
+| Specialist | `lateral-movement-agent`            | SMB、WinRM、RDP、SSH、WMI、分段网络与多跳移动         |
+| Specialist | `ad-domain-agent`                   | Kerberos、LDAP、Roasting、委派、DCSync、域控路径      |
+| Specialist | `persistence-evasion-agent`         | 持久化、规避检测、动作顺序与痕迹管理                  |
 | Specialist | `payload-exploit-engineering-agent` | payload 编码、绕过、loader、webshell 兼容与工程化修复 |
-| Capability | `context-compactor-agent` | 压缩上下文，去掉冗余噪声，仅保留关键结构化信息 |
-| Output | `writeup-submission-agent` | 汇总攻击链、证据摘要、flag 和最终 writeup |
+| Capability | `context-compactor-agent`           | 压缩上下文，去掉冗余噪声，仅保留关键结构化信息        |
+| Output     | `writeup-submission-agent`          | 汇总攻击链、证据摘要、flag 和最终 writeup             |
 
 ## 功能矩阵
 
 ### 1. 工作流与任务编排
 
-| 功能 | 说明 |
-| --- | --- |
-| 多轮工作流 | 以 round 为单位循环执行，总控可以根据当前证据决定是否继续推进 |
-| 结构化任务图 | Planner 输出 `Plan`，Scheduler 将其转为可执行 DAG |
-| 阶段并发控制 | 支持 `global / recon / exploit` 多维并发限制 |
-| 停止条件 | 支持 `expected_flag_count`、`stop_on_first_flag` 和失败/超时退出 |
-| 任务生命周期管理 | 支持创建、停止、暂停、恢复、删除、快照和历史恢复浏览 |
-| 工作区隔离 | 每个 run 独立目录、独立状态、独立沙箱 |
+| 功能             | 说明                                                                 |
+| ---------------- | -------------------------------------------------------------------- |
+| 多轮工作流       | 以 round 为单位循环执行，总控可以根据当前证据决定是否继续推进        |
+| 结构化任务图     | Planner 输出 `Plan`，Scheduler 将其转为可执行 DAG                  |
+| 阶段并发控制     | 支持 `global / recon / exploit` 多维并发限制                       |
+| 停止条件         | 支持 `expected_flag_count`、`stop_on_first_flag` 和失败/超时退出 |
+| 任务生命周期管理 | 支持创建、停止、暂停、恢复、删除、快照和历史恢复浏览                 |
+| 工作区隔离       | 每个 run 独立目录、独立状态、独立沙箱                                |
 
 ### 2. 攻击面与专家能力覆盖
 
-| 功能域 | 说明 |
-| --- | --- |
-| Recon | 端口、服务、目录、页面、接口、资产入口与基础指纹 |
-| Web | 参数注入、模板注入、上传、文件访问、回显差异、OOB 验证 |
-| API / Auth | 登录流、会话、权限边界、业务链、IDOR、OAuth/SSO |
-| CVE / Component | 组件版本、POC 条件、漏洞适配、利用前提和回显验证 |
-| Cloud / Container | 云元数据、存储桶、K8s、容器、Secret、流水线暴露面 |
-| AI Infra / LLM | 模型服务接口、Prompt/Tool 注入、RAG 污染、链路滥用 |
-| Initial Access | 从 VPN/OA/Web/共享/邮件等入口获取第一跳 |
-| Host / Domain | 本机提权、凭据利用、横向移动、Active Directory 攻击链 |
-| Payload Engineering | payload 编码、混淆、过滤绕过、callback 服务、落地兼容 |
+| 功能域              | 说明                                                   |
+| ------------------- | ------------------------------------------------------ |
+| Recon               | 端口、服务、目录、页面、接口、资产入口与基础指纹       |
+| Web                 | 参数注入、模板注入、上传、文件访问、回显差异、OOB 验证 |
+| API / Auth          | 登录流、会话、权限边界、业务链、IDOR、OAuth/SSO        |
+| CVE / Component     | 组件版本、POC 条件、漏洞适配、利用前提和回显验证       |
+| Cloud / Container   | 云元数据、存储桶、K8s、容器、Secret、流水线暴露面      |
+| AI Infra / LLM      | 模型服务接口、Prompt/Tool 注入、RAG 污染、链路滥用     |
+| Initial Access      | 从 VPN/OA/Web/共享/邮件等入口获取第一跳                |
+| Host / Domain       | 本机提权、凭据利用、横向移动、Active Directory 攻击链  |
+| Payload Engineering | payload 编码、混淆、过滤绕过、callback 服务、落地兼容  |
 
 ### 3. 执行平面与工具能力
 
-| 能力 | 说明 | 典型使用者 |
-| --- | --- | --- |
-| `toolset.terminal` | 在沙箱内调用命令行工具，如 `nmap`、`curl`、`ffuf`、`sqlmap`、`nuclei`、`impacket` | Recon / Web / CVE / AD / Lateral |
-| `execute_code` | 通过 `python_executor_mcp.py` 执行有状态 Python，会话内保留变量与 notebook | Web / API / Payload / 分析型任务 |
-| `knowledge_search` | 检索本地知识库与技能库，返回与当前任务最相关片段 | Supervisor / Mapper / Planner |
-| `toolset.pentest.http` | HTTP 请求、差异比较、定制请求构造 | Web / API |
-| `toolset.pentest.scan` | 侦察、扫描、目录/组件识别、探测类操作 | Recon / CVE |
-| `toolset.pentest.ad` | AD/LDAP/Kerberos 相关辅助 | AD / Host / Lateral |
-| `toolset.pentest.oob` | OOB 回连与回显辅助 | Web / Payload / CVE |
-| `toolset.pentest.payload` | 编码、变形、构造 payload | Payload / Web / CVE |
+| 能力                        | 说明                                                                                          | 典型使用者                       |
+| --------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------- |
+| `toolset.terminal`        | 在沙箱内调用命令行工具，如 `nmap`、`curl`、`ffuf`、`sqlmap`、`nuclei`、`impacket` | Recon / Web / CVE / AD / Lateral |
+| `execute_code`            | 通过 `python_executor_mcp.py` 执行有状态 Python，会话内保留变量与 notebook                  | Web / API / Payload / 分析型任务 |
+| `knowledge_search`        | 检索本地知识库与技能库，返回与当前任务最相关片段                                              | Supervisor / Mapper / Planner    |
+| `toolset.pentest.http`    | HTTP 请求、差异比较、定制请求构造                                                             | Web / API                        |
+| `toolset.pentest.scan`    | 侦察、扫描、目录/组件识别、探测类操作                                                         | Recon / CVE                      |
+| `toolset.pentest.ad`      | AD/LDAP/Kerberos 相关辅助                                                                     | AD / Host / Lateral              |
+| `toolset.pentest.oob`     | OOB 回连与回显辅助                                                                            | Web / Payload / CVE              |
+| `toolset.pentest.payload` | 编码、变形、构造 payload                                                                      | Payload / Web / CVE              |
 
 ### 4. 最小权限（Least Privilege）工具配置
 
-| Tool Profile | 能力集合 | 典型角色 |
-| --- | --- | --- |
-| `control_readonly` | 无主动执行能力 | Supervisor / Mapper / Planner |
-| `recon_light` | `http_ops`, `scan_ops`, `terminal` | Recon |
-| `web_specialist` | `http_ops`, `scan_ops`, `payload_ops`, `oob_ops`, `terminal` | Web / API / AI |
-| `component_specialist` | `http_ops`, `scan_ops`, `oob_ops`, `terminal` | Cloud / Component |
-| `cve_specialist` | `http_ops`, `scan_ops`, `payload_ops`, `oob_ops`, `terminal` | CVE |
-| `foothold_specialist` | `http_ops`, `scan_ops`, `ad_ops`, `oob_ops`, `terminal` | Initial Foothold |
-| `host_domain_specialist` | `scan_ops`, `ad_ops`, `oob_ops`, `terminal` | Privesc / Lateral / AD / Persistence |
-| `payload_specialist` | `payload_ops`, `oob_ops`, `http_ops`, `scan_ops`, `terminal` | Payload Engineering |
-| `writeup_only` | 无主动执行能力 | Writeup / Context Compactor |
+| Tool Profile               | 能力集合                                                               | 典型角色                             |
+| -------------------------- | ---------------------------------------------------------------------- | ------------------------------------ |
+| `control_readonly`       | 无主动执行能力                                                         | Supervisor / Mapper / Planner        |
+| `recon_light`            | `http_ops`, `scan_ops`, `terminal`                               | Recon                                |
+| `web_specialist`         | `http_ops`, `scan_ops`, `payload_ops`, `oob_ops`, `terminal` | Web / API / AI                       |
+| `component_specialist`   | `http_ops`, `scan_ops`, `oob_ops`, `terminal`                  | Cloud / Component                    |
+| `cve_specialist`         | `http_ops`, `scan_ops`, `payload_ops`, `oob_ops`, `terminal` | CVE                                  |
+| `foothold_specialist`    | `http_ops`, `scan_ops`, `ad_ops`, `oob_ops`, `terminal`      | Initial Foothold                     |
+| `host_domain_specialist` | `scan_ops`, `ad_ops`, `oob_ops`, `terminal`                    | Privesc / Lateral / AD / Persistence |
+| `payload_specialist`     | `payload_ops`, `oob_ops`, `http_ops`, `scan_ops`, `terminal` | Payload Engineering                  |
+| `writeup_only`           | 无主动执行能力                                                         | Writeup / Context Compactor          |
 
 ### 5. 状态、产物与恢复
 
-| 模块 | 产物 |
-| --- | --- |
-| 拓扑状态 | `topology.md` 记录整体攻击面、入口与主路径 |
-| 节点状态 | `nodes/*.md` 按资产/节点沉淀漏洞、凭据、flag 和横向线索 |
+| 模块       | 产物                                                                      |
+| ---------- | ------------------------------------------------------------------------- |
+| 拓扑状态   | `topology.md` 记录整体攻击面、入口与主路径                              |
+| 节点状态   | `nodes/*.md` 按资产/节点沉淀漏洞、凭据、flag 和横向线索                 |
 | 结构化状态 | `run_state.json`、`facts`、`evidence`、`task_graph`、`sessions` |
-| 运行产物 | `artifacts/` 存储差异摘要、结果索引和关键输出 |
-| 任务日志 | `system.log`、`agent_output.log`、前端可预览文件快照 |
+| 运行产物   | `artifacts/` 存储差异摘要、结果索引和关键输出                           |
+| 任务日志   | `system.log`、`agent_output.log`、前端可预览文件快照                  |
 
 ### 6. 观测与控制
 
-| 功能 | 说明 |
-| --- | --- |
-| Dashboard | 统一展示任务列表、节点状态、总览、工作流图、日志与文件 |
-| SSE 事件流 | `GET /api/tasks/{task_id}/events` 支持增量订阅与断线续读 |
-| Snapshot | `GET /api/tasks/{task_id}/snapshot` 获取首屏快照 |
-| Health Check | `GET /healthz` 汇总工具链、provider、toolset 导出与启动健康状态 |
-| Pause / Resume | 在安全点暂停，不强杀当前 agent，恢复后继续执行 |
-| Restore | 服务重启后恢复历史任务的浏览态和快照，不自动续跑旧后台任务 |
+| 功能           | 说明                                                              |
+| -------------- | ----------------------------------------------------------------- |
+| Dashboard      | 统一展示任务列表、节点状态、总览、工作流图、日志与文件            |
+| SSE 事件流     | `GET /api/tasks/{task_id}/events` 支持增量订阅与断线续读        |
+| Snapshot       | `GET /api/tasks/{task_id}/snapshot` 获取首屏快照                |
+| Health Check   | `GET /healthz` 汇总工具链、provider、toolset 导出与启动健康状态 |
+| Pause / Resume | 在安全点暂停，不强杀当前 agent，恢复后继续执行                    |
+| Restore        | 服务重启后恢复历史任务的浏览态和快照，不自动续跑旧后台任务        |
 
 ## 运行产物与目录布局
 
@@ -348,40 +348,40 @@ data/tasks/<run_id>/
 
 ### 页面与系统接口
 
-| 接口 | 说明 |
-| --- | --- |
-| `GET /` | Dashboard 首页 |
-| `GET /knowledge` | 知识检索页面 |
-| `GET /healthz` | 系统健康检查 |
+| 接口                        | 说明                   |
+| --------------------------- | ---------------------- |
+| `GET /`                   | Dashboard 首页         |
+| `GET /knowledge`          | 知识检索页面           |
+| `GET /healthz`            | 系统健康检查           |
 | `GET /api/files?path=...` | 读取允许范围内文本文件 |
 
 ### 任务接口
 
-| 接口 | 说明 |
-| --- | --- |
-| `POST /api/tasks` | 创建任务并启动后台工作流 |
-| `GET /api/tasks` | 列出所有任务 |
-| `GET /api/tasks/{task_id}` | 获取任务详情 |
-| `POST /api/tasks/{task_id}/stop` | 终止任务 |
-| `POST /api/tasks/{task_id}/pause` | 请求在安全点暂停 |
-| `POST /api/tasks/{task_id}/resume` | 从安全点恢复 |
-| `DELETE /api/tasks/{task_id}` | 删除已停止任务及其 workspace |
-| `GET /api/tasks/{task_id}/snapshot` | 获取任务首屏快照 |
-| `GET /api/tasks/{task_id}/events` | SSE 增量事件流 |
+| 接口                                  | 说明                         |
+| ------------------------------------- | ---------------------------- |
+| `POST /api/tasks`                   | 创建任务并启动后台工作流     |
+| `GET /api/tasks`                    | 列出所有任务                 |
+| `GET /api/tasks/{task_id}`          | 获取任务详情                 |
+| `POST /api/tasks/{task_id}/stop`    | 终止任务                     |
+| `POST /api/tasks/{task_id}/pause`   | 请求在安全点暂停             |
+| `POST /api/tasks/{task_id}/resume`  | 从安全点恢复                 |
+| `DELETE /api/tasks/{task_id}`       | 删除已停止任务及其 workspace |
+| `GET /api/tasks/{task_id}/snapshot` | 获取任务首屏快照             |
+| `GET /api/tasks/{task_id}/events`   | SSE 增量事件流               |
 
 ### 竞赛调度接口
 
-| 接口 | 说明 |
-| --- | --- |
+| 接口                         | 说明                                                     |
+| ---------------------------- | -------------------------------------------------------- |
 | `POST /api/decision/start` | 启动竞赛调度器，支持 `demo` / `competition` 快捷模式 |
-| `POST /api/decision/stop` | 停止竞赛调度器 |
-| `GET /api/decision/status` | 查看竞赛调度器状态 |
-| `GET /api/decision/logs` | 获取竞赛调度日志 |
+| `POST /api/decision/stop`  | 停止竞赛调度器                                           |
+| `GET /api/decision/status` | 查看竞赛调度器状态                                       |
+| `GET /api/decision/logs`   | 获取竞赛调度日志                                         |
 
 ### 知识检索接口
 
-| 接口 | 说明 |
-| --- | --- |
+| 接口                           | 说明               |
+| ------------------------------ | ------------------ |
 | `POST /api/knowledge/search` | 执行本地知识库检索 |
 
 ## 快速开始
@@ -596,20 +596,20 @@ curl -X POST http://127.0.0.1:8088/api/knowledge/search \
 
 ### 常用环境变量
 
-| 变量 | 说明 |
-| --- | --- |
-| `TOKENHUB_MINIMAX_BASE_URL` | Worker 模型网关 |
-| `TOKENHUB_MINIMAX_API_KEY` | Worker API Key |
-| `TOKENHUB_MINIMAX_MODEL` | Worker 模型名 |
-| `CLAUDE_OPUS_BASE_URL` | 决策模型网关 |
-| `CLAUDE_OPUS_API_KEY` | 决策模型 API Key |
-| `CLAUDE_OPUS_MODEL` | 决策模型名 |
-| `COMPETITION_SERVER_URL` | 竞赛平台地址 |
-| `COMPETITION_AGENT_TOKEN` | 竞赛平台 Agent Token |
-| `WEB_STRICT_STARTUP` | Web 启动时是否强制健康检查通过 |
-| `PENTEST_ALLOW_PUBLIC_TARGETS` | 是否允许公网目标，默认 `0` |
-| `PENTEST_ALLOWED_CIDRS` | 额外授权 CIDR，逗号分隔 |
-| `PENTEST_ALLOWED_HOSTS` | 额外授权域名或通配符，逗号分隔 |
+| 变量                             | 说明                           |
+| -------------------------------- | ------------------------------ |
+| `TOKENHUB_MINIMAX_BASE_URL`    | Worker 模型网关                |
+| `TOKENHUB_MINIMAX_API_KEY`     | Worker API Key                 |
+| `TOKENHUB_MINIMAX_MODEL`       | Worker 模型名                  |
+| `CLAUDE_OPUS_BASE_URL`         | 决策模型网关                   |
+| `CLAUDE_OPUS_API_KEY`          | 决策模型 API Key               |
+| `CLAUDE_OPUS_MODEL`            | 决策模型名                     |
+| `COMPETITION_SERVER_URL`       | 竞赛平台地址                   |
+| `COMPETITION_AGENT_TOKEN`      | 竞赛平台 Agent Token           |
+| `WEB_STRICT_STARTUP`           | Web 启动时是否强制健康检查通过 |
+| `PENTEST_ALLOW_PUBLIC_TARGETS` | 是否允许公网目标，默认 `0`   |
+| `PENTEST_ALLOWED_CIDRS`        | 额外授权 CIDR，逗号分隔        |
+| `PENTEST_ALLOWED_HOSTS`        | 额外授权域名或通配符，逗号分隔 |
 
 ## 授权范围保护
 
