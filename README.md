@@ -1,4 +1,12 @@
 <p align="center">
+  <img src="assets/7e9075482fa319bb9af22957a52aced7.png" width="960" alt="腾讯云智能渗透挑战赛参赛作品">
+</p>
+
+<p align="center">
+  <strong>本项目为第二届腾讯云智能渗透挑战赛参赛作品，并取得第十九名的成绩</strong>
+</p>
+
+<p align="center">
   <img src="assets/redcortex-logo.svg" width="148" alt="RedCortex logo">
 </p>
 
